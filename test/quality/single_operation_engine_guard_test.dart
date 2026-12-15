@@ -30,18 +30,7 @@ const _engineFolders = <String>{
 /// Remove an entry once the phase named next to it has moved that call into
 /// the engine. Never add one.
 const _knownDebt = <String, Map<String, int>>{
-  // Faz 4: zip/unzip and split/merge are driven from the UI layer.
-  'lib/features/shell_adaptive/file_operations_actions.dart': {
-    'archive.compressManifest': 1,
-    'archive.copyArchiveTo': 1,
-    'archive.extract': 2,
-    'chunk.split': 1,
-    'chunk.merge': 1,
-  },
-  // Faz 4: archive cancellation bypasses the scheduler's cancel path.
-  'lib/features/shell_adaptive/dual_pane_shell.dart': {
-    'archive.cancelCurrentOperation': 2,
-  },
+  // Empty since Faz 4: every operation runs through the engine.
 };
 
 const _providerMutations = 'copy|write|delete|move|rename|mkdir|createFile';

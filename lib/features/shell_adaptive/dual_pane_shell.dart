@@ -22,7 +22,6 @@ import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/storage_provider_service.dart';
 import '../connections/connections_sidebar.dart';
 import '../connections/connection_repository.dart';
-import '../file_operations/archive_service.dart';
 import '../file_operations/file_operations_service.dart';
 import '../file_operations/file_operations_state.dart';
 import '../file_operations/operation_completion_sound_policy.dart';
@@ -329,9 +328,6 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                             .togglePauseOperation();
                       },
                       onCancel: () {
-                        ref
-                            .read(archiveServiceProvider.notifier)
-                            .cancelCurrentOperation();
                         ref
                             .read(fileOperationsServiceProvider.notifier)
                             .cancelOperation();
@@ -1085,9 +1081,6 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                         icon: const Icon(Icons.close, size: 20),
                         tooltip: l10n.actionCancel,
                         onPressed: () {
-                          ref
-                              .read(archiveServiceProvider.notifier)
-                              .cancelCurrentOperation();
                           ref
                               .read(fileOperationsServiceProvider.notifier)
                               .cancelOperation();

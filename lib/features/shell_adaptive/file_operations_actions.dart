@@ -275,13 +275,14 @@ class FileOperationsActions extends _$FileOperationsActions {
       ),
     );
     final settings = ref.read(settingsProvider);
-    final progress = ref.read(operationProgressProvider.notifier);
     try {
-      final count = await const FileChunkService().split(
-        entry: entry,
-        partSizeBytes: settings.filePartSizeMb * 1024 * 1024,
-        onProgress: progress.setProgress,
-      );
+      // Runs in the operation engine as one split job (AGENTS.md §3A).
+      final count = await ref
+          .read(fileOperationsServiceProvider.notifier)
+          .splitFile(
+            entry: entry,
+            partSizeBytes: settings.filePartSizeMb * 1024 * 1024,
+          );
       await ref.read(panelControllerProvider.notifier).refresh(side);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -308,12 +309,11 @@ class FileOperationsActions extends _$FileOperationsActions {
         content: Text('Bu işlem aynı panel içinde gerçekleştirilir.'),
       ),
     );
-    final progress = ref.read(operationProgressProvider.notifier);
     try {
-      final output = await const FileChunkService().merge(
-        entries: entries,
-        onProgress: progress.setProgress,
-      );
+      // Runs in the operation engine as one merge job (AGENTS.md §3A).
+      final output = await ref
+          .read(fileOperationsServiceProvider.notifier)
+          .mergeFileParts(entries: entries);
       await ref.read(panelControllerProvider.notifier).refresh(side);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1534,134 +1534,19 @@ class FileOperationsActions extends _$FileOperationsActions {
     required String archiveName,
     required ArchiveFormat format,
     String? password,
-  }) async {
-    final archiveService = ref.read(archiveServiceProvider.notifier);
-    final progressNotifier = ref.read(operationProgressProvider.notifier);
-    // Manifest creation walks the complete selection, including hidden files.
-    // Publish this phase before starting it so the UI never appears idle after
-    // the archive-name dialog closes.
-    progressNotifier.setProgress(
-      TransferProgress(
-        operation: TransferOperation.zip,
-        state: TransferState.inProgress,
-        isPreparing: true,
-        currentFile: FileEntry(
-          name: 'Arşiv içeriği hazırlanıyor…',
-          path: '',
-          isDirectory: true,
-          modified: DateTime.now(),
-        ),
-        totalFiles: entries.length,
-      ),
-    );
-    final manifest = await archiveService.createManifest(
-      entries: entries,
-      sourceProvider: sourceProvider,
-      onProgress: (inventoryProgress) {
-        progressNotifier.setProgress(
-          TransferProgress(
-            operation: TransferOperation.zip,
-            state: TransferState.inProgress,
-            isPreparing: true,
-            currentFile: FileEntry(
-              name:
-                  'Arşiv içeriği hazırlanıyor: ${inventoryProgress.currentPath}',
-              path: inventoryProgress.currentPath,
-              isDirectory: true,
-            ),
-            filesTransferred: inventoryProgress.filesDiscovered,
-            totalFiles: inventoryProgress.entriesDiscovered,
-            overallBytesTransferred: inventoryProgress.bytesDiscovered,
-            overallTotalBytes: inventoryProgress.bytesDiscovered,
-          ),
+  }) {
+    // Runs in the operation engine as one compress job (AGENTS.md §3A).
+    return ref
+        .read(fileOperationsServiceProvider.notifier)
+        .compressToPanels(
+          entries: entries,
+          sourceProvider: sourceProvider,
+          destinationPanelIds: destinationPanelIds,
+          destinationPaths: destinationPaths,
+          archiveName: archiveName,
+          format: format,
+          password: password,
         );
-      },
-    );
-    progressNotifier.setProgress(
-      TransferProgress(
-        operation: TransferOperation.zip,
-        state: TransferState.inProgress,
-        currentFile: FileEntry(
-          name: 'Disk alanı kontrol ediliyor…',
-          path: '',
-          isDirectory: true,
-          modified: DateTime.now(),
-        ),
-        totalFiles: manifest.totalFiles,
-        totalBytes: manifest.totalBytes,
-      ),
-    );
-    await archiveService.checkManifestAvailableSpace(
-      manifest: manifest,
-      destinationDirectories: destinationPaths.values,
-      format: format,
-    );
-
-    var firstTargetAttempted = false;
-    String? sourceArchivePath;
-
-    return const MultiPanelTransferCoordinator().execute(
-      operation: TransferOperation.zip,
-      targetPanelIds: destinationPanelIds,
-      transferTarget: (panelId) async {
-        final destinationDirectory = destinationPaths[panelId]!;
-        final isFirstTarget = !firstTargetAttempted;
-        firstTargetAttempted = true;
-        TransferProgress? finalProgress;
-
-        if (isFirstTarget) {
-          await for (final progress in archiveService.compressManifest(
-            manifest: manifest,
-            destDir: destinationDirectory,
-            archiveName: archiveName,
-            format: format,
-            password: password,
-          )) {
-            if (progress.isFinished) {
-              finalProgress = progress;
-            } else {
-              progressNotifier.setProgress(progress);
-            }
-          }
-          if (finalProgress?.state == TransferState.completed) {
-            sourceArchivePath = archiveService.archivePath(
-              destinationDirectory: destinationDirectory,
-              archiveName: archiveName,
-              format: format,
-            );
-          }
-        } else if (sourceArchivePath != null) {
-          await for (final progress in archiveService.copyArchiveTo(
-            manifest: manifest,
-            sourceArchivePath: sourceArchivePath!,
-            destDir: destinationDirectory,
-            archiveName: archiveName,
-            format: format,
-          )) {
-            if (progress.isFinished) {
-              finalProgress = progress;
-            } else {
-              progressNotifier.setProgress(progress);
-            }
-          }
-        } else {
-          finalProgress = TransferProgress(
-            operation: TransferOperation.zip,
-            state: TransferState.failed,
-            error:
-                'İlk hedef arşivi oluşturamadı; diğer hedeflere kopyalama yapılmadı.',
-          );
-        }
-
-        return finalProgress ??
-            TransferProgress(
-              operation: TransferOperation.zip,
-              state: TransferState.failed,
-              error: 'Arşiv işlemi nihai sonuç üretmeden tamamlandı.',
-            );
-      },
-      publishFinalProgress: progressNotifier.setProgress,
-    );
   }
 
   /// Compress selected entries into an archive
@@ -1996,33 +1881,26 @@ class FileOperationsActions extends _$FileOperationsActions {
     try {
       final progressNotifier = ref.read(operationProgressProvider.notifier);
 
-      Stream<TransferProgress> progressStream;
-      if (isEncrypted && password != null) {
-        progressStream = archiveService.extract(
-          archivePath: entry.path,
-          destDir: destPanelState.activeTab.currentPath,
-          password: password,
-        );
-      } else {
-        progressStream = archiveService.extract(
-          archivePath: entry.path,
-          destDir: destPanelState.activeTab.currentPath,
-        );
-      }
-
+      // Runs in the operation engine as one extract job (AGENTS.md §3A); the
+      // engine publishes progress, this callback only drives the animation.
       String? lastFile;
-      await for (final progress in progressStream) {
-        progressNotifier.setProgress(progress);
-
-        // Trigger animation only for new files (avoid spamming)
-        if (progress.currentFile != null &&
-            progress.currentFile!.name != lastFile &&
-            progress.currentFile!.name != 'Done' &&
-            context.mounted) {
-          lastFile = progress.currentFile!.name;
-          _triggerAnimation(context, side, TransferOperation.copy, false);
-        }
-      }
+      final result = await ref
+          .read(fileOperationsServiceProvider.notifier)
+          .extractArchive(
+            archivePath: entry.path,
+            destDir: destPanelState.activeTab.currentPath,
+            password: isEncrypted ? password : null,
+            onProgress: (progress) {
+              // Trigger animation only for new files (avoid spamming)
+              if (progress.currentFile != null &&
+                  progress.currentFile!.name != lastFile &&
+                  progress.currentFile!.name != 'Done' &&
+                  context.mounted) {
+                lastFile = progress.currentFile!.name;
+                _triggerAnimation(context, side, TransferOperation.copy, false);
+              }
+            },
+          );
 
       progressNotifier.clear();
 
@@ -2030,6 +1908,7 @@ class FileOperationsActions extends _$FileOperationsActions {
           .read(panelControllerProvider.notifier)
           .refresh(destinationPanelId);
 
+      if (result.state == TransferState.cancelled) return;
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Arşiv başarıyla çıkartıldı!')),

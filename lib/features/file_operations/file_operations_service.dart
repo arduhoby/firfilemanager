@@ -24,6 +24,9 @@ import '../../core/storage/storage_provider_service.dart';
 import 'streaming_transfer_plan.dart';
 import 'sync_models.dart';
 import 'file_operations_state.dart';
+import 'archive_service.dart';
+import 'file_chunk_service.dart';
+import 'multi_panel_transfer_coordinator.dart';
 import 'operation_manager/operation_job.dart';
 import 'operation_manager/operation_resource.dart';
 import 'operation_manager/operation_scheduler.dart';
@@ -2895,6 +2898,413 @@ class FileOperationsService extends _$FileOperationsService {
             message: (snapshot.error ?? 'Sync failed').split('\n').first,
           ),
       ],
+    );
+  }
+
+  /// Provider id of the local file system in resource claims. Archive and
+  /// chunk work runs on local paths only (dart:io).
+  static const String _localProviderId = 'local';
+
+  ResourceClaim _localClaim(
+    String path, {
+    required ResourceAccess access,
+    required ResourceScope scope,
+  }) => ResourceClaim(
+    resource: OperationResourceKey(
+      providerId: _localProviderId,
+      path: path,
+      caseSensitive: !Platform.isWindows,
+    ),
+    access: access,
+    scope: scope,
+  );
+
+  /// Runs [body] as one job of the single [OperationScheduler]
+  /// (AGENTS.md §3A). The job gets its own [CancelToken]: single cancel,
+  /// cancel all and pause reach it through the same gateway as copy. An error
+  /// from [body] is rethrown to the caller unchanged; a job cancelled before
+  /// it started returns [cancelledBeforeStart] (which may throw instead).
+  Future<T> _runAsJob<T>({
+    required OperationType type,
+    required String label,
+    required TransferOperation progressOperation,
+    required List<ResourceClaim> claims,
+    required Future<T> Function(CancelToken token) body,
+    required T Function() cancelledBeforeStart,
+    String? source,
+    String? target,
+    int totalFiles = 1,
+  }) async {
+    final operationId = '${type.name}-${DateTime.now().microsecondsSinceEpoch}';
+    _scheduledOperationIds.add(operationId);
+    _publishQueuedProgress(progressOperation, totalFiles);
+    late T result;
+    var finished = false;
+    Object? failure;
+    StackTrace? failureStack;
+    final handle = _operationScheduler.submit(
+      OperationJob(
+        id: operationId,
+        type: type,
+        label: label,
+        source: source,
+        target: target,
+        claims: claims,
+        run: (executionContext) async {
+          final token = CancelToken()
+            ..operationId = operationId
+            ..pauseToken = PauseToken();
+          _activeTokens.add(token);
+          final watcher = Timer.periodic(const Duration(milliseconds: 100), (
+            _,
+          ) {
+            if (executionContext.isCancelled) token.cancel();
+          });
+          try {
+            result = await body(token);
+            finished = true;
+          } catch (error, stack) {
+            failure = error;
+            failureStack = stack;
+            rethrow;
+          } finally {
+            watcher.cancel();
+            _activeTokens.remove(token);
+          }
+        },
+      ),
+    );
+    await handle.completion;
+    _scheduledOperationIds.remove(operationId);
+    final error = failure;
+    if (error != null) Error.throwWithStackTrace(error, failureStack!);
+    if (finished) return result;
+    return cancelledBeforeStart();
+  }
+
+  /// Compresses [entries] once and places the archive in every destination
+  /// panel (the first target is compressed, the others receive a verified
+  /// copy), as one compress job.
+  Future<MultiPanelTransferResult> compressToPanels({
+    required List<FileEntry> entries,
+    required StorageProvider sourceProvider,
+    required List<PanelId> destinationPanelIds,
+    required Map<PanelId, String> destinationPaths,
+    required String archiveName,
+    required ArchiveFormat format,
+    String? password,
+  }) {
+    return _runAsJob(
+      type: OperationType.compress,
+      label: 'Arşivleme',
+      progressOperation: TransferOperation.zip,
+      totalFiles: entries.length,
+      source: entries.map((entry) => entry.path).join('\n'),
+      target: destinationPaths.values.join('\n'),
+      claims: [
+        for (final entry in entries)
+          _localClaim(
+            entry.path,
+            access: ResourceAccess.read,
+            scope: entry.isDirectory
+                ? ResourceScope.subtree
+                : ResourceScope.self,
+          ),
+        for (final path in destinationPaths.values.toSet())
+          _localClaim(
+            path,
+            access: ResourceAccess.write,
+            scope: ResourceScope.subtree,
+          ),
+      ],
+      cancelledBeforeStart: () => MultiPanelTransferResult(
+        operation: TransferOperation.zip,
+        targets: [
+          for (final panelId in destinationPanelIds)
+            PanelTransferTargetResult(
+              panelId: panelId,
+              state: PanelTransferTargetState.cancelled,
+            ),
+        ],
+        sourceDeleted: false,
+      ),
+      body: (token) => _compressToPanelsNow(
+        entries: entries,
+        sourceProvider: sourceProvider,
+        destinationPanelIds: destinationPanelIds,
+        destinationPaths: destinationPaths,
+        archiveName: archiveName,
+        format: format,
+        password: password,
+        cancelToken: token,
+      ),
+    );
+  }
+
+  Future<MultiPanelTransferResult> _compressToPanelsNow({
+    required List<FileEntry> entries,
+    required StorageProvider sourceProvider,
+    required List<PanelId> destinationPanelIds,
+    required Map<PanelId, String> destinationPaths,
+    required String archiveName,
+    required ArchiveFormat format,
+    required CancelToken cancelToken,
+    String? password,
+  }) async {
+    final archiveService = ref.read(archiveServiceProvider.notifier);
+    final progressNotifier = ref.read(operationProgressProvider.notifier);
+    // Manifest creation walks the complete selection, including hidden files.
+    // Publish this phase before starting it so the UI never appears idle after
+    // the archive-name dialog closes.
+    progressNotifier.setProgress(
+      TransferProgress(
+        operation: TransferOperation.zip,
+        state: TransferState.inProgress,
+        isPreparing: true,
+        currentFile: FileEntry(
+          name: 'Arşiv içeriği hazırlanıyor…',
+          path: '',
+          isDirectory: true,
+          modified: DateTime.now(),
+        ),
+        totalFiles: entries.length,
+      ),
+    );
+    final manifest = await archiveService.createManifest(
+      entries: entries,
+      sourceProvider: sourceProvider,
+      cancelToken: cancelToken,
+      onProgress: (inventoryProgress) {
+        progressNotifier.setProgress(
+          TransferProgress(
+            operation: TransferOperation.zip,
+            state: TransferState.inProgress,
+            isPreparing: true,
+            currentFile: FileEntry(
+              name:
+                  'Arşiv içeriği hazırlanıyor: ${inventoryProgress.currentPath}',
+              path: inventoryProgress.currentPath,
+              isDirectory: true,
+            ),
+            filesTransferred: inventoryProgress.filesDiscovered,
+            totalFiles: inventoryProgress.entriesDiscovered,
+            overallBytesTransferred: inventoryProgress.bytesDiscovered,
+            overallTotalBytes: inventoryProgress.bytesDiscovered,
+          ),
+        );
+      },
+    );
+    progressNotifier.setProgress(
+      TransferProgress(
+        operation: TransferOperation.zip,
+        state: TransferState.inProgress,
+        currentFile: FileEntry(
+          name: 'Disk alanı kontrol ediliyor…',
+          path: '',
+          isDirectory: true,
+          modified: DateTime.now(),
+        ),
+        totalFiles: manifest.totalFiles,
+        totalBytes: manifest.totalBytes,
+      ),
+    );
+    await archiveService.checkManifestAvailableSpace(
+      manifest: manifest,
+      destinationDirectories: destinationPaths.values,
+      format: format,
+    );
+
+    var firstTargetAttempted = false;
+    String? sourceArchivePath;
+
+    return const MultiPanelTransferCoordinator().execute(
+      operation: TransferOperation.zip,
+      targetPanelIds: destinationPanelIds,
+      transferTarget: (panelId) async {
+        final destinationDirectory = destinationPaths[panelId]!;
+        final isFirstTarget = !firstTargetAttempted;
+        firstTargetAttempted = true;
+        TransferProgress? finalProgress;
+
+        if (isFirstTarget) {
+          await for (final progress in archiveService.compressManifest(
+            manifest: manifest,
+            destDir: destinationDirectory,
+            archiveName: archiveName,
+            format: format,
+            password: password,
+            cancelToken: cancelToken,
+          )) {
+            if (progress.isFinished) {
+              finalProgress = progress;
+            } else {
+              progressNotifier.setProgress(progress);
+            }
+          }
+          if (finalProgress?.state == TransferState.completed) {
+            sourceArchivePath = archiveService.archivePath(
+              destinationDirectory: destinationDirectory,
+              archiveName: archiveName,
+              format: format,
+            );
+          }
+        } else if (sourceArchivePath != null) {
+          await for (final progress in archiveService.copyArchiveTo(
+            manifest: manifest,
+            sourceArchivePath: sourceArchivePath!,
+            destDir: destinationDirectory,
+            archiveName: archiveName,
+            format: format,
+            cancelToken: cancelToken,
+          )) {
+            if (progress.isFinished) {
+              finalProgress = progress;
+            } else {
+              progressNotifier.setProgress(progress);
+            }
+          }
+        } else {
+          finalProgress = TransferProgress(
+            operation: TransferOperation.zip,
+            state: TransferState.failed,
+            error:
+                'İlk hedef arşivi oluşturamadı; diğer hedeflere kopyalama yapılmadı.',
+          );
+        }
+
+        return finalProgress ??
+            TransferProgress(
+              operation: TransferOperation.zip,
+              state: TransferState.failed,
+              error: 'Arşiv işlemi nihai sonuç üretmeden tamamlandı.',
+            );
+      },
+      publishFinalProgress: progressNotifier.setProgress,
+    );
+  }
+
+  /// Extracts [archivePath] into [destDir] as one extract job. Every update
+  /// is published to the operation progress and passed to [onProgress].
+  /// Returns the last update; an extraction error is rethrown.
+  Future<TransferProgress> extractArchive({
+    required String archivePath,
+    required String destDir,
+    String? password,
+    void Function(TransferProgress progress)? onProgress,
+  }) {
+    TransferProgress cancelled() => TransferProgress(
+      operation: TransferOperation.unzip,
+      state: TransferState.cancelled,
+    );
+    return _runAsJob(
+      type: OperationType.extract,
+      label: 'Arşivden çıkarma',
+      progressOperation: TransferOperation.unzip,
+      source: archivePath,
+      target: destDir,
+      claims: [
+        _localClaim(
+          archivePath,
+          access: ResourceAccess.read,
+          scope: ResourceScope.self,
+        ),
+        _localClaim(
+          destDir,
+          access: ResourceAccess.write,
+          scope: ResourceScope.subtree,
+        ),
+      ],
+      cancelledBeforeStart: cancelled,
+      body: (token) async {
+        final progressNotifier = ref.read(operationProgressProvider.notifier);
+        TransferProgress? last;
+        await for (final progress
+            in ref
+                .read(archiveServiceProvider.notifier)
+                .extract(
+                  archivePath: archivePath,
+                  destDir: destDir,
+                  password: password,
+                  cancelToken: token,
+                )) {
+          last = progress;
+          progressNotifier.setProgress(progress);
+          onProgress?.call(progress);
+        }
+        if (token.isCancelled) return last ?? cancelled();
+        return last ??
+            TransferProgress(
+              operation: TransferOperation.unzip,
+              state: TransferState.completed,
+            );
+      },
+    );
+  }
+
+  /// Splits [entry] into numbered parts next to it, as one split job.
+  /// Returns the part count; cancellation throws [FileChunkCancelled].
+  Future<int> splitFile({
+    required FileEntry entry,
+    required int partSizeBytes,
+  }) {
+    return _runAsJob(
+      type: OperationType.split,
+      label: 'Parçalara ayırma',
+      progressOperation: TransferOperation.write,
+      source: entry.path,
+      target: p.dirname(entry.path),
+      claims: [
+        _localClaim(
+          entry.path,
+          access: ResourceAccess.read,
+          scope: ResourceScope.self,
+        ),
+        _localClaim(
+          p.dirname(entry.path),
+          access: ResourceAccess.write,
+          scope: ResourceScope.subtree,
+        ),
+      ],
+      cancelledBeforeStart: () => throw const FileChunkCancelled(),
+      body: (token) => const FileChunkService().split(
+        entry: entry,
+        partSizeBytes: partSizeBytes,
+        onProgress: ref.read(operationProgressProvider.notifier).setProgress,
+        cancelToken: token,
+      ),
+    );
+  }
+
+  /// Joins a part family back into one file next to it, as one merge job.
+  /// Returns the output path; cancellation throws [FileChunkCancelled].
+  Future<String> mergeFileParts({required List<FileEntry> entries}) {
+    final folder = p.dirname(entries.first.path);
+    return _runAsJob(
+      type: OperationType.merge,
+      label: 'Parçaları birleştirme',
+      progressOperation: TransferOperation.write,
+      totalFiles: entries.length,
+      source: entries.map((entry) => entry.path).join('\n'),
+      target: folder,
+      claims: [
+        for (final entry in entries)
+          _localClaim(
+            entry.path,
+            access: ResourceAccess.read,
+            scope: ResourceScope.self,
+          ),
+        _localClaim(
+          folder,
+          access: ResourceAccess.write,
+          scope: ResourceScope.subtree,
+        ),
+      ],
+      cancelledBeforeStart: () => throw const FileChunkCancelled(),
+      body: (token) => const FileChunkService().merge(
+        entries: entries,
+        onProgress: ref.read(operationProgressProvider.notifier).setProgress,
+        cancelToken: token,
+      ),
     );
   }
 
