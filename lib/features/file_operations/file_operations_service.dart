@@ -2782,6 +2782,10 @@ class FileOperationsService extends _$FileOperationsService {
     }
   }
 
+  /// Runs a synchronization as one job of the single [OperationScheduler]
+  /// (AGENTS.md §3A): it takes resource locks, waits for conflicting work,
+  /// appears in [operationSnapshot] and is cancelled through the same gateway
+  /// as copy/move/delete. A sync with failed files ends as `failed`.
   Future<SyncExecutionResult> executeSync({
     required StorageProvider sourceProvider,
     required StorageProvider destProvider,
@@ -2790,9 +2794,106 @@ class FileOperationsService extends _$FileOperationsService {
     bool publishCompletion = true,
     CancelToken? operationCancelToken,
   }) async {
+    final caseSensitive = !Platform.isWindows;
+    final claims = <ResourceClaim>[
+      ...selectedItems.map(
+        (item) => ResourceClaim(
+          resource: OperationResourceKey(
+            providerId: _operationProviderId(sourceProvider),
+            path: item.sourceEntry.path,
+            caseSensitive: caseSensitive,
+          ),
+          access: ResourceAccess.read,
+          scope: item.sourceEntry.isDirectory
+              ? ResourceScope.subtree
+              : ResourceScope.self,
+        ),
+      ),
+      ResourceClaim(
+        resource: OperationResourceKey(
+          providerId: _operationProviderId(destProvider),
+          path: destPath,
+          caseSensitive: caseSensitive,
+        ),
+        access: ResourceAccess.write,
+        scope: ResourceScope.subtree,
+      ),
+    ];
+    final operationId = 'sync-${DateTime.now().microsecondsSinceEpoch}';
+    _scheduledOperationIds.add(operationId);
+    _publishQueuedProgress(TransferOperation.sync, selectedItems.length);
+    SyncExecutionResult? result;
+    final handle = _operationScheduler.submit(
+      OperationJob(
+        id: operationId,
+        type: OperationType.synchronize,
+        label: 'Senkronizasyon',
+        source: selectedItems.map((item) => item.sourceEntry.path).join('\n'),
+        target: destPath,
+        claims: claims,
+        run: (executionContext) async {
+          final token = operationCancelToken ?? CancelToken();
+          token.operationId ??= operationId;
+          final watcher = Timer.periodic(const Duration(milliseconds: 100), (
+            _,
+          ) {
+            if (executionContext.isCancelled) token.cancel();
+          });
+          try {
+            final finished = await _executeSyncNow(
+              sourceProvider: sourceProvider,
+              destProvider: destProvider,
+              destPath: destPath,
+              selectedItems: selectedItems,
+              publishCompletion: publishCompletion,
+              operationCancelToken: token,
+            );
+            result = finished;
+            if (!finished.cancelled && finished.failedFiles > 0) {
+              // The scheduler must record `failed`, not `completed`; the
+              // detailed result is still returned to the caller below.
+              throw StateError(
+                finished.failures.isEmpty
+                    ? 'Sync failed for ${finished.failedFiles} file(s).'
+                    : finished.failures.first.message,
+              );
+            }
+          } finally {
+            watcher.cancel();
+          }
+        },
+      ),
+    );
+    final snapshot = await handle.completion;
+    _scheduledOperationIds.remove(operationId);
+    if (result != null) return result!;
+    final cancelled = snapshot.state == OperationJobState.cancelled;
+    return SyncExecutionResult(
+      createdFiles: 0,
+      updatedFiles: 0,
+      failedFiles: cancelled ? 0 : selectedItems.length,
+      cancelled: cancelled,
+      failures: [
+        if (!cancelled)
+          SyncFileFailure(
+            relativePath: '<operation>',
+            message: (snapshot.error ?? 'Sync failed').split('\n').first,
+          ),
+      ],
+    );
+  }
+
+  Future<SyncExecutionResult> _executeSyncNow({
+    required StorageProvider sourceProvider,
+    required StorageProvider destProvider,
+    required String destPath,
+    required List<SyncItem> selectedItems,
+    required bool publishCompletion,
+    required CancelToken operationCancelToken,
+  }) async {
     final verifyCopies = await _copyVerificationEnabled();
     destProvider = await _destinationProviderForTransfer(destProvider);
-    final cancelToken = operationCancelToken ?? CancelToken();
+    final cancelToken = operationCancelToken;
     // A sync can wait while paused. Without a pause token registered here,
     // `cancelOperation` had nothing to resume, so the cancel was only noticed
     // after that paused wait returned - which read as "cancel does nothing".

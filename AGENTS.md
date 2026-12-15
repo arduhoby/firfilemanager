@@ -67,7 +67,7 @@ Amaç: bir alt adımdaki hata (ör. kopyalama, doğrulama, geri alma) **tek yerd
 - **Kod seviyesinde denetim:** `test/quality/single_operation_engine_guard_test.dart` bu kuralı denetler. Bugün kurala uymayan bilinen yerler testte "bilinen borç" listesinde durur. Listeye **yeni kayıt eklenemez**, sayılar yalnızca azaltılabilir. Bir borç kapatılınca kaydı da listeden silinir; test, kapanmış ama listede kalan kaydı da hata olarak raporlar.
 
 **Geçiş durumu (bilinen borçlar, 2026-12-15):**
-1. Senkronizasyon (`executeSync`) kuyruğu ve kilitleri atlıyor; kendi kopyalama/yedek/doğrulama/geri alma kodunu (`_copySyncItem`) kullanıyor. Hedef: Faz 2 (kuyruğa alma) ve Faz 3 (ortak yaprak aktarımına bağlama).
+1. Senkronizasyon (`executeSync`) kendi kopyalama/yedek/doğrulama/geri alma kodunu (`_copySyncItem`, `_executeSyncNow`) kullanıyor. Hedef: Faz 3 (ortak yaprak aktarımına bağlama). ~~Kuyruğu ve kilitleri atlıyor~~ — Faz 2'de kapandı: sync artık `OperationType.synchronize` işi olarak kuyruğa giriyor (`test/features/file_operations/sync_operation_scheduler_test.dart`).
 2. Zip/unzip ve parçala/birleştir UI katmanından (`file_operations_actions.dart`) doğrudan çalışıyor; arşiv iptali ayrı bir yoldan (`dual_pane_shell.dart`) yapılıyor. Hedef: Faz 4.
 3. Çoklu panel taşıması (`MultiPanelTransferCoordinator`) kendi "kopyala, sonra kaynağı sil" akışını kullanıyor. Rename/mkdir kuyruğa girmiyor. Hedef: Faz 5.
 
