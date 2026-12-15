@@ -56,6 +56,23 @@ Bu bölümdeki tüm kurallar **mutlaktır** — veri bütünlüğü ve kullanıc
 - **Tekil iptal ve tümünü iptal ayrı komutlardır.** Kuyrukta bekleyen iptal edilen iş hiç başlamaz; çalışan bir işin iptali diğer işleri etkilemez.
 - İptal sinyali scheduler'dan provider'a taşınır; yarım/geçici çıktılar güvenle temizlenir ve nihai durum `cancelled` olarak kalır (başka bir duruma yuvarlanmaz).
 
+### 3A. Tek Operasyon Motoru — "Bir Kez Düzelt, Her Yerde Düzelsin" 🔒
+
+Amaç: bir alt adımdaki hata (ör. kopyalama, doğrulama, geri alma) **tek yerde** düzeltilir ve bu düzeltme o alt adımı kullanan **tüm** işlemlere aynı anda yansır.
+
+- **Tüm dosya işlemleri tek motordan çalışır:** copy, move, delete, rename, mkdir, yeni dosya, paste, senkronizasyon (sync), zip, unzip, parçala/birleştir (split/merge) ve güvenli silme. Giriş noktası `FileOperationsService`, kuyruk ve kilit sahibi `OperationScheduler`'dır. Her işlem bir `OperationJob` olarak kuyruğa girer; kuyruğu, kilitleri veya iptal yolunu atlayan işlem yoktur.
+- **Motor dışındaki kod** (UI, controller, coordinator, sync runner, context menu komutları) provider'ın yazan/silen metotlarını (`copy`, `write`, `delete`, `move`, `rename`, `mkdir`, `createFile`), arşiv motorunu (`compress*`, `copyArchiveTo`, `extract`, `cancelCurrentOperation`) veya parçalama motorunu (`split`, `merge`) **doğrudan çağıramaz**; yalnızca motoru çağırır. Okuma (`list`, `stat`, `exists`, önizleme için `read`) serbesttir.
+- **Her alt adımın tek uygulaması vardır:** planlama (envanter), hedef hazırlama (yedek/geçici dosya), yaprak aktarımı, doğrulama, yayınlama/geri alma, temizlik, iptal/duraklatma, ilerleme ve aşama bildirimi. Yeni bir işlem bu adımlardan birine ihtiyaç duyarsa ortak olanı kullanır; **kopyasını yazmaz.**
+- **Düzeltme alt adımın kendisinde yapılır.** Hata ortak bir adımdaysa yalnızca tek bir işleme (ör. yalnızca sync içine) yama yapılmaz. Bir işleme özgü davranış gerekiyorsa (ör. sync'te değiştirilme zamanının korunması) ortak adıma parametre/seçenek olarak eklenir.
+- **Kod seviyesinde denetim:** `test/quality/single_operation_engine_guard_test.dart` bu kuralı denetler. Bugün kurala uymayan bilinen yerler testte "bilinen borç" listesinde durur. Listeye **yeni kayıt eklenemez**, sayılar yalnızca azaltılabilir. Bir borç kapatılınca kaydı da listeden silinir; test, kapanmış ama listede kalan kaydı da hata olarak raporlar.
+
+**Geçiş durumu (bilinen borçlar, 2026-12-15):**
+1. Senkronizasyon (`executeSync`) kuyruğu ve kilitleri atlıyor; kendi kopyalama/yedek/doğrulama/geri alma kodunu (`_copySyncItem`) kullanıyor. Hedef: Faz 2 (kuyruğa alma) ve Faz 3 (ortak yaprak aktarımına bağlama).
+2. Zip/unzip ve parçala/birleştir UI katmanından (`file_operations_actions.dart`) doğrudan çalışıyor; arşiv iptali ayrı bir yoldan (`dual_pane_shell.dart`) yapılıyor. Hedef: Faz 4.
+3. Çoklu panel taşıması (`MultiPanelTransferCoordinator`) kendi "kopyala, sonra kaynağı sil" akışını kullanıyor. Rename/mkdir kuyruğa girmiyor. Hedef: Faz 5.
+
+Statik test 1. maddedeki servis-içi tekrarı göremez. Bu tekrar Faz 2–3'te davranış testleriyle kapatılır.
+
 ---
 
 ## 4. Hata, Teşhis ve Güvenlik 🔒
