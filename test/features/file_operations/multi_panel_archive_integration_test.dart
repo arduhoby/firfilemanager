@@ -455,7 +455,10 @@ void main() {
   );
 
   test(
-    'extract verifies hidden files and replaces the target atomically',
+    // Extracting used to delete an existing folder named after the archive
+    // (data loss found in the app on 2026-12-15); it now keeps that folder
+    // and extracts next to it.
+    'extract verifies hidden files and keeps an existing same-name folder',
     () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
@@ -480,17 +483,59 @@ void main() {
       expect(completed.verification?.isVerified, isTrue);
       expect(
         await File(
-          p.join(root.path, 'bundle', 'folder', '.hidden'),
+          p.join(root.path, 'bundle (2)', 'folder', '.hidden'),
         ).readAsString(),
         'secret',
       );
       expect(
-        await File(p.join(root.path, 'bundle', 'old.txt')).exists(),
+        await File(p.join(root.path, 'bundle', 'old.txt')).readAsString(),
+        'old',
+      );
+      expect(
+        await Directory(p.join(root.path, 'bundle', 'folder')).exists(),
         isFalse,
       );
       expect(
-        root.listSync().where((entry) => entry.path.contains('.fir-backup-')),
+        root.listSync().where((entry) => entry.path.contains('.fir-')),
         isEmpty,
+      );
+    },
+  );
+
+  test(
+    'extract skips every taken name, files included, and never overwrites',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final root = await Directory.systemTemp.createTemp('fir-extract-unique-');
+      addTearDown(() => root.delete(recursive: true));
+      final archive = Archive()
+        ..addFile(ArchiveFile.string('inside.txt', 'new'));
+      final archiveFile = File(p.join(root.path, 'bundle.zip'));
+      await archiveFile.writeAsBytes(ZipEncoder().encode(archive));
+      final taken = Directory(p.join(root.path, 'bundle'))..createSync();
+      await File(p.join(taken.path, 'inside.txt')).writeAsString('old');
+      await File(p.join(root.path, 'bundle (2)')).writeAsString('a file');
+
+      final completed = await container
+          .read(archiveServiceProvider.notifier)
+          .extract(archivePath: archiveFile.path, destDir: root.path)
+          .last;
+
+      expect(completed.state, TransferState.completed);
+      expect(
+        await File(p.join(root.path, 'bundle', 'inside.txt')).readAsString(),
+        'old',
+      );
+      expect(
+        await File(p.join(root.path, 'bundle (2)')).readAsString(),
+        'a file',
+      );
+      expect(
+        await File(
+          p.join(root.path, 'bundle (3)', 'inside.txt'),
+        ).readAsString(),
+        'new',
       );
     },
   );

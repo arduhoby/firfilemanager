@@ -258,15 +258,16 @@ class ArchiveService extends _$ArchiveService {
     if (isTarGz && archiveName.toLowerCase().endsWith('.tar')) {
       archiveName = p.basenameWithoutExtension(archiveName);
     }
-    final smartDestDir = p.join(destDir, archiveName);
+    // Never replace what is already there: an existing file or folder with the
+    // archive's name stays, and the archive goes to "name (2)", "name (3)", ...
+    var smartDestDir = p.join(destDir, archiveName);
+    for (var n = 2; await _pathTaken(smartDestDir); n++) {
+      smartDestDir = p.join(destDir, '$archiveName ($n)');
+    }
     final nonce = '${DateTime.now().microsecondsSinceEpoch}-$pid';
     final stagingPath = p.join(destDir, '.$archiveName.fir-extract-$nonce');
-    final backupPath = p.join(destDir, '.$archiveName.fir-backup-$nonce');
     final stagingDirectory = Directory(stagingPath);
-    final destinationDirectory = Directory(smartDestDir);
-    final backupDirectory = Directory(backupPath);
     Directory? decoderTempDirectory;
-    var destinationBackedUp = false;
     InputFileStream? archiveInput;
 
     try {
@@ -455,15 +456,16 @@ class ArchiveService extends _$ArchiveService {
         );
       }
 
-      if (await destinationDirectory.exists()) {
-        await destinationDirectory.rename(backupPath);
-        destinationBackedUp = true;
+      // Something appeared at the chosen name while extracting: fail instead
+      // of renaming onto it (an empty folder would be silently replaced).
+      if (await _pathTaken(smartDestDir)) {
+        throw StorageException(
+          'Çıkarma hedefi işlem sırasında oluştu; üzerine yazılmadı.',
+          code: StorageException.alreadyExists,
+          path: smartDestDir,
+        );
       }
       await stagingDirectory.rename(smartDestDir);
-      if (destinationBackedUp && await backupDirectory.exists()) {
-        await backupDirectory.delete(recursive: true);
-        destinationBackedUp = false;
-      }
       yield TransferProgress(
         operation: TransferOperation.unzip,
         state: TransferState.completed,
@@ -477,17 +479,6 @@ class ArchiveService extends _$ArchiveService {
           verifiedFiles: actualFileCount,
         ),
       );
-    } catch (_) {
-      if (destinationBackedUp) {
-        if (await destinationDirectory.exists()) {
-          await destinationDirectory.delete(recursive: true);
-        }
-        if (await backupDirectory.exists()) {
-          await backupDirectory.rename(smartDestDir);
-          destinationBackedUp = false;
-        }
-      }
-      rethrow;
     } finally {
       _activeExtractTokens.remove(token);
       await archiveInput?.close();
@@ -554,4 +545,9 @@ class ArchiveService extends _$ArchiveService {
 
     return false;
   }
+
+  /// Whether anything (file, folder or link) already exists at [path].
+  static Future<bool> _pathTaken(String path) async =>
+      await FileSystemEntity.type(path, followLinks: false) !=
+      FileSystemEntityType.notFound;
 }
