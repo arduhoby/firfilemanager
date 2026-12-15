@@ -10,9 +10,10 @@ import '../models/file_entry.dart';
 import '../models/transfer_progress.dart';
 import '../hidden_entry_policy.dart';
 import '../storage_provider.dart';
+import '../continuous_progress_reporting.dart';
 
 /// A [StorageProvider] that connects to SMB shares using `smb_connect`.
-class SmbProvider implements StorageProvider {
+class SmbProvider implements StorageProvider, ContinuousProgressReporting {
   static const _writeBatchSize = 4 * 64936;
 
   SmbProvider({required this.profile, required this.password})

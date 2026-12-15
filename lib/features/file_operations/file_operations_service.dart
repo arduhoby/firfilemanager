@@ -13,6 +13,7 @@ import '../../core/storage/inventory/file_tree_inventory_service.dart';
 import '../../core/storage/inventory/file_tree_verification_service.dart';
 import '../../core/storage/connection_transfer_policy_runtime.dart';
 import '../../core/storage/manual_multipart_provider.dart';
+import '../../core/storage/continuous_progress_reporting.dart';
 import '../../core/storage/parallel_transfer_capable.dart';
 import '../../core/storage/remote_transfer_failure.dart';
 import '../../core/storage/secure_erase_capable.dart';
@@ -832,13 +833,24 @@ class FileOperationsService extends _$FileOperationsService {
       return;
     }
     var stopped = false;
-    await for (final update in sourceProvider.copy(
-      source.path,
-      destProvider,
-      targetPath,
-      options: options,
-      cancelToken: cancelToken,
-    )) {
+    Stream<TransferProgress> startCopy(CancelToken token) =>
+        sourceProvider.copy(
+          source.path,
+          destProvider,
+          targetPath,
+          options: options,
+          cancelToken: token,
+        );
+    final providerStream =
+        sourceProvider is ContinuousProgressReporting &&
+            destProvider is ContinuousProgressReporting
+        ? _stallGuarded(
+            source: source,
+            cancelToken: cancelToken,
+            start: startCopy,
+          )
+        : startCopy(cancelToken);
+    await for (final update in providerStream) {
       yield update.currentFile == null
           ? update.copyWith(currentFile: source)
           : update;
@@ -857,6 +869,131 @@ class FileOperationsService extends _$FileOperationsService {
       // server's time, as before this step was shared.
       await File(targetPath).setLastModified(modified);
     }
+  }
+
+  /// How long a transfer between two [ContinuousProgressReporting]
+  /// endpoints may stay silent (outside a pause) before it counts as stalled.
+  @visibleForTesting
+  static Duration leafStallTimeout = const Duration(minutes: 2);
+
+  /// How long a stalled transfer gets to stop after it was asked to abort,
+  /// before the engine stops waiting for it.
+  @visibleForTesting
+  static Duration leafStallGrace = const Duration(seconds: 15);
+
+  @visibleForTesting
+  static Duration leafStallCheckInterval = const Duration(seconds: 1);
+
+  /// Watches one leaf transfer for silence (AGENTS.md §3A: the single stall
+  /// rule for copy, move and sync). The provider gets a per-leaf token
+  /// linked to [cancelToken], so a stall aborts this file only. A stalled
+  /// leaf ends as `failed` with a timeout message; if the provider does not
+  /// stop within [leafStallGrace] (a read blocked in a socket), the engine
+  /// stops listening to it. A user cancel stays `cancelled`.
+  Stream<TransferProgress> _stallGuarded({
+    required FileEntry source,
+    required CancelToken cancelToken,
+    required Stream<TransferProgress> Function(CancelToken leafToken) start,
+  }) {
+    final leafToken = CancelToken(
+      operationId: cancelToken.operationId,
+      pauseToken: cancelToken.pauseToken,
+    );
+    void forwardCancel() => leafToken.cancel();
+    final controller = StreamController<TransferProgress>();
+    StreamSubscription<TransferProgress>? subscription;
+    Timer? watcher;
+    var lastActivity = DateTime.now();
+    DateTime? stalledAt;
+    var closed = false;
+
+    TransferProgress timedOut() => TransferProgress(
+      operation: TransferOperation.copy,
+      state: TransferState.failed,
+      currentFile: source,
+      totalBytes: source.size,
+      error:
+          'Aktarım ilerlemiyor: ${leafStallTimeout.inSeconds} sn boyunca '
+          'veri akmadı (zaman aşımı).',
+    );
+
+    void finish([TransferProgress? last]) {
+      if (closed) return;
+      closed = true;
+      watcher?.cancel();
+      cancelToken.removeOnCancel(forwardCancel);
+      if (last != null) controller.add(last);
+      unawaited(controller.close());
+    }
+
+    controller.onListen = () {
+      cancelToken.onCancel(forwardCancel);
+      subscription = start(leafToken).listen(
+        (update) {
+          if (closed) return;
+          lastActivity = DateTime.now();
+          if (stalledAt != null && !cancelToken.isCancelled) {
+            // The provider answered the stall abort; report it as the
+            // timeout it is, not as a user cancel.
+            if (update.isFinished) finish(timedOut());
+            return;
+          }
+          controller.add(update);
+        },
+        onError: (Object error, StackTrace stack) {
+          if (closed) return;
+          if (stalledAt != null && !cancelToken.isCancelled) {
+            finish(timedOut());
+            return;
+          }
+          controller.addError(error, stack);
+        },
+        onDone: () {
+          if (stalledAt != null && !cancelToken.isCancelled) {
+            finish(timedOut());
+          } else {
+            finish();
+          }
+        },
+      );
+      watcher = Timer.periodic(leafStallCheckInterval, (_) {
+        if (closed) return;
+        final now = DateTime.now();
+        if (cancelToken.isPaused) {
+          // Time spent paused is not silence.
+          lastActivity = now;
+          return;
+        }
+        final abortedAt = stalledAt;
+        if (abortedAt == null) {
+          if (now.difference(lastActivity) >= leafStallTimeout) {
+            stalledAt = now;
+            leafToken.cancel();
+          }
+          return;
+        }
+        if (now.difference(abortedAt) >= leafStallGrace) {
+          // The provider ignores the abort (blocked socket read). Stop
+          // waiting for it; do not await the cancel, it may never complete.
+          unawaited(subscription?.cancel());
+          finish(
+            cancelToken.isCancelled
+                ? TransferProgress(
+                    operation: TransferOperation.copy,
+                    state: TransferState.cancelled,
+                    currentFile: source,
+                  )
+                : timedOut(),
+          );
+        }
+      });
+    };
+    controller.onCancel = () {
+      final wasClosed = closed;
+      finish();
+      if (!wasClosed) unawaited(subscription?.cancel());
+    };
+    return controller.stream;
   }
 
   /// Leaf copies fan out only when BOTH providers are stateless per file and

@@ -16,6 +16,7 @@ import '../manual_multipart_provider.dart';
 import '../parallel_transfer_capable.dart';
 import '../secure_erase_capable.dart';
 import '../storage_provider.dart';
+import '../continuous_progress_reporting.dart';
 import '../../platform/disk_space_info_adapter.dart';
 
 /// A [StorageProvider] that operates on the local filesystem using `dart:io`.
@@ -23,7 +24,13 @@ import '../../platform/disk_space_info_adapter.dart';
 /// This is the primary provider for desktop platforms (Windows, macOS, Linux).
 /// On mobile platforms, a SAF-based provider replaces this for scoped storage
 /// compliance (Sprint 2).
-class LocalProvider implements StorageProvider, LocalProviderMarker, SecureEraseCapable, ParallelTransferCapable {
+class LocalProvider
+    implements
+        StorageProvider,
+        LocalProviderMarker,
+        SecureEraseCapable,
+        ParallelTransferCapable,
+        ContinuousProgressReporting {
   LocalProvider({
     this.homePathOverride,
     DiskSpaceInfoAdapter? diskSpaceInfoAdapter,

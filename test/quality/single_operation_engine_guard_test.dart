@@ -226,6 +226,16 @@ void main() {
       expect(inLeaf, 1);
     });
 
+    test('stall timeout: one watchdog, used only by _transferLeaf', () {
+      // One declaration plus one call; copy, move and sync all get it
+      // through the shared leaf transfer.
+      expect(RegExp(r'\b_stallGuarded\(').allMatches(service).length, 2);
+      expect(
+        bodyOf('Stream<TransferProgress> _transferLeaf('),
+        contains('_stallGuarded('),
+      );
+    });
+
     test('target transaction: backup and restore only via its helpers', () {
       int callsOf(String name) =>
           RegExp('\\b$name\\(').allMatches(service).length;

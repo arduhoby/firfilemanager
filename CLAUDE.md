@@ -60,6 +60,7 @@ Other pieces:
 - `core/server/`: the built-in WebDAV/HTTP server mode (`shelf`).
 - `core/router/`: `go_router`.
 - Parallel per-file copy runs only for providers that implement `ParallelTransferCapable` (Local and WebDAV, 4 leaves each). FTP, SFTP, SMB, full-buffer clouds and the multipart wrapper deliberately stay serial.
+- The stall timeout in `_transferLeaf` (a file with no progress for `leafStallTimeout` fails with a timeout) applies only when both providers implement `ContinuousProgressReporting` (Local, SFTP, SMB). Never add it to a provider that has a silent phase (FTP upload, WebDAV PUT/MOVE, whole-file cloud upload).
 
 ## Tests
 

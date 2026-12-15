@@ -9,11 +9,12 @@ import '../models/file_entry.dart';
 import '../models/transfer_progress.dart';
 import '../hidden_entry_policy.dart';
 import '../storage_provider.dart';
+import '../continuous_progress_reporting.dart';
 
 /// A [StorageProvider] that connects to SFTP servers using `dartssh2`.
 ///
 /// Supports password and private key authentication.
-class SftpProvider implements StorageProvider {
+class SftpProvider implements StorageProvider, ContinuousProgressReporting {
   SftpProvider({
     required this.profile,
     required this.password,

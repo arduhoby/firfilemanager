@@ -49,6 +49,13 @@ class CancelToken {
     }
   }
 
+  /// Unregisters a callback added with [onCancel], so a short-lived listener
+  /// (one per file of a large operation) does not stay attached to a
+  /// long-lived token.
+  void removeOnCancel(void Function() callback) {
+    _callbacks.remove(callback);
+  }
+
   /// Reset the token for reuse
   void reset() {
     _isCancelled = false;
