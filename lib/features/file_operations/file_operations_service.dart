@@ -440,6 +440,59 @@ class FileOperationsService extends _$FileOperationsService {
     await provider.move(backupPath, targetPath);
   }
 
+  /// Opens the shared target transaction used by every operation that writes
+  /// a target (AGENTS.md §3A): an existing target is moved to a backup first,
+  /// so a failed or cancelled write can be rolled back and a verified write
+  /// can be committed.
+  Future<_TargetTransaction> _beginTargetTransaction({
+    required StorageProvider provider,
+    required String targetPath,
+    required bool targetExists,
+  }) async {
+    return _TargetTransaction(
+      provider: provider,
+      targetPath: targetPath,
+      backupPath: targetExists
+          ? await _backupExistingTarget(provider, targetPath)
+          : null,
+    );
+  }
+
+  /// Commits a verified target by removing its backup. A backup that cannot
+  /// be removed does not undo the verified target: it is returned as a
+  /// warning for the operation's result.
+  Future<String?> _commitTargetTransaction(
+    _TargetTransaction transaction,
+  ) async {
+    final backupPath = transaction.backupPath;
+    if (backupPath == null) return null;
+    final provider = transaction.provider;
+    try {
+      if (await provider.exists(backupPath)) await provider.delete(backupPath);
+      return null;
+    } catch (error) {
+      return 'Yeni hedef doğrulandı; eski hedef yedeği silinemedi: $error';
+    }
+  }
+
+  /// Rolls a target back: the backup is restored, or a target this
+  /// operation created is removed. Throws when the rollback itself fails.
+  Future<void> _rollbackTargetTransaction(
+    _TargetTransaction transaction,
+  ) async {
+    final provider = transaction.provider;
+    final backupPath = transaction.backupPath;
+    if (backupPath != null) {
+      await _restoreBackup(
+        provider: provider,
+        targetPath: transaction.targetPath,
+        backupPath: backupPath,
+      );
+    } else if (await provider.exists(transaction.targetPath)) {
+      await provider.delete(transaction.targetPath);
+    }
+  }
+
   Future<_ResolvedRecoveryTargets> _resolveRecoveryTargets({
     required List<FileEntry> entries,
     required StorageProvider sourceProvider,
@@ -731,40 +784,76 @@ class FileOperationsService extends _$FileOperationsService {
     required CancelToken cancelToken,
     required void Function(TransferProgress update) emit,
   }) async {
-    if (cancelToken.isCancelled) {
-      return TransferProgress(
-        operation: TransferOperation.copy,
-        state: TransferState.cancelled,
-        currentFile: file.entry,
-      );
-    }
-    if (cancelToken.isPaused) {
-      await cancelToken.waitWhilePaused();
-      if (cancelToken.isCancelled) {
-        return TransferProgress(
-          operation: TransferOperation.copy,
-          state: TransferState.cancelled,
-          currentFile: file.entry,
-        );
-      }
-    }
     final target = destProvider.joinPath(destRoot, file.relativePath);
-    await for (final update in sourceProvider.copy(
-      file.entry.path,
-      destProvider,
-      target,
+    await for (final update in _transferLeaf(
+      sourceProvider: sourceProvider,
+      destProvider: destProvider,
+      source: file.entry,
+      targetPath: target,
       cancelToken: cancelToken,
     )) {
-      final attributed = update.currentFile == null
-          ? update.copyWith(currentFile: file.entry)
-          : update;
-      if (attributed.state == TransferState.failed ||
-          attributed.state == TransferState.cancelled) {
-        return attributed;
+      if (update.state == TransferState.failed ||
+          update.state == TransferState.cancelled) {
+        return update;
       }
-      emit(attributed);
+      emit(update);
     }
     return null;
+  }
+
+  /// The single leaf transfer of the engine (AGENTS.md §3A): copy, move and
+  /// sync move one file through this stream, so a fix here reaches all of
+  /// them.
+  ///
+  /// It waits while the operation is paused before the file starts, forwards
+  /// every provider update (terminal failed/cancelled updates included) with
+  /// the file attributed, and, when [preserveModified] is set and the
+  /// transfer completed, gives a local target the source's modification time.
+  Stream<TransferProgress> _transferLeaf({
+    required StorageProvider sourceProvider,
+    required StorageProvider destProvider,
+    required FileEntry source,
+    required String targetPath,
+    required CancelToken cancelToken,
+    CopyOptions options = const CopyOptions(),
+    bool preserveModified = false,
+  }) async* {
+    if (cancelToken.isPaused) await cancelToken.waitWhilePaused();
+    if (cancelToken.isCancelled) {
+      yield TransferProgress(
+        operation: TransferOperation.copy,
+        state: TransferState.cancelled,
+        currentFile: source,
+        totalBytes: source.size,
+      );
+      return;
+    }
+    var stopped = false;
+    await for (final update in sourceProvider.copy(
+      source.path,
+      destProvider,
+      targetPath,
+      options: options,
+      cancelToken: cancelToken,
+    )) {
+      yield update.currentFile == null
+          ? update.copyWith(currentFile: source)
+          : update;
+      if (update.state == TransferState.failed ||
+          update.state == TransferState.cancelled) {
+        stopped = true;
+      }
+    }
+    final modified = source.modified;
+    if (!stopped &&
+        preserveModified &&
+        modified != null &&
+        sourceProvider is LocalProvider &&
+        destProvider is LocalProvider) {
+      // Kept to the existing local-only scope; remote targets keep the
+      // server's time, as before this step was shared.
+      await File(targetPath).setLastModified(modified);
+    }
   }
 
   /// Leaf copies fan out only when BOTH providers are stateless per file and
@@ -1257,14 +1346,13 @@ class FileOperationsService extends _$FileOperationsService {
         ),
       );
 
-      String? destinationBackupPath;
+      _TargetTransaction? targetTransaction;
       try {
-        if (!destinationCreatedByOperation) {
-          destinationBackupPath = await _backupExistingTarget(
-            destProvider,
-            destEntryPath,
-          );
-        }
+        targetTransaction = await _beginTargetTransaction(
+          provider: destProvider,
+          targetPath: destEntryPath,
+          targetExists: !destinationCreatedByOperation,
+        );
         if (plan != null && !plan.isWalkComplete) {
           // The source walk issues are reported before a single byte lands, so
           // an unresolvable tree never leaves a half-copied destination.
@@ -1326,10 +1414,11 @@ class FileOperationsService extends _$FileOperationsService {
                 plan: plan,
                 cancelToken: cancelToken,
               )
-            : sourceProvider.copy(
-                entry.path,
-                destProvider,
-                destEntryPath,
+            : _transferLeaf(
+                sourceProvider: sourceProvider,
+                destProvider: destProvider,
+                source: entry,
+                targetPath: destEntryPath,
                 cancelToken: cancelToken,
               );
 
@@ -1512,15 +1601,8 @@ class FileOperationsService extends _$FileOperationsService {
             '${verification.failures.map((failure) => failure.reason).join('; ')}',
           );
         }
-        if (destinationBackupPath != null &&
-            await destProvider.exists(destinationBackupPath)) {
-          try {
-            await destProvider.delete(destinationBackupPath);
-          } catch (error) {
-            operationWarning =
-                'Yeni hedef doğrulandı; eski hedef yedeği silinemedi: $error';
-          }
-        }
+        final commitWarning = await _commitTargetTransaction(targetTransaction);
+        if (commitWarning != null) operationWarning = commitWarning;
       } catch (error) {
         await _recordRemoteSizeLimitFailure(destProvider, error);
         operationFailed = true;
@@ -1542,15 +1624,10 @@ class FileOperationsService extends _$FileOperationsService {
         );
         permissionRecovery ??= recovery;
         try {
-          if (destinationBackupPath != null) {
-            await _restoreBackup(
-              provider: destProvider,
-              targetPath: destEntryPath,
-              backupPath: destinationBackupPath,
-            );
-          } else if (destinationCreatedByOperation &&
-              await destProvider.exists(destEntryPath)) {
-            await destProvider.delete(destEntryPath);
+          // No transaction means the backup itself failed: the existing
+          // target was never touched, so there is nothing to roll back.
+          if (targetTransaction != null) {
+            await _rollbackTargetTransaction(targetTransaction);
           }
         } catch (rollbackError) {
           operationError =
@@ -2649,68 +2726,6 @@ class FileOperationsService extends _$FileOperationsService {
     }
   }
 
-  Stream<TransferProgress> _copySyncItem({
-    required StorageProvider sourceProvider,
-    required StorageProvider destProvider,
-    required SyncItem item,
-    required String destEntryPath,
-    required CancelToken cancelToken,
-  }) async* {
-    if (sourceProvider is! LocalProvider || destProvider is! LocalProvider) {
-      yield* sourceProvider.copy(
-        item.sourceEntry.path,
-        destProvider,
-        destEntryPath,
-        options: const CopyOptions(overwrite: true),
-        cancelToken: cancelToken,
-      );
-      return;
-    }
-    if (sourceProvider.normalizePath(item.sourceEntry.path) ==
-        destProvider.normalizePath(destEntryPath)) {
-      throw StateError('Source and destination are the same file.');
-    }
-    if (cancelToken.isCancelled) {
-      yield TransferProgress(
-        operation: TransferOperation.copy,
-        state: TransferState.cancelled,
-        currentFile: item.sourceEntry,
-        totalBytes: item.sourceEntry.size,
-      );
-      return;
-    }
-
-    yield TransferProgress(
-      operation: TransferOperation.copy,
-      state: TransferState.inProgress,
-      currentFile: item.sourceEntry,
-      totalBytes: item.sourceEntry.size,
-    );
-    await for (final providerProgress in sourceProvider.copy(
-      item.sourceEntry.path,
-      destProvider,
-      destEntryPath,
-      options: const CopyOptions(overwrite: true),
-      cancelToken: cancelToken,
-    )) {
-      yield providerProgress;
-      if (providerProgress.state == TransferState.cancelled ||
-          providerProgress.state == TransferState.failed) {
-        return;
-      }
-    }
-    final copied = File(destEntryPath);
-    final modified = item.sourceEntry.modified;
-    if (modified != null) await copied.setLastModified(modified);
-    yield TransferProgress(
-      operation: TransferOperation.copy,
-      state: TransferState.completed,
-      currentFile: item.sourceEntry,
-      bytesTransferred: item.sourceEntry.size,
-      totalBytes: item.sourceEntry.size,
-    );
-  }
-
   /// Compares one candidate against its destination entry.
   ///
   /// A destination `stat` answering `notFound` is the normal "this file is new"
@@ -2916,6 +2931,9 @@ class FileOperationsService extends _$FileOperationsService {
     var updatedFiles = 0;
     var failedFiles = 0;
     final failures = <SyncFileFailure>[];
+    // Non-fatal notes from the shared target transaction (e.g. a backup that
+    // could not be removed after a verified write).
+    final warnings = <String>[];
     FileEntry? currentFile;
     var currentBytes = 0;
     var currentTotal = 0;
@@ -3000,8 +3018,7 @@ class FileOperationsService extends _$FileOperationsService {
           ),
         );
 
-        String? destinationBackupPath;
-        var destinationExisted = false;
+        _TargetTransaction? targetTransaction;
         try {
           await _guardTransferTarget(
             sourceProvider: sourceProvider,
@@ -3009,13 +3026,11 @@ class FileOperationsService extends _$FileOperationsService {
             source: item.sourceEntry,
             targetPath: destEntryPath,
           );
-          destinationExisted = await destProvider.exists(destEntryPath);
-          if (destinationExisted) {
-            destinationBackupPath = await _backupExistingTarget(
-              destProvider,
-              destEntryPath,
-            );
-          }
+          targetTransaction = await _beginTargetTransaction(
+            provider: destProvider,
+            targetPath: destEntryPath,
+            targetExists: await destProvider.exists(destEntryPath),
+          );
           final preparedVerifications = verifyCopies
               ? await _verificationService.prepareSources([
                   FileVerificationExpectation(
@@ -3029,12 +3044,16 @@ class FileOperationsService extends _$FileOperationsService {
                   ),
                 ], cancelToken: cancelToken)
               : null;
-          final stream = _copySyncItem(
+          final stream = _transferLeaf(
             sourceProvider: sourceProvider,
             destProvider: destProvider,
-            item: item,
-            destEntryPath: destEntryPath,
+            source: item.sourceEntry,
+            targetPath: destEntryPath,
             cancelToken: cancelToken,
+            // The backup moved any old target away; overwrite only covers a
+            // file that appeared in between.
+            options: const CopyOptions(overwrite: true),
+            preserveModified: true,
           );
 
           await for (final providerProgress in stream) {
@@ -3120,30 +3139,8 @@ class FileOperationsService extends _$FileOperationsService {
             if (cancelToken.isCancelled) break;
           }
 
-          if (cancelToken.isCancelled) {
-            if (destinationBackupPath != null) {
-              await _restoreBackup(
-                provider: destProvider,
-                targetPath: destEntryPath,
-                backupPath: destinationBackupPath,
-              );
-            } else if (!destinationExisted &&
-                await destProvider.exists(destEntryPath)) {
-              await destProvider.delete(destEntryPath);
-            }
-            return;
-          }
-          if (itemFailed) {
-            if (destinationBackupPath != null) {
-              await _restoreBackup(
-                provider: destProvider,
-                targetPath: destEntryPath,
-                backupPath: destinationBackupPath,
-              );
-            } else if (!destinationExisted &&
-                await destProvider.exists(destEntryPath)) {
-              await destProvider.delete(destEntryPath);
-            }
+          if (cancelToken.isCancelled || itemFailed) {
+            await _rollbackTargetTransaction(targetTransaction);
             return;
           }
 
@@ -3171,24 +3168,19 @@ class FileOperationsService extends _$FileOperationsService {
                 );
               }
             }
-            if (destinationBackupPath != null &&
-                await destProvider.exists(destinationBackupPath)) {
-              await destProvider.delete(destinationBackupPath);
-            }
+            final commitWarning = await _commitTargetTransaction(
+              targetTransaction,
+            );
+            if (commitWarning != null) warnings.add(commitWarning);
           }
         } catch (error) {
           await _recordRemoteSizeLimitFailure(destProvider, error);
           Object reportedError = error;
           try {
-            if (destinationBackupPath != null) {
-              await _restoreBackup(
-                provider: destProvider,
-                targetPath: destEntryPath,
-                backupPath: destinationBackupPath,
-              );
-            } else if (!destinationExisted &&
-                await destProvider.exists(destEntryPath)) {
-              await destProvider.delete(destEntryPath);
+            // No transaction means the guard or the backup failed: the
+            // existing target was never touched.
+            if (targetTransaction != null) {
+              await _rollbackTargetTransaction(targetTransaction);
             }
           } catch (rollbackError) {
             reportedError = StateError(
@@ -3314,6 +3306,7 @@ class FileOperationsService extends _$FileOperationsService {
                     : TransferVerificationStatus.notRequested,
                 expectedFiles: selectedItems.length,
                 verifiedFiles: selectedItems.length,
+                detail: warnings.isEmpty ? null : warnings.join(' '),
               )
             : TransferVerificationResult(
                 status: TransferVerificationStatus.failed,
@@ -3371,6 +3364,7 @@ class FileOperationsService extends _$FileOperationsService {
                   : TransferVerificationStatus.notRequested,
               expectedFiles: selectedItems.length,
               verifiedFiles: selectedItems.length,
+              detail: warnings.isEmpty ? null : warnings.join(' '),
             )
           : TransferVerificationResult(
               status: TransferVerificationStatus.failed,
@@ -3381,4 +3375,18 @@ class FileOperationsService extends _$FileOperationsService {
       permissionRecovery: permissionRecovery,
     );
   }
+}
+
+/// A target being written by one operation step: the path, and the backup of
+/// the target it replaces (null when the target did not exist).
+class _TargetTransaction {
+  const _TargetTransaction({
+    required this.provider,
+    required this.targetPath,
+    required this.backupPath,
+  });
+
+  final StorageProvider provider;
+  final String targetPath;
+  final String? backupPath;
 }

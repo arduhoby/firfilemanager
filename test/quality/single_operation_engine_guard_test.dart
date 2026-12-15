@@ -209,4 +209,48 @@ void main() {
 
     expect(problems, isEmpty, reason: problems.join('\n'));
   });
+
+  // Inside the engine each sub-step has one implementation, so a second
+  // private copy of it (as sync once had) cannot come back unnoticed.
+  group('one implementation per engine sub-step', () {
+    final service = File(
+      'lib/features/file_operations/file_operations_service.dart',
+    ).readAsStringSync();
+
+    /// Body of the method declared by [signature], up to its closing brace
+    /// at member indentation.
+    String bodyOf(String signature) {
+      final start = service.indexOf(signature);
+      expect(start, isNonNegative, reason: '$signature not found');
+      final end = service.indexOf('\n  }\n', start);
+      return service.substring(start, end);
+    }
+
+    test('leaf transfer: provider.copy is called only in _transferLeaf', () {
+      final copies = findEngineOnlyCalls(
+        service,
+      ).where((call) => call == 'provider.copy').length;
+      final inLeaf = findEngineOnlyCalls(
+        bodyOf('Stream<TransferProgress> _transferLeaf('),
+      ).where((call) => call == 'provider.copy').length;
+      expect(copies, 1, reason: 'Use _transferLeaf instead of provider.copy');
+      expect(inLeaf, 1);
+    });
+
+    test('target transaction: backup and restore only via its helpers', () {
+      int callsOf(String name) =>
+          RegExp('\\b$name\\(').allMatches(service).length;
+      // One declaration plus one call from the transaction helpers.
+      expect(callsOf('_backupExistingTarget'), 2);
+      expect(
+        bodyOf('Future<_TargetTransaction> _beginTargetTransaction('),
+        contains('_backupExistingTarget('),
+      );
+      expect(callsOf('_restoreBackup'), 2);
+      expect(
+        bodyOf('Future<void> _rollbackTargetTransaction('),
+        contains('_restoreBackup('),
+      );
+    });
+  });
 }
