@@ -805,7 +805,6 @@ class FileOperationsActions extends _$FileOperationsActions {
       destinationPanelId: firstDestinationPanelId,
     );
 
-    const coordinator = MultiPanelTransferCoordinator();
     final refreshTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       final currentWorkspace = ref.read(panelWorkspaceProvider);
       for (final panelId in destinationPanelIds) {
@@ -819,37 +818,19 @@ class FileOperationsActions extends _$FileOperationsActions {
 
     MultiPanelTransferResult result;
     try {
-      result = await coordinator.execute(
+      // One engine job for every target (AGENTS.md §3A): the source stays
+      // locked until a move has deleted it.
+      result = await service.transferToPanels(
         operation: operation,
-        targetPanelIds: destinationPanelIds,
-        transferTarget: (panelId) {
-          final destinationProvider = destinationProviders[panelId];
-          if (destinationProvider == null) {
-            throw StateError('Destination panel connection is unavailable.');
-          }
-          return service.copy(
-            sourceProvider: sourceProvider,
-            entries: entries,
-            destProvider: destinationProvider,
-            destPath: destinationPaths[panelId]!,
-            isMove: operation == TransferOperation.move,
-            publishCompletion: false,
-            overwriteCallback: overwritePolicy.callback(
-              context,
-              _showOverwriteDialog,
-            ),
-          );
-        },
-        deleteSource: operation == TransferOperation.move
-            ? () => service.delete(
-                provider: sourceProvider,
-                entries: entries,
-                hideProgress: true,
-              )
-            : null,
-        publishFinalProgress: ref
-            .read(operationProgressProvider.notifier)
-            .setProgress,
+        sourceProvider: sourceProvider,
+        entries: entries,
+        destinationPanelIds: destinationPanelIds,
+        destinationProviders: destinationProviders,
+        destinationPaths: destinationPaths,
+        overwriteCallback: overwritePolicy.callback(
+          context,
+          _showOverwriteDialog,
+        ),
       );
     } finally {
       refreshTimer.cancel();

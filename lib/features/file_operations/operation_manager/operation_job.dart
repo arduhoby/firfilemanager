@@ -8,6 +8,8 @@ enum OperationType {
   move,
   delete,
   rename,
+  createFolder,
+  createFile,
   synchronize,
   compress,
   extract,
@@ -35,6 +37,7 @@ class OperationJob {
     required this.run,
     this.source,
     this.target,
+    this.lightweight = false,
   });
 
   final String id;
@@ -44,6 +47,12 @@ class OperationJob {
   final Future<void> Function(OperationExecutionContext context) run;
   final String? source;
   final String? target;
+
+  /// A short metadata-only job (rename, create folder, create file). It does
+  /// not take one of the scheduler's concurrent slots and may start before
+  /// earlier queued jobs, but only when neither a running job nor an earlier
+  /// queued job claims a conflicting resource.
+  final bool lightweight;
 }
 
 /// A cancellation token supplied to an operation implementation.

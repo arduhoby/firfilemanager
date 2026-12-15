@@ -83,13 +83,14 @@ class OperationScheduler {
 
   void _pump() {
     if (_closed) return;
-    while (_running < _maxConcurrentJobs && _queue.isNotEmpty) {
-      final next = _queue.first;
-      if (next.cancelled) {
-        _queue.removeAt(0);
-        continue;
-      }
-      final blocker = _lockManager.firstBlocker(next.job.claims);
+    _queue.removeWhere((scheduled) => scheduled.cancelled);
+    _pumpLightweight();
+    while (_running < _maxConcurrentJobs) {
+      final next = _queue.where((s) => !s.job.lightweight).firstOrNull;
+      if (next == null) return;
+      final blocker =
+          _lockManager.firstBlocker(next.job.claims) ??
+          _earlierQueuedBlocker(next);
       if (blocker != null) {
         next.snapshot = next.snapshot.copyWith(
           state: OperationJobState.waitingForResources,
@@ -103,14 +104,54 @@ class OperationScheduler {
       if (locks == null) {
         return; // Defensive: ownership changed only synchronously.
       }
-      _queue.removeAt(0);
+      _queue.remove(next);
       _start(next, locks);
     }
   }
 
+  /// Starts every lightweight job whose resources are free. It does not wait
+  /// for a slot and may pass earlier jobs, but never one (running or queued
+  /// earlier) that claims a conflicting resource.
+  void _pumpLightweight() {
+    for (final next in List<_ScheduledJob>.of(_queue)) {
+      if (!next.job.lightweight) continue;
+      final blocker =
+          _lockManager.firstBlocker(next.job.claims) ??
+          _earlierQueuedBlocker(next);
+      if (blocker != null) {
+        if (next.snapshot.state != OperationJobState.waitingForResources ||
+            next.snapshot.waitingForJobId != blocker) {
+          next.snapshot = next.snapshot.copyWith(
+            state: OperationJobState.waitingForResources,
+            waitingForJobId: blocker,
+          );
+          _emit();
+        }
+        continue;
+      }
+      final locks = _lockManager.tryAcquire(next.job.id, next.job.claims);
+      if (locks == null) continue;
+      _queue.remove(next);
+      _start(next, locks);
+    }
+  }
+
+  /// The id of a job queued before [job] whose claims conflict with it.
+  String? _earlierQueuedBlocker(_ScheduledJob job) {
+    for (final earlier in _queue) {
+      if (identical(earlier, job)) return null;
+      for (final requested in job.job.claims) {
+        if (earlier.job.claims.any(requested.conflictsWith)) {
+          return earlier.job.id;
+        }
+      }
+    }
+    return null;
+  }
+
   void _start(_ScheduledJob scheduled, ResourceLockHandle locks) {
     scheduled.started = true;
-    _running++;
+    if (!scheduled.job.lightweight) _running++;
     scheduled.snapshot = scheduled.snapshot.copyWith(
       state: OperationJobState.running,
       waitingForJobId: null,
@@ -152,7 +193,7 @@ class OperationScheduler {
       );
     } finally {
       locks.release();
-      _running--;
+      if (!scheduled.job.lightweight) _running--;
       if (!scheduled.completer.isCompleted) {
         scheduled.completer.complete(scheduled.snapshot);
       }

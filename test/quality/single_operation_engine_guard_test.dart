@@ -226,6 +226,38 @@ void main() {
       expect(inLeaf, 1);
     });
 
+    test('move: sources are deleted only by _deleteMovedSources', () {
+      // One declaration plus single-panel (_moveNow) and multi-panel
+      // (transferToPanels) moves.
+      expect(RegExp(r'\b_deleteMovedSources\(').allMatches(service).length, 3);
+      expect(
+        bodyOf('Future<TransferProgress> _moveNow('),
+        contains('_deleteMovedSources('),
+      );
+      expect(
+        bodyOf('Future<MultiPanelTransferResult> transferToPanels('),
+        contains('_deleteMovedSources('),
+      );
+    });
+
+    test('multi-panel coordinator runs only inside the engine', () {
+      final users = <String>[];
+      for (final file in Directory('lib').listSync(recursive: true)) {
+        if (file is! File || !file.path.endsWith('.dart')) continue;
+        if (file.path.endsWith('multi_panel_transfer_coordinator.dart')) {
+          continue;
+        }
+        if (file.readAsStringSync().contains(
+          'MultiPanelTransferCoordinator()',
+        )) {
+          users.add(file.path.replaceAll(r'\', '/'));
+        }
+      }
+      expect(users, [
+        'lib/features/file_operations/file_operations_service.dart',
+      ]);
+    });
+
     test('stall timeout: one watchdog, used only by _transferLeaf', () {
       // One declaration plus one call; copy, move and sync all get it
       // through the shared leaf transfer.

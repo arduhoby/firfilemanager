@@ -1983,7 +1983,6 @@ class FileOperationsService extends _$FileOperationsService {
       );
     }
     final progress = ref.read(operationProgressProvider.notifier);
-    _TransferPlan? sourcePlan;
     final copyResult = await _copyNow(
       sourceProvider: sourceProvider,
       entries: entries,
@@ -1993,10 +1992,6 @@ class FileOperationsService extends _$FileOperationsService {
       publishCompletion: false,
       operationCancelToken: operationCancelToken,
       verifyCopies: verifyCopies,
-      // Deletion runs after the transfer, so the plan handed to the move must
-      // reflect the finished source walk; until then only the streaming walk
-      // itself is captured.
-      onPlanPrepared: (plan) => sourcePlan = plan,
       onProgress: onProgress,
     );
     if (copyResult.state != TransferState.completed ||
@@ -2005,6 +2000,37 @@ class FileOperationsService extends _$FileOperationsService {
       return copyResult;
     }
 
+    final deletion = await _deleteMovedSources(
+      sourceProvider: sourceProvider,
+      entries: entries,
+      cancelToken: operationCancelToken,
+    );
+    if (deletion != null) {
+      final deleteProgress = ref.read(operationProgressProvider);
+      final failed = copyResult.copyWith(
+        state: TransferState.failed,
+        error: deletion.message,
+        permissionRecovery: deletion.deleteThrew
+            ? deleteProgress?.permissionRecovery
+            : null,
+      );
+      progress.setProgress(failed);
+      return failed;
+    }
+    progress.setProgress(copyResult);
+    return copyResult;
+  }
+
+  /// The single source deletion of a move (AGENTS.md §3A): single-panel and
+  /// multi-panel moves both delete their sources here, after every target
+  /// was verified. A local source is checked against its manifest before it
+  /// is deleted; afterwards no selected root may still exist. Returns null on
+  /// success, otherwise why the source was kept.
+  Future<({String message, bool deleteThrew})?> _deleteMovedSources({
+    required StorageProvider sourceProvider,
+    required List<FileEntry> entries,
+    CancelToken? cancelToken,
+  }) async {
     // Move deletes sources by re-walking the source tree; that check needs the
     // finished manifest, and the copy outlives this call, so it is re-derived
     // from a fresh inventory of every selected root.
@@ -2013,52 +2039,45 @@ class FileOperationsService extends _$FileOperationsService {
       completePlan[entry.path] = await _measureEntryPlan(
         sourceProvider,
         entry,
-        cancelToken: operationCancelToken,
+        cancelToken: cancelToken,
       );
     }
-    sourcePlan = _TransferPlan(completePlan);
+    final sourcePlan = _TransferPlan(completePlan);
 
     try {
-      if (sourceProvider is LocalProvider && sourcePlan != null) {
+      if (sourceProvider is LocalProvider) {
         await _deleteLocalMoveSources(
           provider: sourceProvider,
           entries: entries,
-          plan: sourcePlan!,
-          cancelToken: operationCancelToken,
+          plan: sourcePlan,
+          cancelToken: cancelToken,
         );
       } else {
         await _deleteNow(
           provider: sourceProvider,
           entries: entries,
           wipe: false,
-          operationCancelToken: operationCancelToken,
+          operationCancelToken: cancelToken,
         );
       }
     } catch (error) {
-      final deleteProgress = ref.read(operationProgressProvider);
-      final failed = copyResult.copyWith(
-        state: TransferState.failed,
-        error: 'Hedef doğrulandı fakat kaynak silinemedi: $error',
-        permissionRecovery: deleteProgress?.permissionRecovery,
+      return (
+        message: 'Hedef doğrulandı fakat kaynak silinemedi: $error',
+        deleteThrew: true,
       );
-      progress.setProgress(failed);
-      return failed;
     }
 
     for (final entry in entries) {
       if (await sourceProvider.exists(entry.path)) {
-        final failed = copyResult.copyWith(
-          state: TransferState.failed,
-          error:
+        return (
+          message:
               'Taşıma doğrulaması başarısız: kaynak hâlâ mevcut: '
               '${entry.path}',
+          deleteThrew: false,
         );
-        progress.setProgress(failed);
-        return failed;
       }
     }
-    progress.setProgress(copyResult);
-    return copyResult;
+    return null;
   }
 
   Future<void> _deleteLocalMoveSources({
@@ -2426,7 +2445,51 @@ class FileOperationsService extends _$FileOperationsService {
   }
 
   /// Rename a single entry
+  /// A write claim on [path] of [provider], for metadata jobs.
+  ResourceClaim _writeClaim(
+    StorageProvider provider,
+    String path, {
+    ResourceScope scope = ResourceScope.self,
+  }) => ResourceClaim(
+    resource: OperationResourceKey(
+      providerId: _operationProviderId(provider),
+      path: path,
+      caseSensitive: !Platform.isWindows,
+    ),
+    access: ResourceAccess.write,
+    scope: scope,
+  );
+
+  /// Renames [entry] as a lightweight rename job: it waits for work on the
+  /// entry or its new name, but not for a free slot.
   Future<void> rename({
+    required StorageProvider provider,
+    required FileEntry entry,
+    required String newName,
+  }) {
+    final newPath = provider.joinPath(provider.dirname(entry.path), newName);
+    return _runAsJob(
+      type: OperationType.rename,
+      label: 'Yeniden adlandırma',
+      progressOperation: TransferOperation.move,
+      lightweight: true,
+      source: entry.path,
+      target: newPath,
+      claims: [
+        _writeClaim(
+          provider,
+          entry.path,
+          scope: entry.isDirectory ? ResourceScope.subtree : ResourceScope.self,
+        ),
+        _writeClaim(provider, newPath),
+      ],
+      cancelledBeforeStart: () {},
+      body: (_, _) =>
+          _renameNow(provider: provider, entry: entry, newName: newName),
+    );
+  }
+
+  Future<void> _renameNow({
     required StorageProvider provider,
     required FileEntry entry,
     required String newName,
@@ -2463,44 +2526,74 @@ class FileOperationsService extends _$FileOperationsService {
     }
   }
 
-  /// Create a new directory
+  /// Create a new directory, as a lightweight job.
   Future<void> mkdir({
     required StorageProvider provider,
     required String parentPath,
     required String name,
-  }) async {
+  }) {
     final newPath = provider.joinPath(parentPath, name);
-    try {
-      await provider.mkdir(newPath);
-    } catch (error) {
-      final recovery = PermissionRecoveryPolicy.recoveryRequest(
-        provider: provider,
-        error: error,
-        operation: PermissionRecoveryOperation.mkdir,
-        sourcePaths: [newPath],
-      );
-      ref
-          .read(operationProgressProvider.notifier)
-          .setProgress(
-            TransferProgress(
-              operation: TransferOperation.write,
-              state: TransferState.failed,
-              error: error.toString(),
-              permissionRecovery: recovery,
-            ),
+    return _runAsJob(
+      type: OperationType.createFolder,
+      label: 'Klasör oluşturma',
+      progressOperation: TransferOperation.write,
+      lightweight: true,
+      target: newPath,
+      claims: [_writeClaim(provider, newPath, scope: ResourceScope.subtree)],
+      cancelledBeforeStart: () {},
+      body: (_, _) async {
+        try {
+          await provider.mkdir(newPath);
+        } catch (error) {
+          final recovery = PermissionRecoveryPolicy.recoveryRequest(
+            provider: provider,
+            error: error,
+            operation: PermissionRecoveryOperation.mkdir,
+            sourcePaths: [newPath],
           );
-      rethrow;
-    }
+          ref
+              .read(operationProgressProvider.notifier)
+              .setProgress(
+                TransferProgress(
+                  operation: TransferOperation.write,
+                  state: TransferState.failed,
+                  error: error.toString(),
+                  permissionRecovery: recovery,
+                ),
+              );
+          rethrow;
+        }
+      },
+    );
   }
 
-  /// Create a new empty file
+  /// Create a new empty file, as a lightweight job. A write that reports
+  /// failure is raised as a [StorageException].
   Future<void> createFile({
     required StorageProvider provider,
     required String parentPath,
     required String name,
-  }) async {
+  }) {
     final newPath = provider.joinPath(parentPath, name);
-    await provider.write(newPath, const Stream.empty()).last;
+    return _runAsJob(
+      type: OperationType.createFile,
+      label: 'Dosya oluşturma',
+      progressOperation: TransferOperation.write,
+      lightweight: true,
+      target: newPath,
+      claims: [_writeClaim(provider, newPath)],
+      cancelledBeforeStart: () {},
+      body: (_, _) async {
+        final result = await provider.write(newPath, const Stream.empty()).last;
+        if (result.state == TransferState.failed ||
+            result.state == TransferState.cancelled) {
+          throw StorageException(
+            result.error ?? 'Dosya oluşturulamadı.',
+            path: newPath,
+          );
+        }
+      },
+    );
   }
 
   /// Cancel the current operation
@@ -3093,15 +3186,22 @@ class FileOperationsService extends _$FileOperationsService {
     required String label,
     required TransferOperation progressOperation,
     required List<ResourceClaim> claims,
-    required Future<T> Function(CancelToken token) body,
+    required Future<T> Function(
+      CancelToken token,
+      OperationExecutionContext context,
+    )
+    body,
     required T Function() cancelledBeforeStart,
     String? source,
     String? target,
     int totalFiles = 1,
+    bool lightweight = false,
   }) async {
     final operationId = '${type.name}-${DateTime.now().microsecondsSinceEpoch}';
     _scheduledOperationIds.add(operationId);
-    _publishQueuedProgress(progressOperation, totalFiles);
+    // A lightweight job is near-instant; announcing it as queued would
+    // replace the progress of a transfer that is running meanwhile.
+    if (!lightweight) _publishQueuedProgress(progressOperation, totalFiles);
     late T result;
     var finished = false;
     Object? failure;
@@ -3114,6 +3214,7 @@ class FileOperationsService extends _$FileOperationsService {
         source: source,
         target: target,
         claims: claims,
+        lightweight: lightweight,
         run: (executionContext) async {
           final token = CancelToken()
             ..operationId = operationId
@@ -3125,7 +3226,7 @@ class FileOperationsService extends _$FileOperationsService {
             if (executionContext.isCancelled) token.cancel();
           });
           try {
-            result = await body(token);
+            result = await body(token, executionContext);
             finished = true;
           } catch (error, stack) {
             failure = error;
@@ -3144,6 +3245,112 @@ class FileOperationsService extends _$FileOperationsService {
     if (error != null) Error.throwWithStackTrace(error, failureStack!);
     if (finished) return result;
     return cancelledBeforeStart();
+  }
+
+  /// Copies or moves [entries] to every destination panel as ONE job
+  /// (AGENTS.md §3A). The sources stay locked from the first target to the
+  /// source deletion. Each target is copied by [_copyNow]; a move deletes
+  /// its sources once, after every target succeeded, through
+  /// [_deleteMovedSources] like a single-panel move. A panel whose
+  /// connection is unavailable (null provider) fails that target.
+  Future<MultiPanelTransferResult> transferToPanels({
+    required TransferOperation operation,
+    required StorageProvider sourceProvider,
+    required List<FileEntry> entries,
+    required List<PanelId> destinationPanelIds,
+    required Map<PanelId, StorageProvider?> destinationProviders,
+    required Map<PanelId, String> destinationPaths,
+    Future<String?> Function(String fileName)? overwriteCallback,
+  }) {
+    assert(
+      operation == TransferOperation.copy ||
+          operation == TransferOperation.move,
+    );
+    final isMove = operation == TransferOperation.move;
+    return _runAsJob(
+      type: isMove ? OperationType.move : OperationType.copy,
+      label: isMove ? 'Taşıma' : 'Kopyalama',
+      progressOperation: operation,
+      totalFiles: entries.length,
+      source: entries.map((entry) => entry.path).join('\n'),
+      target: destinationPaths.values.join('\n'),
+      claims: [
+        for (final entry in entries)
+          ResourceClaim(
+            resource: OperationResourceKey(
+              providerId: _operationProviderId(sourceProvider),
+              path: entry.path,
+              caseSensitive: !Platform.isWindows,
+            ),
+            access: isMove ? ResourceAccess.write : ResourceAccess.read,
+            scope: entry.isDirectory
+                ? ResourceScope.subtree
+                : ResourceScope.self,
+          ),
+        for (final panelId in destinationPanelIds)
+          if (destinationProviders[panelId] case final destination?)
+            ResourceClaim(
+              resource: OperationResourceKey(
+                providerId: _operationProviderId(destination),
+                path: destinationPaths[panelId]!,
+                caseSensitive: !Platform.isWindows,
+              ),
+              access: ResourceAccess.write,
+              scope: ResourceScope.subtree,
+            ),
+      ],
+      cancelledBeforeStart: () => MultiPanelTransferResult(
+        operation: operation,
+        targets: [
+          for (final panelId in destinationPanelIds)
+            PanelTransferTargetResult(
+              panelId: panelId,
+              state: PanelTransferTargetState.cancelled,
+            ),
+        ],
+        sourceDeleted: false,
+      ),
+      body: (token, context) async {
+        final verifyCopies = await _copyVerificationEnabled();
+        return const MultiPanelTransferCoordinator().execute(
+          operation: operation,
+          targetPanelIds: destinationPanelIds,
+          transferTarget: (panelId) {
+            final destination = destinationProviders[panelId];
+            if (destination == null) {
+              throw StateError('Destination panel connection is unavailable.');
+            }
+            return _copyNow(
+              sourceProvider: sourceProvider,
+              entries: entries,
+              destProvider: destination,
+              destPath: destinationPaths[panelId]!,
+              isMove: isMove,
+              publishCompletion: false,
+              overwriteCallback: overwriteCallback,
+              operationCancelToken: token,
+              verifyCopies: verifyCopies,
+              onProgress: context.reportProgress,
+            );
+          },
+          deleteSource: isMove
+              ? () async {
+                  final deletion = await _deleteMovedSources(
+                    sourceProvider: sourceProvider,
+                    entries: entries,
+                    cancelToken: token,
+                  );
+                  if (deletion != null) {
+                    throw _MoveSourceKept(deletion.message);
+                  }
+                }
+              : null,
+          publishFinalProgress: ref
+              .read(operationProgressProvider.notifier)
+              .setProgress,
+        );
+      },
+    );
   }
 
   /// Compresses [entries] once and places the archive in every destination
@@ -3192,7 +3399,7 @@ class FileOperationsService extends _$FileOperationsService {
         ],
         sourceDeleted: false,
       ),
-      body: (token) => _compressToPanelsNow(
+      body: (token, _) => _compressToPanelsNow(
         entries: entries,
         sourceProvider: sourceProvider,
         destinationPanelIds: destinationPanelIds,
@@ -3379,7 +3586,7 @@ class FileOperationsService extends _$FileOperationsService {
         ),
       ],
       cancelledBeforeStart: cancelled,
-      body: (token) async {
+      body: (token, _) async {
         final progressNotifier = ref.read(operationProgressProvider.notifier);
         TransferProgress? last;
         await for (final progress
@@ -3430,7 +3637,7 @@ class FileOperationsService extends _$FileOperationsService {
         ),
       ],
       cancelledBeforeStart: () => throw const FileChunkCancelled(),
-      body: (token) => const FileChunkService().split(
+      body: (token, _) => const FileChunkService().split(
         entry: entry,
         partSizeBytes: partSizeBytes,
         onProgress: ref.read(operationProgressProvider.notifier).setProgress,
@@ -3464,7 +3671,7 @@ class FileOperationsService extends _$FileOperationsService {
         ),
       ],
       cancelledBeforeStart: () => throw const FileChunkCancelled(),
-      body: (token) => const FileChunkService().merge(
+      body: (token, _) => const FileChunkService().merge(
         entries: entries,
         onProgress: ref.read(operationProgressProvider.notifier).setProgress,
         cancelToken: token,
@@ -3953,6 +4160,16 @@ class FileOperationsService extends _$FileOperationsService {
 
 /// A target being written by one operation step: the path, and the backup of
 /// the target it replaces (null when the target did not exist).
+/// Why a move kept its source; its text is the user-facing reason.
+class _MoveSourceKept implements Exception {
+  const _MoveSourceKept(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class _TargetTransaction {
   const _TargetTransaction({
     required this.provider,

@@ -51,6 +51,7 @@ Bu proje; çok katmanlı (6 katman), çok platformlu (Windows/macOS/Linux/Androi
 Bu bölümdeki tüm kurallar **mutlaktır** — veri bütünlüğü ve kullanıcı güvenini doğrudan etkiler, istisnaya açık değildir.
 
 - **`OperationScheduler` tek kuyruk sahibidir.** UI veya provider içinde ikinci kuyruk ya da ikinci "durum gerçeği" oluşturulmaz; UI yalnızca scheduler'ın salt-okunur anlık görüntüsünü (snapshot) kullanır.
+- **Hafif işler:** Rename, klasör oluşturma ve dosya oluşturma gibi kısa meta-veri işleri scheduler'a `lightweight: true` ile girer. Eşzamanlı iş sınırına sayılmazlar ve sıradaki uzun işlerin önüne geçebilirler. Çalışan ya da kendilerinden önce sıraya girmiş bir işle aynı kaynağı istiyorlarsa beklerler. Veri aktaran hiçbir iş (copy, move, delete, sync, arşiv, parçalama) hafif işaretlenmez.
 - Operasyon kimliği; kuyruk, ilerleme, hata ve iptal boyunca **korunur**. Kaynak/hedef kilitleri merkezi yönetilir; FIFO yalnızca çakışma durumunda bekler.
 - Temel operasyon durumları: `queued`, `waitingForResources`, `running`, `cancelling`, `cancelled`, `completed`, `failed`. Bekleme nedeni kullanıcıya görünür olur; tamamlanma, hata ve iptal birbirinden **ayrı** durumlardır (biri diğerine indirgenmez).
 - **Tekil iptal ve tümünü iptal ayrı komutlardır.** Kuyrukta bekleyen iptal edilen iş hiç başlamaz; çalışan bir işin iptali diğer işleri etkilemez.
@@ -69,7 +70,7 @@ Amaç: bir alt adımdaki hata (ör. kopyalama, doğrulama, geri alma) **tek yerd
 **Geçiş durumu (bilinen borçlar, 2026-12-15):**
 1. ~~Senkronizasyon kuyruğu atlıyor ve kendi kopyalama/yedek/geri alma kodunu kullanıyor~~ — kapandı. Faz 2: sync `OperationType.synchronize` işi olarak kuyruğa giriyor (`sync_operation_scheduler_test.dart`). Faz 3: sync ve copy aynı yaprak aktarımını (`_transferLeaf`) ve aynı hedef işlemini (`_beginTargetTransaction` / `_commitTargetTransaction` / `_rollbackTargetTransaction`) kullanıyor (`sync_leaf_transfer_test.dart`). Koruma testi, servis içinde `provider.copy` çağrısının ve yedek/geri yükleme çağrılarının yalnızca bu ortak adımlarda kalmasını denetler.
 2. ~~Zip/unzip ve parçala/birleştir UI katmanından doğrudan çalışıyor; arşiv iptali ayrı bir yoldan yapılıyor~~ — Faz 4'te kapandı. `FileOperationsService.compressToPanels` / `extractArchive` / `splitFile` / `mergeFileParts` bunları ortak `_runAsJob` yardımcısıyla kuyruğa alır. Her işin kendi `CancelToken`'ı vardır; tekil iptal, tümünü iptal ve duraklatma ortak yoldan gelir (`archive_chunk_operation_scheduler_test.dart`). Koruma testindeki bilinen borç listesi artık boştur.
-3. Çoklu panel taşıması (`MultiPanelTransferCoordinator`) kendi "kopyala, sonra kaynağı sil" akışını kullanıyor. Rename/mkdir kuyruğa girmiyor. Hedef: Faz 5.
+3. ~~Çoklu panel taşıması kendi "kopyala, sonra kaynağı sil" akışını kullanıyor; rename/mkdir kuyruğa girmiyor~~ — Faz 5'te kapandı. Çoklu panel kopyalama/taşıma tek iş olarak `FileOperationsService.transferToPanels` ile çalışır. Her hedef `_copyNow` ile kopyalanır; taşımada kaynak, tek panelli taşımayla aynı `_deleteMovedSources` ile silinir. Rename, klasör oluşturma ve dosya oluşturma hafif (`lightweight`) işlerdir (`panel_and_metadata_jobs_test.dart`, `lightweight_job_test.dart`).
 
 Yeni bir ortak alt adım çıkarıldığında (ör. silme, doğrulama) koruma testine aynı biçimde "tek uygulama" kontrolü eklenir.
 
