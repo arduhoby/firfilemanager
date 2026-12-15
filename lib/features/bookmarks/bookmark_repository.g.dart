@@ -6,22 +6,58 @@ part of 'bookmark_repository.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$bookmarkRepositoryHash() =>
-    r'cdaf31caa9952f84650e96655c4fcdd7c677563f';
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
 
-/// See also [BookmarkRepository].
 @ProviderFor(BookmarkRepository)
-final bookmarkRepositoryProvider =
-    NotifierProvider<BookmarkRepository, List<Bookmark>>.internal(
-      BookmarkRepository.new,
-      name: r'bookmarkRepositoryProvider',
-      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-          ? null
-          : _$bookmarkRepositoryHash,
-      dependencies: null,
-      allTransitiveDependencies: null,
-    );
+final bookmarkRepositoryProvider = BookmarkRepositoryProvider._();
 
-typedef _$BookmarkRepository = Notifier<List<Bookmark>>;
-// ignore_for_file: type=lint
-// ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package
+final class BookmarkRepositoryProvider
+    extends $NotifierProvider<BookmarkRepository, List<Bookmark>> {
+  BookmarkRepositoryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'bookmarkRepositoryProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$bookmarkRepositoryHash();
+
+  @$internal
+  @override
+  BookmarkRepository create() => BookmarkRepository();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(List<Bookmark> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<List<Bookmark>>(value),
+    );
+  }
+}
+
+String _$bookmarkRepositoryHash() =>
+    r'01bb48f62898e8991c402404fecb91101c7a16ac';
+
+abstract class _$BookmarkRepository extends $Notifier<List<Bookmark>> {
+  List<Bookmark> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<List<Bookmark>, List<Bookmark>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<List<Bookmark>, List<Bookmark>>,
+              List<Bookmark>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

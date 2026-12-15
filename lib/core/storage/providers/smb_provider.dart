@@ -1,15 +1,20 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:smb_connect/smb_connect.dart';
 
 import '../models/connection_profile.dart';
 import '../models/file_entry.dart';
 import '../models/transfer_progress.dart';
+import '../hidden_entry_policy.dart';
 import '../storage_provider.dart';
 
 /// A [StorageProvider] that connects to SMB shares using `smb_connect`.
 class SmbProvider implements StorageProvider {
+  static const _writeBatchSize = 4 * 64936;
+
   SmbProvider({required this.profile, required this.password})
     : _isConnected = false;
 
@@ -31,6 +36,71 @@ class SmbProvider implements StorageProvider {
   final StreamController<bool> _connectionController =
       StreamController<bool>.broadcast();
 
+  StorageException _storageError(String operation, String path, Object error) {
+    final detail = _smbErrorMessage(error);
+    final normalized = detail.toUpperCase();
+    final code = switch (normalized) {
+      final value
+          when value.contains('ACCESS_DENIED') ||
+              value.contains('SHARING_VIOLATION') =>
+        StorageException.accessDenied,
+      final value when value.contains('OBJECT_NAME_COLLISION') =>
+        StorageException.alreadyExists,
+      final value
+          when value.contains('NO_SUCH_FILE') ||
+              value.contains('OBJECT_NAME_NOT_FOUND') ||
+              value.contains('OBJECT_PATH_NOT_FOUND') ||
+              value.contains('NT_STATUS_NOT_FOUND') =>
+        StorageException.notFound,
+      final value
+          when value.contains('LOGON_FAILURE') ||
+              value.contains('WRONG_PASSWORD') =>
+        StorageException.authenticationFailed,
+      final value when value.contains('TIMEOUT') => StorageException.timeout,
+      _ => StorageException.networkError,
+    };
+    return StorageException(
+      'SMB $operation failed: $detail',
+      code: code,
+      path: path,
+      cause: error,
+    );
+  }
+
+  String _smbErrorMessage(Object error) {
+    if (error is String) return error;
+
+    // smb_connect's SmbException does not override toString(), so interpolating
+    // it only produces "Instance of 'SmbException'". The type is not exported
+    // by the package, but its public message member contains the NT status.
+    try {
+      final dynamic smbError = error;
+      final Object? message = smbError.message as Object?;
+      if (message != null && message.toString().trim().isNotEmpty) {
+        return message.toString();
+      }
+    } catch (_) {
+      // Fall back to the normal representation for unrelated error types.
+    }
+    return error.toString();
+  }
+
+  bool _isClosedSocketError(Object error) =>
+      error.toString().contains('StreamSink is closed');
+
+  Future<void> _reconnectAfterClosedSocket() async {
+    debugPrint('SMB connection closed by server; reconnecting.');
+    final previous = _client;
+    _client = null;
+    _isConnected = false;
+    try {
+      await previous?.close();
+    } catch (_) {
+      // The socket is already closed; a new connection is still safe.
+    }
+    await connect();
+  }
+
   Future<T> _runSerialized<T>(Future<T> Function() operation) {
     final completer = Completer<T>();
     _operationTail = _operationTail.then((_) async {
@@ -41,6 +111,34 @@ class SmbProvider implements StorageProvider {
       }
     });
     return completer.future;
+  }
+
+  Stream<List<int>> _readFileInTransferChunks(
+    SmbFile file,
+    int totalBytes,
+  ) async* {
+    final source = await _client!.openRead(file);
+    var bytesRead = 0;
+    await for (final chunk in source) {
+      final remaining = totalBytes - bytesRead;
+      if (chunk.isEmpty) {
+        throw StateError(
+          'SMB source ended at $bytesRead bytes; expected $totalBytes bytes.',
+        );
+      }
+      if (chunk.length > remaining) {
+        throw StateError(
+          'SMB source returned ${chunk.length} bytes; only $remaining bytes remain.',
+        );
+      }
+      bytesRead += chunk.length;
+      yield chunk;
+    }
+    if (bytesRead != totalBytes) {
+      throw StateError(
+        'SMB source ended at $bytesRead bytes; expected $totalBytes bytes.',
+      );
+    }
   }
 
   @override
@@ -59,12 +157,7 @@ class SmbProvider implements StorageProvider {
       final username = profile.username ?? '';
       final pass = password ?? '';
 
-      _client = await SmbConnect.connectAuth(
-        host: host,
-        username: username,
-        password: pass,
-        domain: '',
-      );
+      _client = await _connectPreferredProtocol(host, username, pass);
 
       _isConnected = true;
       _connectionController.add(true);
@@ -76,6 +169,37 @@ class SmbProvider implements StorageProvider {
         code: StorageException.networkError,
         cause: e,
       );
+    }
+  }
+
+  Future<SmbConnect> _connectPreferredProtocol(
+    String host,
+    String username,
+    String password,
+  ) async {
+    try {
+      final client = await SmbConnect.connectAuth(
+        host: host,
+        username: username,
+        password: password,
+        domain: '',
+        smb2Only: true,
+      );
+      debugPrint('SMB CONNECTED: protocol=SMB2');
+      return client;
+    } catch (error) {
+      debugPrint(
+        'SMB2 unavailable (${_smbErrorMessage(error)}); '
+        'retrying with legacy SMB1 compatibility.',
+      );
+      final client = await SmbConnect.connectAuth(
+        host: host,
+        username: username,
+        password: password,
+        domain: '',
+      );
+      debugPrint('SMB CONNECTED: protocol=SMB1');
+      return client;
     }
   }
 
@@ -136,7 +260,13 @@ class SmbProvider implements StorageProvider {
       return list
           .where((item) {
             if (item.name == '.' || item.name == '..') return false;
-            if (!showHidden && item.isHidden()) return false;
+            if (!showHidden &&
+                HiddenEntryPolicy.isHidden(
+                  item.name,
+                  hasPlatformHiddenAttribute: item.isHidden(),
+                )) {
+              return false;
+            }
             return true;
           })
           .map(
@@ -151,12 +281,7 @@ class SmbProvider implements StorageProvider {
           )
           .toList();
     } catch (e) {
-      throw StorageException(
-        'SMB listing failed: $e',
-        code: StorageException.networkError,
-        path: path,
-        cause: e,
-      );
+      throw _storageError('listing', path, e);
     }
   }
 
@@ -174,7 +299,15 @@ class SmbProvider implements StorageProvider {
         return FileEntry(name: 'Root', path: '/', isDirectory: true);
       }
 
+      path = normalizePath(path);
       final file = await _client!.file(path);
+      if (!file.isExists) {
+        throw StorageException(
+          'SMB stat failed: path was not found',
+          code: StorageException.notFound,
+          path: path,
+        );
+      }
       return FileEntry(
         name: file.name,
         path: path,
@@ -183,13 +316,10 @@ class SmbProvider implements StorageProvider {
         modified: DateTime.fromMillisecondsSinceEpoch(file.lastModified),
         hidden: file.isHidden(),
       );
+    } on StorageException {
+      rethrow;
     } catch (e) {
-      throw StorageException(
-        'SMB stat failed: $e',
-        code: StorageException.notFound,
-        path: path,
-        cause: e,
-      );
+      throw _storageError('stat', path, e);
     }
   }
 
@@ -221,8 +351,7 @@ class SmbProvider implements StorageProvider {
         totalBytes: totalBytes,
       );
 
-      final stream = await _client!.openRead(file);
-      await for (final chunk in stream) {
+      await for (final chunk in _readFileInTransferChunks(file, totalBytes)) {
         if (cancelToken?.isCancelled ?? false) {
           yield TransferProgress(
             operation: TransferOperation.read,
@@ -285,6 +414,7 @@ class SmbProvider implements StorageProvider {
       final stagingFile = await _client!.createFile(stagingPath);
       final sink = await _client!.openWrite(stagingFile);
       var bytesWritten = 0;
+      final batch = BytesBuilder(copy: false);
 
       yield TransferProgress(
         operation: TransferOperation.write,
@@ -303,8 +433,22 @@ class SmbProvider implements StorageProvider {
           );
           return;
         }
-        sink.add(chunk);
-        bytesWritten += chunk.length;
+        batch.add(chunk);
+        if (batch.length >= _writeBatchSize) {
+          final written = batch.takeBytes();
+          await sink.addStream(Stream.value(written));
+          bytesWritten += written.length;
+          yield TransferProgress(
+            operation: TransferOperation.write,
+            state: TransferState.inProgress,
+            bytesTransferred: bytesWritten,
+          );
+        }
+      }
+      if (batch.length > 0) {
+        final written = batch.takeBytes();
+        await sink.addStream(Stream.value(written));
+        bytesWritten += written.length;
         yield TransferProgress(
           operation: TransferOperation.write,
           state: TransferState.inProgress,
@@ -312,10 +456,27 @@ class SmbProvider implements StorageProvider {
         );
       }
 
+      debugPrint(
+        'SMB INPUT FINISHED: target=$path, bytes=$bytesWritten, '
+        'replacing=$destinationExists',
+      );
+      final flushWatch = Stopwatch()..start();
       await sink.flush();
+      flushWatch.stop();
+      debugPrint(
+        'SMB FLUSH FINISHED: target=$path, '
+        'elapsedMs=${flushWatch.elapsedMilliseconds}',
+      );
+      final closeWatch = Stopwatch()..start();
       await sink.close();
+      closeWatch.stop();
+      debugPrint(
+        'SMB CLOSE FINISHED: target=$path, '
+        'elapsedMs=${closeWatch.elapsedMilliseconds}',
+      );
 
       if (!destinationExists) {
+        debugPrint('SMB COMMIT FINISHED: target=$path, elapsedMs=0');
         yield TransferProgress(
           operation: TransferOperation.write,
           state: TransferState.completed,
@@ -324,6 +485,7 @@ class SmbProvider implements StorageProvider {
         return;
       }
 
+      final commitWatch = Stopwatch()..start();
       await move(path, backupPath);
       originalMoved = true;
       try {
@@ -341,6 +503,11 @@ class SmbProvider implements StorageProvider {
         await delete(backupPath);
         originalMoved = false;
       }
+      commitWatch.stop();
+      debugPrint(
+        'SMB COMMIT FINISHED: target=$path, '
+        'elapsedMs=${commitWatch.elapsedMilliseconds}',
+      );
 
       yield TransferProgress(
         operation: TransferOperation.write,
@@ -395,41 +562,34 @@ class SmbProvider implements StorageProvider {
         );
       } else {
         final totalBytes = sourceEntry.size;
-        var bytesTransferred = 0;
 
         final file = await _client!.file(sourcePath);
-        final readStream = await _client!.openRead(file);
-
-        final controller = StreamController<List<int>>();
-
-        readStream.listen(
-          (chunk) {
-            bytesTransferred += chunk.length;
-            controller.add(chunk);
-          },
-          onDone: () => controller.close(),
-          onError: (Object e, [StackTrace? st]) => controller.addError(e, st),
-        );
 
         await for (final progress in destProvider.write(
           destPath,
-          controller.stream,
+          _readFileInTransferChunks(file, totalBytes),
           cancelToken: cancelToken,
         )) {
           if (progress.state == TransferState.inProgress) {
             yield progress.copyWith(
               operation: TransferOperation.copy,
-              bytesTransferred: bytesTransferred,
+              currentFile: sourceEntry,
+              bytesTransferred: progress.bytesTransferred,
               totalBytes: totalBytes,
             );
           } else if (progress.state == TransferState.completed) {
             yield progress.copyWith(
               operation: TransferOperation.copy,
+              currentFile: sourceEntry,
               bytesTransferred: totalBytes,
               totalBytes: totalBytes,
             );
           } else {
-            yield progress.copyWith(operation: TransferOperation.copy);
+            yield progress.copyWith(
+              operation: TransferOperation.copy,
+              currentFile: sourceEntry,
+              totalBytes: totalBytes,
+            );
           }
         }
       }
@@ -449,7 +609,7 @@ class SmbProvider implements StorageProvider {
     CopyOptions options,
     CancelToken? cancelToken,
   ) async* {
-    final entries = await list(sourcePath);
+    final entries = await list(sourcePath, const ListOptions(showHidden: true));
     await destProvider.mkdir(destPath);
 
     for (final entry in entries) {
@@ -481,16 +641,13 @@ class SmbProvider implements StorageProvider {
       );
     }
 
+    sourcePath = normalizePath(sourcePath);
+    destPath = normalizePath(destPath);
     try {
       final file = await _client!.file(sourcePath);
       await _client!.rename(file, destPath);
     } catch (e) {
-      throw StorageException(
-        'SMB move failed: $e',
-        code: StorageException.networkError,
-        path: sourcePath,
-        cause: e,
-      );
+      throw _storageError('move', sourcePath, e);
     }
   }
 
@@ -510,16 +667,12 @@ class SmbProvider implements StorageProvider {
       );
     }
 
+    path = normalizePath(path);
     try {
       final file = await _client!.file(path);
       await _client!.delete(file);
     } catch (e) {
-      throw StorageException(
-        'SMB delete failed: $e',
-        code: StorageException.networkError,
-        path: path,
-        cause: e,
-      );
+      throw _storageError('delete', path, e);
     }
   }
 
@@ -532,26 +685,51 @@ class SmbProvider implements StorageProvider {
       );
     }
 
+    path = normalizePath(path);
     try {
+      final current = await _client!.file(path);
+      if (current.isExists) {
+        if (current.isDirectory()) return;
+        throw StorageException(
+          'SMB mkdir failed: destination exists and is not a directory',
+          code: StorageException.alreadyExists,
+          path: path,
+        );
+      }
       await _client!.createFolder(path);
+    } on StorageException {
+      rethrow;
     } catch (e) {
-      throw StorageException(
-        'SMB mkdir failed: $e',
-        code: StorageException.networkError,
-        path: path,
-        cause: e,
-      );
+      throw _storageError('mkdir', path, e);
     }
   }
 
   @override
-  Future<bool> exists(String path) async {
-    if (!_isConnected || _client == null) return false;
+  Future<bool> exists(String path) => _exists(path, retryClosedSocket: true);
+
+  Future<bool> _exists(
+    String path, {
+    required bool retryClosedSocket,
+  }) async {
+    if (!_isConnected || _client == null) {
+      throw StorageException(
+        'Not connected',
+        code: StorageException.networkError,
+        path: path,
+      );
+    }
+    path = normalizePath(path);
     try {
       final file = await _client!.file(path);
       return file.isExists;
-    } catch (_) {
-      return false;
+    } catch (e) {
+      if (retryClosedSocket && _isClosedSocketError(e)) {
+        await _reconnectAfterClosedSocket();
+        return _exists(path, retryClosedSocket: false);
+      }
+      final translated = _storageError('exists', path, e);
+      if (translated.code == StorageException.notFound) return false;
+      throw translated;
     }
   }
 

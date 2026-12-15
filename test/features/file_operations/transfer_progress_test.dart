@@ -4,6 +4,7 @@ import 'package:fir_file_manager/core/storage/models/file_entry.dart';
 import 'package:fir_file_manager/core/storage/models/transfer_progress.dart';
 import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
 import 'package:fir_file_manager/core/storage/storage_provider.dart';
+import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:fir_file_manager/features/file_operations/file_operations_service.dart';
 import 'package:fir_file_manager/features/file_operations/file_operations_state.dart';
 import 'package:fir_file_manager/features/file_operations/sync_models.dart';
@@ -11,6 +12,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../core/storage/mock_storage_provider.dart';
+
+class _VerificationEnabledSettings extends Settings {
+  @override
+  SettingsState build() =>
+      const SettingsState(loaded: true, verifyCopies: true);
+}
+
+ProviderContainer _verifiedContainer() => ProviderContainer(
+  overrides: [settingsProvider.overrideWith(_VerificationEnabledSettings.new)],
+);
 
 class _TrackingLocalProvider extends LocalProvider {
   int copyCalls = 0;
@@ -46,6 +57,17 @@ class _BurstProgressProvider extends MockStorageProvider {
     const chunkSize = 64 * 1024;
     const chunkCount = 256;
     const totalBytes = chunkSize * chunkCount;
+    await for (final progress in super.copy(
+      sourcePath,
+      destProvider,
+      destPath,
+      options: options,
+      cancelToken: cancelToken,
+    )) {
+      if (progress.state != TransferState.completed) {
+        yield progress;
+      }
+    }
     yield TransferProgress(
       operation: TransferOperation.copy,
       state: TransferState.inProgress,
@@ -72,6 +94,24 @@ class _BurstProgressProvider extends MockStorageProvider {
 class _CountingMockStorageProvider extends MockStorageProvider {
   final Map<String, int> existsCalls = {};
   final List<String> mkdirCalls = [];
+
+  /// How many destination probes are in flight right now, and the peak.
+  int _statsInFlight = 0;
+  int peakStatsInFlight = 0;
+
+  @override
+  Future<FileEntry> stat(String path) async {
+    _statsInFlight++;
+    if (_statsInFlight > peakStatsInFlight) peakStatsInFlight = _statsInFlight;
+    try {
+      // A real remote round trip is not instantaneous; without a gap every
+      // probe would finish before the next started.
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      return await super.stat(path);
+    } finally {
+      _statsInFlight--;
+    }
+  }
 
   @override
   Future<bool> exists(String path) {
@@ -209,7 +249,7 @@ void main() {
     );
     destination.seed({destinationDirectory.path: destinationDirectory});
 
-    final container = ProviderContainer();
+    final container = _verifiedContainer();
     addTearDown(container.dispose);
     final updates = <TransferProgress>[];
     final subscription = container.listen<TransferProgress?>(
@@ -267,7 +307,7 @@ void main() {
 
     final provider = LocalProvider(homePathOverride: tempDirectory.path);
     final sourceEntry = await provider.stat(sourceDirectory.path);
-    final container = ProviderContainer();
+    final container = _verifiedContainer();
     addTearDown(container.dispose);
     final updates = <TransferProgress>[];
     final subscription = container.listen<TransferProgress?>(
@@ -331,13 +371,19 @@ void main() {
       isDirectory: false,
       size: 3000,
     );
-    provider.seed({
-      sourceDirectory.path: sourceDirectory,
-      destinationDirectory.path: destinationDirectory,
-      first.path: first,
-      second.path: second,
-    });
-    final container = ProviderContainer();
+    provider.seed(
+      {
+        sourceDirectory.path: sourceDirectory,
+        destinationDirectory.path: destinationDirectory,
+        first.path: first,
+        second.path: second,
+      },
+      contents: {
+        first.path: List<int>.filled(first.size, 1),
+        second.path: List<int>.filled(second.size, 2),
+      },
+    );
+    final container = _verifiedContainer();
     addTearDown(container.dispose);
     final updates = <TransferProgress>[];
     final subscription = container.listen<TransferProgress?>(
@@ -387,7 +433,7 @@ void main() {
       size: 3000,
     );
     provider.seed({root.path: root, first.path: first, second.path: second});
-    final container = ProviderContainer();
+    final container = _verifiedContainer();
     addTearDown(container.dispose);
     final updates = <TransferProgress>[];
     final subscription = container.listen<TransferProgress?>(
@@ -471,7 +517,7 @@ void main() {
         equalDestination.path: equalDestination,
         differentDestination.path: differentDestination,
       });
-      final container = ProviderContainer();
+      final container = _verifiedContainer();
       addTearDown(container.dispose);
 
       final items = await container
@@ -493,6 +539,63 @@ void main() {
       expect(byName['missing.bin']?.status, SyncStatus.missing);
       expect(byName['missing.bin']?.isSelected, isTrue);
       expect(byName['missing.bin']?.destinationEntry, isNull);
+    },
+  );
+
+  test(
+    'analyzeSync probes destinations concurrently and keeps item order',
+    () async {
+      final source = MockStorageProvider();
+      final destination = _CountingMockStorageProvider();
+      final destinationDirectory = FileEntry(
+        name: 'destination',
+        path: '/destination',
+        isDirectory: true,
+      );
+      destination.seed({destinationDirectory.path: destinationDirectory});
+      final sourceDirectory = FileEntry(
+        name: 'source',
+        path: '/source',
+        isDirectory: true,
+      );
+      source.seed({sourceDirectory.path: sourceDirectory});
+      for (var index = 0; index < 40; index++) {
+        final name = 'file-${index.toString().padLeft(2, '0')}.bin';
+        source.addEntry(
+          FileEntry(
+            name: name,
+            path: '/source/$name',
+            isDirectory: false,
+            size: index,
+          ),
+          content: [index],
+        );
+      }
+      final container = _verifiedContainer();
+      addTearDown(container.dispose);
+
+      final items = await container
+          .read(fileOperationsServiceProvider.notifier)
+          .analyzeSync(
+            sourceProvider: source,
+            sourcePath: sourceDirectory.path,
+            destProvider: destination,
+            destPath: destinationDirectory.path,
+          );
+
+      // The comparison is parallel, so more than one probe was in flight.
+      expect(
+        destination.peakStatsInFlight,
+        greaterThan(1),
+        reason: 'destination probes must not run one round trip at a time',
+      );
+      expect(items, hasLength(40));
+      expect(items.map((item) => item.relativePath).toList(), [
+        for (var index = 0; index < 40; index++)
+          'file-${index.toString().padLeft(2, '0')}.bin',
+      ]);
+      expect(items.every((item) => item.status == SyncStatus.missing), isTrue);
+      expect(items.every((item) => item.isSelected), isTrue);
     },
   );
 
@@ -528,7 +631,7 @@ void main() {
       destinationDirectory.path: destinationDirectory,
       destinationSecond.path: destinationSecond,
     });
-    final container = ProviderContainer();
+    final container = _verifiedContainer();
     addTearDown(container.dispose);
     final updates = <TransferProgress>[];
     final subscription = container.listen<TransferProgress?>(
@@ -586,7 +689,7 @@ void main() {
   test('sync throttles high-frequency provider progress updates', () async {
     final source = _BurstProgressProvider();
     final destination = MockStorageProvider();
-    final container = ProviderContainer();
+    final container = _verifiedContainer();
     addTearDown(container.dispose);
     final updates = <TransferProgress>[];
     final subscription = container.listen<TransferProgress?>(
@@ -602,6 +705,10 @@ void main() {
       path: '/source/large.bin',
       isDirectory: false,
       size: 64 * 1024 * 256,
+    );
+    source.addEntry(
+      sourceEntry,
+      content: List<int>.filled(sourceEntry.size, 0),
     );
     final result = await container
         .read(fileOperationsServiceProvider.notifier)
@@ -630,7 +737,7 @@ void main() {
   });
 
   test(
-    'sync uses native local replace and preserves modification time',
+    'sync uses atomic provider replace and preserves modification time',
     () async {
       final temporary = await Directory.systemTemp.createTemp('fir-fast-sync-');
       addTearDown(() => temporary.delete(recursive: true));
@@ -649,7 +756,7 @@ void main() {
       final source = _TrackingLocalProvider();
       final destination = _TrackingLocalProvider();
       final sourceEntry = await source.stat(sourceFile.path);
-      final container = ProviderContainer();
+      final container = _verifiedContainer();
       addTearDown(container.dispose);
 
       final result = await container
@@ -670,7 +777,7 @@ void main() {
             ],
           );
 
-      expect(source.copyCalls, 0);
+      expect(source.copyCalls, 1);
       expect(destination.copyCalls, 0);
       expect(destinationFile.readAsBytesSync(), sourceFile.readAsBytesSync());
       expect(
@@ -710,7 +817,7 @@ void main() {
         ),
       );
     }
-    final container = ProviderContainer();
+    final container = _verifiedContainer();
     addTearDown(container.dispose);
 
     final result = await container
@@ -722,7 +829,10 @@ void main() {
           selectedItems: items,
         );
 
-    expect(destination.existsCalls['/destination'], 1);
+    // The destination root is the user's own folder and the preview already
+    // established it; preparing it once per item was a redundant round trip for
+    // every file, so it is not probed at all.
+    expect(destination.existsCalls['/destination'], isNull);
     expect(destination.existsCalls['/destination/folder'], 1);
     expect(destination.mkdirCalls, ['/destination/folder']);
     expect(result.createdFiles, 10);

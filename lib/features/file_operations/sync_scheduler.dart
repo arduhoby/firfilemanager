@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'sync_job_models.dart';
+import 'sync_schedule_platform.dart';
 
 part 'sync_scheduler.g.dart';
 
@@ -29,34 +30,31 @@ class SyncScheduler extends _$SyncScheduler {
   Future<void> apply(SyncJob job) async {
     await remove(job.id);
     if (!job.enabled || !job.schedule.isScheduled) return;
+    await ref
+        .read(syncSchedulePlatformProvider)
+        .apply(
+          linux: () => _scheduleLinux(job),
+          windows: () => _scheduleWindows(job),
+          android: () => _scheduleAndroid(job),
+          unsupported: () => throw const SyncScheduleException(
+            'Scheduled synchronization is not supported on this platform.',
+          ),
+        );
+  }
 
-    if (Platform.isLinux) {
-      await _scheduleLinux(job);
-    } else if (Platform.isWindows) {
-      await _scheduleWindows(job);
-    } else if (Platform.isAndroid) {
-      await _scheduleAndroid(job);
-    } else {
-      throw const SyncScheduleException(
-        'Scheduled synchronization is not supported on this platform.',
+  Future<void> remove(String jobId) => ref
+      .read(syncSchedulePlatformProvider)
+      .remove(
+        linux: () => _removeLinux(jobId),
+        windows: () => Process.run('schtasks.exe', [
+          '/Delete',
+          '/F',
+          '/TN',
+          _windowsTaskName(jobId),
+        ]),
+        android: () =>
+            _androidChannel.invokeMethod<void>('cancel', {'jobId': jobId}),
       );
-    }
-  }
-
-  Future<void> remove(String jobId) async {
-    if (Platform.isLinux) {
-      await _removeLinux(jobId);
-    } else if (Platform.isWindows) {
-      await Process.run('schtasks.exe', [
-        '/Delete',
-        '/F',
-        '/TN',
-        _windowsTaskName(jobId),
-      ]);
-    } else if (Platform.isAndroid) {
-      await _androidChannel.invokeMethod<void>('cancel', {'jobId': jobId});
-    }
-  }
 
   Future<void> _scheduleLinux(SyncJob job) async {
     final home = Platform.environment['HOME'];

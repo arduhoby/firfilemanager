@@ -6,21 +6,57 @@ part of 'sync_job_runner.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$syncJobRunnerHash() => r'bb7abca7580ce6485220cce28d6c5be646d3e042';
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
 
-/// See also [SyncJobRunner].
 @ProviderFor(SyncJobRunner)
-final syncJobRunnerProvider =
-    NotifierProvider<SyncJobRunner, Set<String>>.internal(
-      SyncJobRunner.new,
-      name: r'syncJobRunnerProvider',
-      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-          ? null
-          : _$syncJobRunnerHash,
-      dependencies: null,
-      allTransitiveDependencies: null,
-    );
+final syncJobRunnerProvider = SyncJobRunnerProvider._();
 
-typedef _$SyncJobRunner = Notifier<Set<String>>;
-// ignore_for_file: type=lint
-// ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package
+final class SyncJobRunnerProvider
+    extends $NotifierProvider<SyncJobRunner, Set<String>> {
+  SyncJobRunnerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'syncJobRunnerProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$syncJobRunnerHash();
+
+  @$internal
+  @override
+  SyncJobRunner create() => SyncJobRunner();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Set<String> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Set<String>>(value),
+    );
+  }
+}
+
+String _$syncJobRunnerHash() => r'1753d99b11e186690a470d43b7a585c7476d6503';
+
+abstract class _$SyncJobRunner extends $Notifier<Set<String>> {
+  Set<String> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<Set<String>, Set<String>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Set<String>, Set<String>>,
+              Set<String>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

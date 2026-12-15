@@ -145,6 +145,15 @@ class ConnectionProfile {
   /// Whether this connection uses OAuth2
   bool get isOAuth => authMethod == AuthMethod.oauth2;
 
+  /// Whether a saved password is needed before this connection can dial out.
+  /// Without one the provider would be handed an empty password and report a
+  /// misleading "access denied" instead of asking the user (AGENTS.md §4).
+  bool get requiresPassword {
+    if (isOAuth) return false;
+    if (type == ConnectionType.local) return false;
+    return authMethod == AuthMethod.password;
+  }
+
   /// Key used to store/retrieve credentials from the secure keyring
   String get credentialKey => 'connection_$id';
 

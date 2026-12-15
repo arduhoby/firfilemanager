@@ -1,0 +1,6 @@
+[
+  {"label": "USB test folder", "type": "usb", "parent": "E:/fir-test-area"},
+  {"label": "Mounted NAS", "type": "mounted", "parent": "Z:/fir-test-area"},
+  {"label": "SMB test share", "type": "smb", "host": "nas.example", "parent": "/test-share", "username": "test-user", "passwordEnv": "FIR_TEST_SMB_PASSWORD"},
+  {"label": "WebDAV test folder", "type": "webdav", "host": "dav.example", "port": 443, "parent": "/test-area", "username": "test-user", "passwordEnv": "FIR_TEST_DAV_PASSWORD"}
+]

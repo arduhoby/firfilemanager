@@ -45,11 +45,24 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
   String _query = '';
   bool _showSelectedOnly = false;
 
+  /// Rows matching the current search/filter, cached because the builder reads
+  /// them several times per frame (count, list, summary). Rebuilding it on every
+  /// frame is what made a 19k-item comparison scroll like mud.
+  List<SyncItem>? _visibleCache;
+
+  void _invalidateVisible() {
+    _visibleCache = null;
+    _selectedCountCache = null;
+    _selectableCountCache = null;
+    _statusCountCache.clear();
+  }
+
   @override
   void initState() {
     super.initState();
     _items = widget.items.map((item) => item.copyWith()).toList();
     _sortItems();
+    _invalidateVisible();
   }
 
   @override
@@ -59,7 +72,21 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
     super.dispose();
   }
 
-  int get _selectedCount => _items.where((item) => item.isSelected).length;
+  final Map<SyncStatus, int> _statusCountCache = <SyncStatus, int>{};
+
+  /// The build reads the four status pills on every frame; each one used to
+  /// rescan all items.
+  int _statusCount(SyncStatus status) => _statusCountCache[status] ??= _items
+      .where((item) => item.status == status)
+      .length;
+
+  int get _selectableCount =>
+      _selectableCountCache ??= _items.where((item) => item.canSelect).length;
+  int? _selectableCountCache;
+
+  int get _selectedCount =>
+      _selectedCountCache ??= _items.where((item) => item.isSelected).length;
+  int? _selectedCountCache;
 
   bool? get _allSelectionState {
     if (_selectedCount == 0) return false;
@@ -68,11 +95,16 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
   }
 
   List<SyncItem> get _visibleItems {
+    final cached = _visibleCache;
+    if (cached != null) return cached;
     final query = _query.trim().toLowerCase();
-    return _items.where((item) {
-      if (_showSelectedOnly && !item.isSelected) return false;
-      return query.isEmpty || item.relativePath.toLowerCase().contains(query);
-    }).toList();
+    return _visibleCache = _items
+        .where((item) {
+          if (_showSelectedOnly && !item.isSelected) return false;
+          return query.isEmpty ||
+              item.relativePath.toLowerCase().contains(query);
+        })
+        .toList(growable: false);
   }
 
   bool? _statusSelectionState(SyncStatus status) {
@@ -86,6 +118,7 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
 
   void _setStatusSelection(SyncStatus status, bool selected) {
     setState(() {
+      _invalidateVisible();
       _policy = switch (status) {
         SyncStatus.missing => _policy.copyWith(missing: selected),
         SyncStatus.modified => _policy.copyWith(modified: selected),
@@ -118,6 +151,7 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
 
   void _setAll(bool selected) {
     setState(() {
+      _invalidateVisible();
       _policy = SyncSelectionPolicy(
         missing: selected,
         modified: selected,
@@ -131,6 +165,7 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
 
   void _selectChanges() {
     setState(() {
+      _invalidateVisible();
       _policy = const SyncSelectionPolicy();
       for (final item in _items) {
         item.isSelected =
@@ -141,7 +176,10 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
   }
 
   void _toggleItem(SyncItem item, bool selected) {
-    setState(() => item.isSelected = selected);
+    setState(() {
+      item.isSelected = selected;
+      _invalidateVisible();
+    });
   }
 
   void _setSort(_SyncSortColumn column, bool ascending) {
@@ -149,6 +187,7 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
       _sortColumn = column;
       _sortAscending = ascending;
       _sortItems();
+      _invalidateVisible();
     });
   }
 
@@ -501,7 +540,7 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
     SyncStatus status,
   ) {
     final color = _statusColor(context, status);
-    final count = _items.where((item) => item.status == status).length;
+    final count = _statusCount(status);
     return Container(
       padding: const EdgeInsets.only(right: 10),
       decoration: BoxDecoration(
@@ -749,9 +788,7 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
                         onChanged: (value) =>
                             _setAll(value ?? _selectedCount != _items.length),
                       ),
-                      Text(
-                        '${l10n.syncSelectAll} (${_items.where((item) => item.canSelect).length})',
-                      ),
+                      Text('${l10n.syncSelectAll} ($_selectableCount)'),
                     ],
                   ),
                 ),
@@ -779,8 +816,10 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
                 ),
                 FilterChip(
                   selected: _showSelectedOnly,
-                  onSelected: (value) =>
-                      setState(() => _showSelectedOnly = value),
+                  onSelected: (value) => setState(() {
+                    _showSelectedOnly = value;
+                    _invalidateVisible();
+                  }),
                   avatar: const Icon(Icons.checklist, size: 17),
                   label: Text(l10n.syncShowSelectedOnly),
                 ),
@@ -788,7 +827,10 @@ class _SyncPreviewDialogState extends State<SyncPreviewDialog> {
                   width: 230,
                   child: TextField(
                     key: const ValueKey('sync-search'),
-                    onChanged: (value) => setState(() => _query = value),
+                    onChanged: (value) => setState(() {
+                      _query = value;
+                      _invalidateVisible();
+                    }),
                     decoration: InputDecoration(
                       isDense: true,
                       prefixIcon: const Icon(Icons.search, size: 19),

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import '../settings/settings_dialog.dart';
 
 import 'package:go_router/go_router.dart';
@@ -60,6 +62,8 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
     with SingleTickerProviderStateMixin {
   final _connectingIds = <String>{};
   bool _isScanning = false;
+  bool _networkExpanded = true;
+  bool _savedExpanded = true;
   bool _discoveredExpanded = true;
   late AnimationController _animController;
   late Animation<double> _widthAnim;
@@ -292,161 +296,153 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
           ),
         ),
         SliverToBoxAdapter(child: _Divider()),
-        // Network Scan
         SliverToBoxAdapter(
           child: _SidebarTile(
-            icon: Icons.wifi_find_outlined,
-            name: 'Network Devices',
-            subtitle: _isScanning ? 'Scanning...' : 'Browse LAN',
-            color: Colors.blueAccent,
-            isConnecting: _isScanning,
+            icon: Icons.pending_actions_outlined,
+            name: 'İşlemler',
+            subtitle: 'Aktif ve bekleyen dosya işlemleri',
+            color: Colors.orange,
             collapsed: collapsed,
-            onTap: _isScanning ? () {} : () => _scanNetwork(context),
+            onTap: () => context.go('/operations'),
           ),
         ),
         SliverToBoxAdapter(child: _Divider()),
-        // Section label
-        if (!collapsed && connections.isNotEmpty)
+        if (collapsed)
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
-              child: Text(
-                'SAVED',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant.withValues(
-                    alpha: 0.6,
-                  ),
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                  fontSize: 10,
-                ),
+            child: _SidebarTile(
+              icon: Icons.account_tree_outlined,
+              name: 'Network Tree',
+              subtitle: 'Ağ bağlantıları',
+              color: Colors.blueAccent,
+              collapsed: true,
+              onTap: _isScanning ? () {} : () => _scanNetwork(context),
+            ),
+          )
+        else ...[
+          SliverToBoxAdapter(
+            child: _TreeBranchTile(
+              icon: Icons.account_tree_outlined,
+              label: 'Network',
+              count: connections.length + discoveredServices.length,
+              expanded: _networkExpanded,
+              depth: 0,
+              trailing: IconButton(
+                tooltip: 'Ağı Tara',
+                icon: _isScanning
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 17),
+                onPressed: _isScanning ? null : () => _scanNetwork(context),
               ),
+              onTap: () => setState(() => _networkExpanded = !_networkExpanded),
             ),
           ),
-        // Empty state
-        if (connections.isEmpty &&
-            !_isScanning &&
-            discoveredServices.isEmpty &&
-            !collapsed)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  const SizedBox(height: 16),
-                  Icon(
-                    Icons.cloud_off,
-                    size: 28,
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.4,
+          if (_networkExpanded) ...[
+            SliverToBoxAdapter(
+              child: _TreeBranchTile(
+                icon: Icons.bookmarks_outlined,
+                label: 'Kayıtlı Bağlantılar',
+                count: connections.length,
+                expanded: _savedExpanded,
+                depth: 1,
+                onTap: () => setState(() => _savedExpanded = !_savedExpanded),
+              ),
+            ),
+            if (_savedExpanded)
+              SliverList(
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final profile = connections[index];
+                  final isConnected =
+                      registry[profile.id]?.isConnected ?? false;
+                  final isConnecting = _connectingIds.contains(profile.id);
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 24),
+                    child: _SidebarTile(
+                      icon: _getIconForType(profile.type),
+                      name: profile.name,
+                      subtitle: profile.host == null
+                          ? profile.type.name.toUpperCase()
+                          : '${profile.host}:${profile.effectivePort}',
+                      color: _getColorForType(profile.type, theme),
+                      isConnected: isConnected,
+                      isConnecting: isConnecting,
+                      collapsed: false,
+                      onTap: () => _connect(context, profile),
+                      onDisconnect: isConnected
+                          ? () async {
+                              await ref
+                                  .read(
+                                    storageProviderRegistryProvider.notifier,
+                                  )
+                                  .unregister(profile.id);
+                              if (mounted) setState(() {});
+                            }
+                          : null,
+                      onContextMenu: () =>
+                          _showSidebarConnectionMenu(context, profile),
+                      onEdit: () => _showEditDialog(context, profile),
+                      onDelete: () => _deleteConnection(context, profile),
+                    ),
+                  );
+                }, childCount: connections.length),
+              ),
+            if (_savedExpanded && connections.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(44, 6, 12, 8),
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showAddDialog(context),
+                    icon: const Icon(Icons.add, size: 15),
+                    label: Text(l10n.connectionAddNew),
+                  ),
+                ),
+              ),
+            SliverToBoxAdapter(
+              child: _TreeBranchTile(
+                icon: Icons.radar_rounded,
+                label: 'Ağda Bulunanlar',
+                count: discoveredServices.length,
+                expanded: _discoveredExpanded,
+                depth: 1,
+                onTap: () =>
+                    setState(() => _discoveredExpanded = !_discoveredExpanded),
+              ),
+            ),
+            if (_discoveredExpanded)
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (ctx, i) => Padding(
+                    padding: const EdgeInsets.only(left: 28),
+                    child: _DiscoveredTile(
+                      service: discoveredServices[i],
+                      onTap: () => _addDiscoveredAsConnection(
+                        context,
+                        discoveredServices[i],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'No connections yet',
+                  childCount: discoveredServices.length,
+                ),
+              ),
+            if (_discoveredExpanded &&
+                discoveredServices.isEmpty &&
+                !_isScanning)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(44, 4, 12, 10),
+                  child: Text(
+                    'Tarama yaparak FTP, SFTP, WebDAV ve SMB servislerini bul.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: () => _showAddDialog(context),
-                    icon: const Icon(Icons.add, size: 14),
-                    label: Text(
-                      l10n.connectionAddNew,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        // Saved connections
-        SliverList(
-          delegate: SliverChildBuilderDelegate((context, index) {
-            final profile = connections[index];
-            final isConnected = registry[profile.id]?.isConnected ?? false;
-            final isConnecting = _connectingIds.contains(profile.id);
-            return _SidebarTile(
-              icon: _getIconForType(profile.type),
-              name: profile.name,
-              subtitle: '${profile.host ?? ""}:${profile.effectivePort}',
-              color: _getColorForType(profile.type, theme),
-              isConnected: isConnected,
-              isConnecting: isConnecting,
-              collapsed: collapsed,
-              onTap: () => _connect(context, profile),
-              onEdit: () => _showEditDialog(context, profile),
-              onDelete: () => _deleteConnection(context, profile),
-            );
-          }, childCount: connections.length),
-        ),
-        // Discovered
-        if (discoveredServices.isNotEmpty && !collapsed) ...[
-          SliverToBoxAdapter(
-            child: InkWell(
-              onTap: () =>
-                  setState(() => _discoveredExpanded = !_discoveredExpanded),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'DISCOVERED',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.6,
-                          ),
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      _discoveredExpanded
-                          ? Icons.keyboard_arrow_up
-                          : Icons.keyboard_arrow_down,
-                      size: 14,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.6,
-                      ),
-                    ),
-                  ],
                 ),
               ),
-            ),
-          ),
-          if (_discoveredExpanded)
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (ctx, i) => _DiscoveredTile(
-                  service: discoveredServices[i],
-                  onTap: () => _addDiscoveredAsConnection(
-                    context,
-                    discoveredServices[i],
-                  ),
-                ),
-                childCount: discoveredServices.length,
-              ),
-            ),
+          ],
         ],
-        if (_isScanning)
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(
-                child: Column(
-                  children: [
-                    CircularProgressIndicator(strokeWidth: 2),
-                    SizedBox(height: 8),
-                    Text('Scanning…', style: TextStyle(fontSize: 12)),
-                  ],
-                ),
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -488,8 +484,27 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
 
   // ─── Actions ───────────────────────────────────────────────────────────────
 
-  void _showAddDialog(BuildContext context) =>
-      showDialog(context: context, builder: (_) => const ConnectionDialog());
+  Future<void> _showAddDialog(BuildContext context) async {
+    final profile = await showDialog<ConnectionProfile>(
+      context: context,
+      builder: (_) => const ConnectionDialog(),
+    );
+    if (profile == null || !_isCloudType(profile.type) || !context.mounted) {
+      return;
+    }
+
+    // The dialog has already authorized a new profile or reused a connected
+    // saved cloud profile. _connect deliberately goes through the canonical
+    // sidebar path to load the provider's home directory and activate it.
+    await _connect(context, profile);
+  }
+
+  bool _isCloudType(ConnectionType type) => switch (type) {
+    ConnectionType.gdrive ||
+    ConnectionType.onedrive ||
+    ConnectionType.dropbox => true,
+    _ => false,
+  };
 
   void _showEditDialog(BuildContext context, ConnectionProfile profile) =>
       showDialog(
@@ -548,10 +563,10 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
         clientSecret: clientSecret,
       );
       final homePath = await provider.homePath;
-      ref
+      await ref
           .read(panelControllerProvider.notifier)
           .navigate(activeSide, homePath, providerId: profile.id);
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('${l10n.connectionTestSuccess}: ${profile.name}'),
@@ -561,7 +576,7 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
       }
     } catch (e, stack) {
       debugPrint('CONNECTION FAILURE: $e\n$stack');
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(l10n.connectionTestFailed(e.toString())),
@@ -580,7 +595,7 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
     try {
       final scanner = ref.read(networkScannerProvider.notifier);
       await scanner.scanNetwork();
-      if (mounted) {
+      if (context.mounted) {
         final results = ref.read(networkScannerProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -590,7 +605,7 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
         );
       }
     } catch (e) {
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Scan failed: $e'),
@@ -602,6 +617,108 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
       if (mounted) setState(() => _isScanning = false);
     }
   }
+
+  void _showSidebarConnectionMenu(
+    BuildContext context,
+    ConnectionProfile profile,
+  ) {
+    final connected =
+        ref.read(storageProviderRegistryProvider)[profile.id]?.isConnected ??
+        false;
+    unawaited(
+      showMenu<String>(
+        context: context,
+        position: const RelativeRect.fromLTRB(220, 140, 0, 0),
+        items: [
+          PopupMenuItem(
+            value: connected ? 'disconnect' : 'connect',
+            child: Row(
+              children: [
+                Icon(connected ? Icons.link_off : Icons.link, size: 16),
+                const SizedBox(width: 8),
+                Text(connected ? 'Unmount / Bağlantıyı Kes' : 'Bağlan'),
+              ],
+            ),
+          ),
+          const PopupMenuItem(
+            value: 'properties',
+            child: Row(
+              children: [
+                Icon(Icons.info_outline, size: 16),
+                SizedBox(width: 8),
+                Text('Özellikler'),
+              ],
+            ),
+          ),
+          const PopupMenuItem(
+            value: 'edit',
+            child: Row(
+              children: [
+                Icon(Icons.edit, size: 16),
+                SizedBox(width: 8),
+                Text('Düzenle'),
+              ],
+            ),
+          ),
+        ],
+      ).then((value) {
+        if (!context.mounted || value == null) return;
+        switch (value) {
+          case 'connect':
+            _connect(context, profile);
+          case 'disconnect':
+            ref
+                .read(storageProviderRegistryProvider.notifier)
+                .unregister(profile.id);
+          case 'edit':
+            _showEditDialog(context, profile);
+          case 'properties':
+            _showConnectionProperties(context, profile);
+        }
+      }),
+    );
+  }
+
+  Future<void> _showConnectionProperties(
+    BuildContext context,
+    ConnectionProfile profile,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(profile.name),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _propertyRow('Tür', profile.type.name.toUpperCase()),
+            if (profile.host != null) _propertyRow('Sunucu', profile.host!),
+            if (profile.host != null)
+              _propertyRow('Port', '${profile.effectivePort}'),
+            if (profile.username != null)
+              _propertyRow('Kullanıcı', profile.username!),
+            _propertyRow('Varsayılan yol', profile.defaultPath),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Kapat'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _propertyRow(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        SizedBox(width: 100, child: Text(label)),
+        Expanded(child: Text(value)),
+      ],
+    ),
+  );
 
   void _addDiscoveredAsConnection(
     BuildContext context,
@@ -670,6 +787,8 @@ class _SidebarTile extends StatefulWidget {
     required this.collapsed,
     this.isConnected = false,
     this.isConnecting = false,
+    this.onDisconnect,
+    this.onContextMenu,
     this.onEdit,
     this.onDelete,
   });
@@ -682,6 +801,8 @@ class _SidebarTile extends StatefulWidget {
   final bool collapsed;
   final bool isConnected;
   final bool isConnecting;
+  final VoidCallback? onDisconnect;
+  final VoidCallback? onContextMenu;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -762,6 +883,9 @@ class _SidebarTileState extends State<_SidebarTile> {
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: widget.onTap,
+          onSecondaryTapDown: widget.onContextMenu == null
+              ? null
+              : (_) => widget.onContextMenu!.call(),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
             child: Row(
@@ -823,6 +947,14 @@ class _SidebarTileState extends State<_SidebarTile> {
                     ],
                   ),
                 ),
+                if (_hovered && widget.onDisconnect != null)
+                  IconButton(
+                    icon: const Icon(Icons.link_off, size: 15),
+                    tooltip: 'Bağlantıyı Kes / Unmount',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    onPressed: widget.onDisconnect,
+                  ),
                 if (widget.onEdit != null || widget.onDelete != null)
                   _TileMenu(onEdit: widget.onEdit, onDelete: widget.onDelete),
               ],
@@ -896,6 +1028,66 @@ class _Divider extends StatelessWidget {
       height: 0.5,
       margin: const EdgeInsets.symmetric(horizontal: 8),
       color: isDark ? const Color(0x22FFFFFF) : const Color(0x18000000),
+    );
+  }
+}
+
+class _TreeBranchTile extends StatelessWidget {
+  const _TreeBranchTile({
+    required this.icon,
+    required this.label,
+    required this.count,
+    required this.expanded,
+    required this.depth,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final int count;
+  final bool expanded;
+  final int depth;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 38,
+        padding: EdgeInsets.only(left: 8 + depth * 16, right: 5),
+        child: Row(
+          children: [
+            Icon(
+              expanded ? Icons.keyboard_arrow_down : Icons.chevron_right,
+              size: 17,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            Icon(icon, size: 17, color: theme.colorScheme.primary),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: depth == 0 ? FontWeight.w700 : FontWeight.w600,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text('$count', style: theme.textTheme.labelSmall),
+            ),
+            if (trailing != null) trailing!,
+          ],
+        ),
+      ),
     );
   }
 }

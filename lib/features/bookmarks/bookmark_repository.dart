@@ -21,11 +21,7 @@ class Bookmark {
     );
   }
 
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'name': name,
-    'path': path,
-  };
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'path': path};
 }
 
 @Riverpod(keepAlive: true)
@@ -39,16 +35,22 @@ class BookmarkRepository extends _$BookmarkRepository {
   Future<void> _load() async {
     final prefs = await AppPreferences.getInstance();
     final items = prefs.getStringList(_kBookmarksKey) ?? [];
-    
+
     final parsed = <Bookmark>[];
     for (final item in items) {
       if (item.startsWith('{')) {
         try {
-          parsed.add(Bookmark.fromJson(jsonDecode(item)));
+          parsed.add(
+            Bookmark.fromJson(
+              Map<String, dynamic>.from(jsonDecode(item) as Map),
+            ),
+          );
         } catch (_) {}
       } else {
         // Legacy path-only bookmark
-        final name = item.split('/').lastWhere((part) => part.isNotEmpty, orElse: () => item);
+        final name = item
+            .split('/')
+            .lastWhere((part) => part.isNotEmpty, orElse: () => item);
         parsed.add(Bookmark(id: item, name: name, path: item));
       }
     }
@@ -57,10 +59,16 @@ class BookmarkRepository extends _$BookmarkRepository {
 
   Future<void> addBookmark(String path) async {
     if (state.any((b) => b.path == path)) return;
-    
-    final name = path.split('/').lastWhere((part) => part.isNotEmpty, orElse: () => path);
-    final newBookmark = Bookmark(id: DateTime.now().millisecondsSinceEpoch.toString(), name: name, path: path);
-    
+
+    final name = path
+        .split('/')
+        .lastWhere((part) => part.isNotEmpty, orElse: () => path);
+    final newBookmark = Bookmark(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      name: name,
+      path: path,
+    );
+
     final newState = [...state, newBookmark];
     state = newState;
     await _save(newState);
@@ -69,7 +77,7 @@ class BookmarkRepository extends _$BookmarkRepository {
   Future<void> removeBookmark(String id) async {
     final newState = state.where((p) => p.id != id).toList();
     if (newState.length == state.length) return;
-    
+
     state = newState;
     await _save(newState);
   }

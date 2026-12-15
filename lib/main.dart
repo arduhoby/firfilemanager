@@ -4,17 +4,50 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'l10n/generated/app_localizations.dart';
 import 'core/router/app_router.dart';
+import 'core/platform/startup_storage_permissions.dart';
 import 'core/settings/settings_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'features/file_operations/sync_job_models.dart';
 import 'features/file_operations/sync_job_runner.dart';
 
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/services.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // A release build shows Flutter's grey error screen for any uncaught build
+  // error, and shows nothing at all for an uncaught async error. Both used to
+  // hide the real cause behind "the window went grey". Log the cause so the
+  // next report names it instead of guessing.
+  //
+  // Written to a file as well as the console: a .app started from Finder or
+  // from /Applications has nowhere for stdout to go, so the console copy is
+  // lost and there is nothing to read afterwards.
+  final errorLog = _openErrorLog();
+  void recordError(String message) {
+    debugPrint(message);
+    final sink = errorLog;
+    if (sink == null) return;
+    try {
+      sink.writeln('${DateTime.now().toIso8601String()} $message');
+      sink.flush();
+    } catch (_) {
+      // Losing the log must never take the app down with it.
+    }
+  }
+
+  FlutterError.onError = (details) {
+    recordError(
+      'FLUTTER ERROR: ${details.exceptionAsString()}\n${details.stack}',
+    );
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    recordError('UNCAUGHT ERROR: $error\n$stack');
+    return true;
+  };
 
   final jobIdIndex = arguments.indexOf('--run-sync-id');
   final jobNameIndex = arguments.indexOf('--run-sync');
@@ -41,11 +74,7 @@ Future<void> main(List<String> arguments) async {
   }
 
   if (Platform.isAndroid || Platform.isIOS) {
-    await Permission.storage.request();
-    if (Platform.isAndroid) {
-      await Permission.manageExternalStorage.request();
-      await Permission.notification.request();
-    }
+    await requestCurrentStartupStoragePermissions();
     await SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
@@ -112,5 +141,23 @@ class FirFileManagerApp extends ConsumerWidget {
       // Router
       routerConfig: router,
     );
+  }
+}
+
+/// Opens `~/Library/Logs/FirFileManager/runtime.log` for appending.
+///
+/// Returns null when the directory cannot be created or the file cannot be
+/// opened; the app then simply runs without a file log.
+IOSink? _openErrorLog() {
+  try {
+    final home = Platform.environment['HOME'];
+    if (home == null || home.isEmpty) return null;
+    final directory = Directory('$home/Library/Logs/FirFileManager');
+    if (!directory.existsSync()) directory.createSync(recursive: true);
+    return File(
+      '${directory.path}/runtime.log',
+    ).openWrite(mode: FileMode.append);
+  } catch (_) {
+    return null;
   }
 }

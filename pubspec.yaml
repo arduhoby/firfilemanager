@@ -2,7 +2,7 @@ name: fir_file_manager
 description: "Cross-platform dual-pane file manager with SFTP/FTP/WebDAV/SMB/cloud support"
 publish_to: 'none'
 
-version: 1.0.2+2
+version: 1.2.0+5
 
 environment:
   sdk: ^3.11.3
@@ -14,8 +14,8 @@ dependencies:
     sdk: flutter
 
   # State management
-  flutter_riverpod: ^2.6.1
-  riverpod_annotation: ^2.6.1
+  flutter_riverpod: ^3.4.3
+  riverpod_annotation: ^4.0.7
 
   # Routing
   go_router: ^14.6.1
@@ -24,9 +24,12 @@ dependencies:
   flutter_secure_storage: ^9.2.2
 
   # Network protocols — clients
-  dartssh2: ^2.3.0
+  # 2.15+ replaces the legacy crypto dependency that is incompatible with
+  # current Dart SDK typed-data APIs, while retaining the existing SFTP API.
+  dartssh2: ^2.22.5
   ftpconnect: ^2.0.8
   webdav_client: ^1.2.2
+  dio: ^5.10.0
 
   # Cloud (OAuth2 + REST)
   oauth2: ^2.0.5
@@ -37,7 +40,8 @@ dependencies:
   shelf_router: ^1.1.4
 
   # File system / archives
-  archive: ^3.6.1
+  archive: ^4.0.9
+  disk_usage: ^1.0.0
   file_picker: ^8.1.6
 
   # Android SAF
@@ -46,6 +50,7 @@ dependencies:
   intl: ^0.20.2
   path: ^1.9.0
   collection: ^1.18.0
+  crypto: ^3.0.6
   uuid: ^4.5.1
   mime: ^2.0.0
   filesize: ^2.0.1
@@ -55,11 +60,14 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   path_provider: ^2.1.6
-  smb_connect: ^0.0.9
+  sqflite_common_ffi: ^2.3.6
+  smb_connect:
+    path: third_party/smb_connect
   googleapis: ^16.0.0
   googleapis_auth: ^2.3.3
   url_launcher: ^6.3.2
   shared_preferences: ^2.5.5
+  package_info_plus: ^8.3.1
   audioplayers: ^6.7.1
   permission_handler: ^12.0.3
   google_sign_in: ^6.2.1
@@ -70,16 +78,21 @@ dev_dependencies:
     sdk: flutter
 
   # Code generation
-  build_runner: ^2.4.13
-  riverpod_generator: ^2.6.3
-  custom_lint: ^0.7.6
-  riverpod_lint: ^2.6.3
+  build_runner: 2.15.1
+  riverpod_generator: ^4.0.9
 
   # Testing
   mocktail: ^1.0.4
+  path_provider_platform_interface: ^2.1.2
 
   # Linting
   flutter_lints: ^6.0.0
+
+# dartssh2 2.15+ requires PointyCastle 4 for current Dart SDK support.
+# The vendored smb_connect fork keeps its public API but adds bounded SMB2
+# write pipelining; PointyCastle 4 remains source-compatible with its crypto.
+dependency_overrides:
+  pointycastle: ^4.0.0
 
 flutter:
   uses-material-design: true

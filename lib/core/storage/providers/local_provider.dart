@@ -10,18 +10,117 @@ import 'package:path_provider/path_provider.dart';
 import '../models/connection_profile.dart';
 import '../models/file_entry.dart';
 import '../models/transfer_progress.dart';
+import '../permissions/permission_recovery.dart';
+import '../hidden_entry_policy.dart';
+import '../manual_multipart_provider.dart';
+import '../parallel_transfer_capable.dart';
+import '../secure_erase_capable.dart';
 import '../storage_provider.dart';
+import '../../platform/disk_space_info_adapter.dart';
 
 /// A [StorageProvider] that operates on the local filesystem using `dart:io`.
 ///
 /// This is the primary provider for desktop platforms (Windows, macOS, Linux).
 /// On mobile platforms, a SAF-based provider replaces this for scoped storage
 /// compliance (Sprint 2).
-class LocalProvider implements StorageProvider {
-  LocalProvider({this.homePathOverride});
+class LocalProvider implements StorageProvider, LocalProviderMarker, SecureEraseCapable, ParallelTransferCapable {
+  LocalProvider({
+    this.homePathOverride,
+    DiskSpaceInfoAdapter? diskSpaceInfoAdapter,
+  }) : _diskSpaceInfoAdapter = diskSpaceInfoAdapter ?? DiskSpaceInfoAdapter();
+
+  /// The local filesystem is stateless per file; a small fan-out keeps the
+  /// disk queue busy without thrashing.
+  @override
+  int get maxConcurrentLeafTransfers => 4;
 
   /// Override for the home path (useful for testing)
   final String? homePathOverride;
+  final DiskSpaceInfoAdapter _diskSpaceInfoAdapter;
+
+  int? _nativeErrorCode(Object error) {
+    if (error is FileSystemException) return error.osError?.errorCode;
+    if (error is StorageException && error.cause is FileSystemException) {
+      return (error.cause as FileSystemException).osError?.errorCode;
+    }
+    return null;
+  }
+
+  String _temporarySiblingPath(String destination, String purpose) {
+    final parent = p.dirname(destination);
+    final name = p.basename(destination);
+    return p.join(
+      parent,
+      '.$name.fir-$purpose-${DateTime.now().microsecondsSinceEpoch}-$pid',
+    );
+  }
+
+  FileSystemEntityType _entityType(String path) =>
+      FileSystemEntity.typeSync(path, followLinks: false);
+
+  bool _entityExistsSync(String path) =>
+      _entityType(path) != FileSystemEntityType.notFound;
+
+  Future<void> _renameEntity(String source, String destination) async {
+    switch (_entityType(source)) {
+      case FileSystemEntityType.directory:
+        await Directory(source).rename(destination);
+      case FileSystemEntityType.link:
+        await Link(source).rename(destination);
+      case FileSystemEntityType.file:
+        await File(source).rename(destination);
+      case FileSystemEntityType.notFound:
+        throw FileSystemException('Source not found', source);
+      case FileSystemEntityType.pipe:
+      case FileSystemEntityType.unixDomainSock:
+        throw UnsupportedError('Unsupported filesystem entity: $source');
+    }
+  }
+
+  Future<void> _deleteEntity(String path, {bool recursive = false}) async {
+    switch (_entityType(path)) {
+      case FileSystemEntityType.directory:
+        await Directory(path).delete(recursive: recursive);
+      case FileSystemEntityType.link:
+        await Link(path).delete();
+      case FileSystemEntityType.file:
+        await File(path).delete();
+      case FileSystemEntityType.notFound:
+        return;
+      case FileSystemEntityType.pipe:
+      case FileSystemEntityType.unixDomainSock:
+        throw UnsupportedError('Unsupported filesystem entity: $path');
+    }
+  }
+
+  Future<void> _commitTemporaryEntity(
+    String temporary,
+    String destination,
+  ) async {
+    String? backup;
+    try {
+      if (_entityExistsSync(destination)) {
+        backup = _temporarySiblingPath(destination, 'backup');
+        await _renameEntity(destination, backup);
+      }
+      await _renameEntity(temporary, destination);
+      if (backup != null && _entityExistsSync(backup)) {
+        await _deleteEntity(backup, recursive: true);
+      }
+    } catch (_) {
+      if (!_entityExistsSync(destination) &&
+          backup != null &&
+          _entityExistsSync(backup)) {
+        await _renameEntity(backup, destination);
+      }
+      rethrow;
+    } finally {
+      if (_entityExistsSync(temporary)) await _deleteEntity(temporary);
+    }
+  }
+
+  Future<void> _commitTemporaryFile(File temporary, File destination) =>
+      _commitTemporaryEntity(temporary.path, destination.path);
 
   @override
   ConnectionProfile? get profile => null;
@@ -47,7 +146,11 @@ class LocalProvider implements StorageProvider {
 
   @override
   Future<List<FileEntry>> list(String path, [ListOptions? options]) async {
-    final dir = Directory(path);
+    var effectivePath = path;
+    if (Platform.isWindows && RegExp(r'^[a-zA-Z]:$').hasMatch(effectivePath)) {
+      effectivePath = '$effectivePath\\';
+    }
+    final dir = Directory(effectivePath);
     if (!dir.existsSync()) {
       throw StorageException(
         'Directory not found',
@@ -78,6 +181,7 @@ class LocalProvider implements StorageProvider {
     }
 
     final showHidden = options?.showHidden ?? false;
+    final windowsHiddenPaths = await HiddenEntryPolicy.windowsHiddenPaths(path);
     final result = <FileEntry>[];
 
     Object? streamError;
@@ -90,22 +194,36 @@ class LocalProvider implements StorageProvider {
 
     await for (final entity in stream) {
       final name = p.basename(entity.path);
+      final hasPlatformHiddenAttribute = windowsHiddenPaths.contains(
+        HiddenEntryPolicy.normalizeWindowsPath(entity.path),
+      );
+      final hidden = HiddenEntryPolicy.isHidden(
+        name,
+        hasPlatformHiddenAttribute: hasPlatformHiddenAttribute,
+      );
 
-      // Filter hidden files (Unix dotfiles)
-      if (!showHidden && name.startsWith('.')) continue;
+      if (!showHidden && hidden) continue;
 
       try {
         var entry = await _entityToFileEntry(entity);
+        if (entry.hidden != hidden) {
+          entry = entry.copyWith(hidden: hidden);
+        }
         if (sharedPaths.contains(entity.path)) {
           entry = entry.copyWith(isShared: true);
         }
         result.add(entry);
       } catch (e) {
-        // Skip files that were deleted or unreadable before stat completed
+        throw StorageException(
+          'Unable to read directory child: ${entity.path}: $e',
+          code: StorageException.accessDenied,
+          path: entity.path,
+          cause: e,
+        );
       }
     }
 
-    if (result.isEmpty && streamError != null) {
+    if (streamError != null) {
       throw StorageException(
         'Dizin okunamadı veya izin verilmedi: $streamError',
         code: StorageException.accessDenied,
@@ -118,7 +236,7 @@ class LocalProvider implements StorageProvider {
 
   @override
   Future<FileEntry> stat(String path) async {
-    final type = FileSystemEntity.typeSync(path);
+    final type = FileSystemEntity.typeSync(path, followLinks: false);
     if (type == FileSystemEntityType.notFound) {
       throw StorageException(
         'Not found',
@@ -202,16 +320,16 @@ class LocalProvider implements StorageProvider {
     CancelToken? cancelToken,
   }) async* {
     final file = File(path);
-    final sink = file.openWrite();
+    final temporary = File(_temporarySiblingPath(path, 'partial'));
+    final sink = temporary.openWrite();
     var bytesTransferred = 0;
 
     try {
       await for (final chunk in data) {
         if (cancelToken?.isCancelled ?? false) {
           await sink.close();
-          // Clean up partial file
-          if (file.existsSync()) {
-            file.deleteSync();
+          if (temporary.existsSync()) {
+            temporary.deleteSync();
           }
           yield TransferProgress(
             operation: TransferOperation.write,
@@ -230,8 +348,26 @@ class LocalProvider implements StorageProvider {
         );
       }
 
+      if (cancelToken?.isCancelled ?? false) {
+        await sink.close();
+        if (await temporary.exists()) await temporary.delete();
+        yield TransferProgress(
+          operation: TransferOperation.write,
+          state: TransferState.cancelled,
+        );
+        return;
+      }
       await sink.flush();
       await sink.close();
+      if (cancelToken?.isCancelled ?? false) {
+        if (await temporary.exists()) await temporary.delete();
+        yield TransferProgress(
+          operation: TransferOperation.write,
+          state: TransferState.cancelled,
+        );
+        return;
+      }
+      await _commitTemporaryFile(temporary, file);
 
       yield TransferProgress(
         operation: TransferOperation.write,
@@ -240,10 +376,98 @@ class LocalProvider implements StorageProvider {
       );
     } catch (e) {
       await sink.close();
+      if (await temporary.exists()) await temporary.delete();
       yield TransferProgress(
         operation: TransferOperation.write,
         state: TransferState.failed,
         error: e.toString(),
+        errorCode: _nativeErrorCode(e),
+      );
+    }
+  }
+
+  @override
+  Stream<TransferProgress> secureErase(
+    String path, {
+    CancelToken? cancelToken,
+  }) async* {
+    if (cancelToken?.isCancelled ?? false) {
+      yield TransferProgress(
+        operation: TransferOperation.write,
+        state: TransferState.cancelled,
+      );
+      return;
+    }
+    if (!File(path).existsSync()) {
+      yield TransferProgress(
+        operation: TransferOperation.write,
+        state: TransferState.failed,
+        error: 'File not found: $path',
+      );
+      return;
+    }
+    final int size;
+    try {
+      size = File(path).statSync().size;
+    } catch (e) {
+      yield TransferProgress(
+        operation: TransferOperation.write,
+        state: TransferState.failed,
+        error: e.toString(),
+        errorCode: _nativeErrorCode(e),
+      );
+      return;
+    }
+    if (size == 0) {
+      yield TransferProgress(
+        operation: TransferOperation.write,
+        state: TransferState.completed,
+      );
+      return;
+    }
+    final raf = File(path).openSync(mode: FileMode.write);
+    const bufferSize = 1024 * 1024;
+    final zeros = Uint8List(bufferSize);
+    var written = 0;
+    try {
+      while (written < size) {
+        if (cancelToken?.isCancelled ?? false) {
+          await raf.close();
+          yield TransferProgress(
+            operation: TransferOperation.write,
+            state: TransferState.cancelled,
+          );
+          return;
+        }
+        final count = size - written < bufferSize ? size - written : bufferSize;
+        await raf.writeFrom(zeros, 0, count);
+        written += count;
+        yield TransferProgress(
+          operation: TransferOperation.write,
+          state: TransferState.inProgress,
+          bytesTransferred: written,
+          totalBytes: size,
+        );
+      }
+      await raf.flush();
+      await raf.close();
+      yield TransferProgress(
+        operation: TransferOperation.write,
+        state: TransferState.completed,
+        bytesTransferred: written,
+        totalBytes: size,
+      );
+    } catch (e) {
+      try {
+        await raf.close();
+      } catch (_) {
+        // Best-effort close after an I/O failure.
+      }
+      yield TransferProgress(
+        operation: TransferOperation.write,
+        state: TransferState.failed,
+        error: e.toString(),
+        errorCode: _nativeErrorCode(e),
       );
     }
   }
@@ -258,7 +482,17 @@ class LocalProvider implements StorageProvider {
   }) async* {
     final sourceEntry = await stat(sourcePath);
 
-    if (sourceEntry.isDirectory) {
+    // Links are data in their own right. Handle them before inspecting the
+    // resolved target type so a directory link is never skipped or recursed.
+    if (sourceEntry.symlink) {
+      yield* _copySymlink(
+        sourcePath,
+        destProvider,
+        destPath,
+        sourceEntry,
+        cancelToken,
+      );
+    } else if (sourceEntry.isDirectory) {
       yield* _copyDirectory(
         sourcePath,
         destProvider,
@@ -273,6 +507,140 @@ class LocalProvider implements StorageProvider {
         destPath,
         cancelToken,
         sourceEntry,
+      );
+    }
+  }
+
+  /// Stops forwarding a destination provider's progress stream the moment the
+  /// token is cancelled, instead of waiting for the chunk already in flight.
+  /// A network write can sit inside one `await` for seconds; without this the
+  /// user pressed cancel and the transfer only noticed after that write
+  /// returned, which is what "cancel does not work" looks like.
+  Stream<TransferProgress> _cancelAware(
+    Stream<TransferProgress> source,
+    CancelToken? cancelToken,
+  ) {
+    if (cancelToken == null) return source;
+    late StreamController<TransferProgress> controller;
+    StreamSubscription<TransferProgress>? subscription;
+    var closed = false;
+
+    void finish([TransferProgress? last]) {
+      if (closed) return;
+      closed = true;
+      if (last != null) controller.add(last);
+      unawaited(subscription?.cancel());
+      unawaited(controller.close());
+    }
+
+    controller = StreamController<TransferProgress>(
+      onListen: () {
+        cancelToken.onCancel(() {
+          finish(
+            TransferProgress(
+              operation: TransferOperation.copy,
+              state: TransferState.cancelled,
+            ),
+          );
+        });
+        subscription = source.listen(
+          (progress) {
+            if (closed) return;
+            if (cancelToken.isCancelled) {
+              finish(
+                progress.copyWith(state: TransferState.cancelled),
+              );
+              return;
+            }
+            controller.add(progress);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (closed) return;
+            closed = true;
+            controller.addError(error, stackTrace);
+            unawaited(controller.close());
+          },
+          onDone: () => finish(),
+        );
+      },
+      onCancel: () {
+        closed = true;
+        return subscription?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
+  Stream<TransferProgress> _copySymlink(
+    String sourcePath,
+    StorageProvider destProvider,
+    String destPath,
+    FileEntry sourceEntry,
+    CancelToken? cancelToken,
+  ) async* {
+    if (destProvider is! LocalProvider) {
+      yield TransferProgress(
+        operation: TransferOperation.copy,
+        state: TransferState.failed,
+        currentFile: sourceEntry,
+        error:
+            'Symbolic links can only be copied to a local destination without following their target.',
+      );
+      return;
+    }
+    if (p.normalize(sourcePath) == p.normalize(destPath)) {
+      yield TransferProgress(
+        operation: TransferOperation.copy,
+        state: TransferState.failed,
+        currentFile: sourceEntry,
+        error: 'Source and destination are the same file',
+      );
+      return;
+    }
+
+    final temporary = _temporarySiblingPath(destPath, 'partial-link');
+    try {
+      if (cancelToken?.isCancelled ?? false) {
+        yield TransferProgress(
+          operation: TransferOperation.copy,
+          state: TransferState.cancelled,
+          currentFile: sourceEntry,
+        );
+        return;
+      }
+      // target() returns the raw link value, including relative targets. This
+      // deliberately works for broken links too and never touches their tree.
+      final target = await Link(sourcePath).target();
+      final destinationDirectory = Directory(p.dirname(destPath));
+      if (!await destinationDirectory.exists()) {
+        await destinationDirectory.create(recursive: true);
+      }
+      await Link(temporary).create(target);
+      if (cancelToken?.isCancelled ?? false) {
+        await _deleteEntity(temporary);
+        yield TransferProgress(
+          operation: TransferOperation.copy,
+          state: TransferState.cancelled,
+          currentFile: sourceEntry,
+        );
+        return;
+      }
+      await _commitTemporaryEntity(temporary, destPath);
+      yield TransferProgress(
+        operation: TransferOperation.copy,
+        state: TransferState.completed,
+        currentFile: sourceEntry,
+        bytesTransferred: 0,
+        totalBytes: 0,
+      );
+    } catch (error) {
+      if (_entityExistsSync(temporary)) await _deleteEntity(temporary);
+      yield TransferProgress(
+        operation: TransferOperation.copy,
+        state: TransferState.failed,
+        currentFile: sourceEntry,
+        error: error.toString(),
+        errorCode: _nativeErrorCode(error),
       );
     }
   }
@@ -298,6 +666,7 @@ class LocalProvider implements StorageProvider {
 
       final sourceFile = File(sourcePath);
       final destFile = File(destPath);
+      final temporary = File(_temporarySiblingPath(destPath, 'partial'));
 
       // Ensure dest directory exists
       final destDir = Directory(p.dirname(destPath));
@@ -305,7 +674,8 @@ class LocalProvider implements StorageProvider {
         destDir.createSync(recursive: true);
       }
 
-      final totalBytes = sourceFile.lengthSync();
+      final sourceBefore = await sourceFile.stat();
+      final totalBytes = sourceBefore.size;
       var bytesTransferred = 0;
       var lastYieldedBytes = 0;
 
@@ -317,16 +687,25 @@ class LocalProvider implements StorageProvider {
         totalBytes: totalBytes,
       );
 
+      if (cancelToken?.isCancelled ?? false) {
+        yield TransferProgress(
+          operation: TransferOperation.copy,
+          currentFile: sourceEntry,
+          state: TransferState.cancelled,
+        );
+        return;
+      }
+
       // Use stream-based copy for progress
       final sourceRaf = await sourceFile.open();
-      final destRaf = await destFile.open(mode: FileMode.write);
+      final destRaf = await temporary.open(mode: FileMode.write);
       try {
         const chunkSize = 64 * 1024;
         while (bytesTransferred < totalBytes) {
           if (cancelToken?.isCancelled ?? false) {
             await destRaf.close();
             await sourceRaf.close();
-            if (await destFile.exists()) await destFile.delete();
+            if (await temporary.exists()) await temporary.delete();
             yield TransferProgress(
               operation: TransferOperation.copy,
               currentFile: sourceEntry,
@@ -335,9 +714,34 @@ class LocalProvider implements StorageProvider {
             return;
           }
 
+          if (cancelToken?.isPaused ?? false) {
+            yield TransferProgress(
+              operation: TransferOperation.copy,
+              state: TransferState.inProgress,
+              currentFile: sourceEntry,
+              bytesTransferred: bytesTransferred,
+              totalBytes: totalBytes,
+              isPaused: true,
+            );
+            await cancelToken!.waitWhilePaused();
+            yield TransferProgress(
+              operation: TransferOperation.copy,
+              state: TransferState.inProgress,
+              currentFile: sourceEntry,
+              bytesTransferred: bytesTransferred,
+              totalBytes: totalBytes,
+              isPaused: false,
+            );
+          }
+
           final remaining = totalBytes - bytesTransferred;
           final readSize = remaining < chunkSize ? remaining : chunkSize;
           final data = await sourceRaf.read(readSize);
+          if (data.isEmpty) {
+            throw StateError(
+              'Source file changed while copying (ended before its original size).',
+            );
+          }
           await destRaf.writeFrom(data);
           bytesTransferred += data.length;
 
@@ -358,8 +762,23 @@ class LocalProvider implements StorageProvider {
           }
         }
 
+        final sourceAfter = await sourceFile.stat();
+        if (sourceAfter.size != sourceBefore.size) {
+          throw StateError('Source file changed while copying.');
+        }
+        await destRaf.flush();
         await destRaf.close();
         await sourceRaf.close();
+        if (cancelToken?.isCancelled ?? false) {
+          if (await temporary.exists()) await temporary.delete();
+          yield TransferProgress(
+            operation: TransferOperation.copy,
+            currentFile: sourceEntry,
+            state: TransferState.cancelled,
+          );
+          return;
+        }
+        await _commitTemporaryFile(temporary, destFile);
 
         yield TransferProgress(
           operation: TransferOperation.copy,
@@ -371,43 +790,36 @@ class LocalProvider implements StorageProvider {
       } catch (e) {
         await destRaf.close();
         await sourceRaf.close();
+        if (await temporary.exists()) await temporary.delete();
         yield TransferProgress(
           operation: TransferOperation.copy,
           currentFile: sourceEntry,
           state: TransferState.failed,
           error: e.toString(),
+          errorCode: _nativeErrorCode(e),
         );
       }
     } else {
       // Cross-provider: read from this, write to dest
       final totalBytes = File(sourcePath).lengthSync();
-      var bytesTransferred = 0;
 
-      // Pipe read stream to write
-      final controller = StreamController<List<int>>();
-
-      // Start reading in background
-      final readStream = File(sourcePath).openRead();
-      readStream.listen(
-        (chunk) {
-          bytesTransferred += chunk.length;
-          controller.add(chunk);
-        },
-        onDone: () => controller.close(),
-        onError: (Object e) => controller.addError(e),
-      );
-
-      // Write to dest provider
-      await for (final progress in destProvider.write(
-        destPath,
-        controller.stream,
-        cancelToken: cancelToken,
-      )) {
+      final stream = destProvider is ManualMultipartProvider
+          ? destProvider.writeFromLocalFile(
+              sourcePath,
+              destPath,
+              cancelToken: cancelToken,
+            )
+          : destProvider.write(
+              destPath,
+              File(sourcePath).openRead(),
+              cancelToken: cancelToken,
+            );
+      await for (final progress in _cancelAware(stream, cancelToken)) {
         if (progress.state == TransferState.inProgress) {
           yield progress.copyWith(
             operation: TransferOperation.copy,
             currentFile: sourceEntry,
-            bytesTransferred: bytesTransferred,
+            bytesTransferred: progress.bytesTransferred,
             totalBytes: totalBytes,
           );
         } else if (progress.state == TransferState.completed) {
@@ -434,7 +846,9 @@ class LocalProvider implements StorageProvider {
     CopyOptions options,
     CancelToken? cancelToken,
   ) async* {
-    final entries = await list(sourcePath);
+    // Copy is independent from panel visibility: dotfiles such as .git and
+    // Windows Hidden entries must always travel with their parent directory.
+    final entries = await list(sourcePath, const ListOptions(showHidden: true));
     var filesTransferred = 0;
     final totalFiles = entries.length;
 
@@ -455,34 +869,43 @@ class LocalProvider implements StorageProvider {
       final sourceEntryPath = joinPath(sourcePath, entry.name);
       final destEntryPath = joinPath(destPath, entry.name);
 
-      if (entry.isDirectory) {
-        // Do not recurse into junctions/symlinked directories. On Windows a
-        // junction can point back to an ancestor and otherwise never finish.
-        if (entry.symlink) {
-          filesTransferred++;
-          yield TransferProgress(
-            operation: TransferOperation.copy,
-            state: TransferState.inProgress,
-            filesTransferred: filesTransferred,
-            totalFiles: totalFiles,
-          );
-          continue;
+      final childStream = entry.isDirectory && !entry.symlink
+          ? _copyDirectory(
+              sourceEntryPath,
+              destProvider,
+              destEntryPath,
+              options,
+              cancelToken,
+            )
+          : copy(
+              sourceEntryPath,
+              destProvider,
+              destEntryPath,
+              options: options,
+              cancelToken: cancelToken,
+            );
+      var childFinished = false;
+      await for (final update in childStream) {
+        if (update.state == TransferState.failed ||
+            update.state == TransferState.cancelled) {
+          yield update;
+          return;
         }
-        yield* _copyDirectory(
-          sourceEntryPath,
-          destProvider,
-          destEntryPath,
-          options,
-          cancelToken,
+        if (update.state == TransferState.completed) {
+          childFinished = true;
+          yield update.copyWith(state: TransferState.inProgress);
+        } else {
+          yield update;
+        }
+      }
+      if (!childFinished) {
+        yield TransferProgress(
+          operation: TransferOperation.copy,
+          state: TransferState.failed,
+          currentFile: entry,
+          error: 'Child copy ended without a completion state.',
         );
-      } else {
-        yield* _copyFile(
-          sourceEntryPath,
-          destProvider,
-          destEntryPath,
-          cancelToken,
-          entry,
-        );
+        return;
       }
 
       filesTransferred++;
@@ -504,7 +927,7 @@ class LocalProvider implements StorageProvider {
 
   @override
   Future<void> move(String sourcePath, String destPath) async {
-    final source = FileSystemEntity.typeSync(sourcePath);
+    final source = FileSystemEntity.typeSync(sourcePath, followLinks: false);
     if (source == FileSystemEntityType.notFound) {
       throw StorageException(
         'Source not found',
@@ -522,6 +945,8 @@ class LocalProvider implements StorageProvider {
     try {
       if (source == FileSystemEntityType.directory) {
         await Directory(sourcePath).rename(destPath);
+      } else if (source == FileSystemEntityType.link) {
+        await Link(sourcePath).rename(destPath);
       } else {
         await File(sourcePath).rename(destPath);
       }
@@ -544,7 +969,7 @@ class LocalProvider implements StorageProvider {
 
   @override
   Future<void> delete(String path) async {
-    final type = FileSystemEntity.typeSync(path);
+    final type = FileSystemEntity.typeSync(path, followLinks: false);
     if (type == FileSystemEntityType.notFound) {
       throw StorageException(
         'Not found',
@@ -554,44 +979,28 @@ class LocalProvider implements StorageProvider {
     }
 
     try {
-      if (type == FileSystemEntityType.directory) {
-        Directory(path).deleteSync(recursive: true);
-      } else {
-        File(path).deleteSync();
-      }
+      await _deleteEntity(
+        path,
+        recursive: type == FileSystemEntityType.directory,
+      );
     } catch (e) {
-      debugPrint('Standard deleteSync failed for $path: $e');
-      debugPrint('Attempting fallback with rm -rf...');
-
-      // GÜVENLİK: Koştan önce path'in makul olduğunu doğrula.
-      // Kök dizin, ev dizini veya /Volumes gibi kritik dizinler silinemez.
-      final normalizedPath = p.normalize(path);
-      if (normalizedPath == '/' ||
-          normalizedPath == p.normalize(Platform.environment['HOME'] ?? '/') ||
-          normalizedPath == '/Volumes') {
-        throw StorageException(
-          'Güvenlik: Bu dizin silinemez: $path',
-          code: StorageException.accessDenied,
-          path: path,
-        );
-      }
-
-      try {
-        final result = await Process.run('rm', ['-rf', path]);
-        if (result.exitCode != 0) {
-          throw Exception(
-            'rm -rf başarısız oldu (Exit code: ${result.exitCode}): ${result.stderr}',
-          );
-        }
-      } catch (fallbackError) {
-        throw StorageException(
-          'Silme Başarısız: $e\nFallback Hatası: $fallbackError',
-          code: StorageException.accessDenied,
-          path: path,
-          cause: fallbackError,
-        );
-      }
+      throw StorageException(
+        'Silme başarısız: $e',
+        code: StorageException.accessDenied,
+        path: path,
+        cause: e,
+      );
     }
+  }
+
+  /// Removes a directory only when it is empty. Move cleanup uses this instead
+  /// of recursive deletion so files created after the copy are never removed.
+  Future<void> deleteEmptyDirectory(String path) async {
+    if (_entityType(path) == FileSystemEntityType.link) {
+      await Link(path).delete();
+      return;
+    }
+    await Directory(path).delete(recursive: false);
   }
 
   @override
@@ -619,7 +1028,7 @@ class LocalProvider implements StorageProvider {
 
   @override
   Future<bool> exists(String path) async {
-    return FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound;
+    return _entityExistsSync(path);
   }
 
   @override
@@ -637,6 +1046,10 @@ class LocalProvider implements StorageProvider {
           return externalDir.path;
         }
       }
+      if (Platform.isMacOS) {
+        final envHome = Platform.environment['HOME'];
+        if (envHome != null && envHome.isNotEmpty) return envHome;
+      }
       final home = await getApplicationDocumentsDirectory();
       return home.path;
     } catch (_) {
@@ -650,33 +1063,8 @@ class LocalProvider implements StorageProvider {
   }
 
   @override
-  Future<DiskSpaceInfo?> getDiskSpaceInfo(String path) async {
-    try {
-      if (Platform.isMacOS || Platform.isLinux) {
-        final res = await Process.run('df', ['-k', path]);
-        if (res.exitCode == 0) {
-          final lines = res.stdout.toString().trim().split('\n');
-          if (lines.length >= 2) {
-            final parts = lines[1].trim().split(RegExp(r'\s+'));
-            if (parts.length >= 4) {
-              final totalKb = int.tryParse(parts[1]) ?? 0;
-              final usedKb = int.tryParse(parts[2]) ?? 0;
-              final freeKb = int.tryParse(parts[3]) ?? 0;
-
-              if (totalKb > 0) {
-                return DiskSpaceInfo(
-                  totalBytes: totalKb * 1024,
-                  freeBytes: freeKb * 1024,
-                  usedBytes: usedKb * 1024,
-                );
-              }
-            }
-          }
-        }
-      }
-    } catch (_) {}
-    return null;
-  }
+  Future<DiskSpaceInfo?> getDiskSpaceInfo(String path) =>
+      _diskSpaceInfoAdapter.getDiskSpaceInfo(path);
 
   @override
   String normalizePath(String path) => p.normalize(path);
@@ -710,55 +1098,47 @@ class LocalProvider implements StorageProvider {
   }
 
   Future<FileEntry> _entityToFileEntry(FileSystemEntity entity) async {
-    final name = p.basename(entity.path);
-    final isSymlink = entity is Link;
-    final stat = entity.statSync();
-    final isDir =
-        entity is Directory ||
-        (isSymlink && stat.type == FileSystemEntityType.directory);
+    return _pathToFileEntry(entity.path);
+  }
 
+  Future<FileEntry> _pathToFileEntry(String path) async {
+    final type = FileSystemEntity.typeSync(path, followLinks: false);
+    final name = p.basename(path);
+    final isSymlink = type == FileSystemEntityType.link;
+    // Only this type lookup follows a link, and only to decide how it is
+    // displayed. Every mutation below remains no-follow.
+    final isDir =
+        type == FileSystemEntityType.directory ||
+        (isSymlink &&
+            FileSystemEntity.typeSync(path) == FileSystemEntityType.directory);
+    FileStat? stat;
+    try {
+      stat = FileStat.statSync(path);
+    } on FileSystemException {
+      // Broken links still have a valid logical entry and can be copied as a
+      // link; their target must never be dereferenced for metadata.
+      if (!isSymlink) rethrow;
+    }
     String? symlinkTarget;
     if (isSymlink) {
       try {
-        symlinkTarget = entity.resolveSymbolicLinksSync();
-      } catch (_) {
-        // Broken symlink
+        symlinkTarget = Link(path).targetSync();
+      } on FileSystemException {
+        // A race may remove the link between type and target lookups.
       }
     }
 
     return FileEntry(
       name: name,
-      path: entity.path,
-      isDirectory: isDir,
-      size: isDir ? 0 : stat.size,
-      modified: stat.modified,
-      permissions: _permissionsToString(stat.mode),
-      mimeType: isDir ? null : lookupMimeType(entity.path),
-      hidden: name.startsWith('.'),
-      symlink: isSymlink,
-      symlinkTarget: symlinkTarget,
-    );
-  }
-
-  Future<FileEntry> _pathToFileEntry(String path) async {
-    final type = FileSystemEntity.typeSync(path, followLinks: false);
-    final stat = FileStat.statSync(path);
-    final name = p.basename(path);
-    final isSymlink = type == FileSystemEntityType.link;
-    final isDir =
-        type == FileSystemEntityType.directory ||
-        (isSymlink && stat.type == FileSystemEntityType.directory);
-
-    return FileEntry(
-      name: name,
       path: path,
       isDirectory: isDir,
-      size: isDir ? 0 : stat.size,
-      modified: stat.modified,
-      permissions: _permissionsToString(stat.mode),
+      size: isDir || isSymlink ? 0 : stat?.size ?? 0,
+      modified: stat?.modified,
+      permissions: stat == null ? null : _permissionsToString(stat.mode),
       mimeType: isDir ? null : lookupMimeType(path),
-      hidden: name.startsWith('.'),
+      hidden: HiddenEntryPolicy.isDotHidden(name),
       symlink: isSymlink,
+      symlinkTarget: symlinkTarget,
     );
   }
 

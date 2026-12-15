@@ -1,4 +1,5 @@
 import '../../core/storage/models/file_entry.dart';
+import '../../core/storage/models/transfer_progress.dart';
 
 enum SyncStatus { missing, modified, identical, inaccessible }
 
@@ -118,6 +119,8 @@ class SyncExecutionResult {
     required this.cancelled,
     this.transferredBytes = 0,
     this.failures = const [],
+    this.verification,
+    this.permissionRecovery,
   });
 
   final int createdFiles;
@@ -126,6 +129,8 @@ class SyncExecutionResult {
   final bool cancelled;
   final int transferredBytes;
   final List<SyncFileFailure> failures;
+  final TransferVerificationResult? verification;
+  final PermissionRecoveryRequest? permissionRecovery;
 
   int get successfulFiles => createdFiles + updatedFiles;
 }

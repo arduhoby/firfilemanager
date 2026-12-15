@@ -1,0 +1,31 @@
+# Sürüm Geçmişi — Fir File Manager
+
+> Kural: her oturum sürümün yama numarasını +1 büyütür. Görünür sürüm `pubspec.yaml`
+> içindedir ve **Ayarlar → Sürüm** satırında gösterilir.
+
+## v1.1.1 (2026-10-24) — Transfer Performansı Seansı
+
+**Hatalar (P0):**
+- Google Drive / OneDrive / Dropbox listeleme ve aramalarında sayfalama eksikti; büyük klasörlerde dosyalar sessizce listelenmiyordu (`collectAllPages` ile tam sayfa toplama).
+- WebDAV `stat()` her hatayı "bulunamadı" sayıyordu; ağ kopması/timeout/izin hatası artık doğru sınıflandırılıyor.
+- Bulut adaptörlerinden ham API hataları UI'a sızıyordu; hepsi standart `StorageException`'a sarıldı (parola/token asla mesaja girmez).
+- Google Drive 5 MB üzeri tek-istek yüklemeleri hata veriyordu; resumable upload'a geçildi.
+- Dizin kopyasında manifest araması dosya başına tam tarama yapıyordu (O(n²)); tek seferlik indeks haritasına çevrildi.
+
+**Performans:**
+- Hazırlık/tarama: alt dizinler parent listesinden gelen metadata ile geziliyor; dizin başına uzak istek 2'den 1'e indi (WebDAV'da 2×PROPFIND → 1×PROPFIND).
+- Kopya hızı: dosya-başı paralel kopya (`ParallelTransferCapable`; Local ve WebDAV 4'er eşzamanlı yaprak). Durumlu protokoller (FTP/SMB/SFTP), tam-buffer bulutlar ve multipart sarmalayıcı güvenlik gereği serial kaldı. %100 sonrası bekleme ve rollback güvenliği için terminal hata yalnızca tüm aktif kopyalar bitince yayılır.
+- %100 sonrası doğrulama: uzak hedefler artık dosya başına değil, dizin başına tek listeyle doğrulanıyor (N PROPFIND → D PROPFIND).
+
+**Klavye:**
+- TC tarzı klasör boyutu: klasör seçiliyken **Boşluk** artık boyutu hesaplayıp boyut sütununda gösteriyor (dosyalarda Boşluk eskisi gibi QuickLook). Hesaplama canlı sayarak ilerler (0,4 sn'de bir güncelleme); okunamayan öğeler sonucu artık geçersiz kılmaz — okunabilen kısım gösterilir, eksik olabilecek kısım bilgi çubuğuyla dürüstçe bildirilir. Klasör değişince/panel kapanınca yarım tarama iptal edilir. Daha önce altyapısı var ama tetiksiz kalan "boyut hesapla" akışı (envanter taraması tabanlı, symlink takip etmez) böylece erişilebilir oldu.
+
+**Testler:** `test/core/storage/providers/cloud/` (sayfalama + hata eşleme), `test/core/storage/file_tree_inventory_service_test.dart` (stat regresyon kilidi), `test/core/storage/webdav_inventory_test.dart`, `test/features/file_operations/parallel_leaf_copy_test.dart` (fan-out + drain + serial fallback), `test/core/storage/file_tree_verification_service_test.dart` (batch doğrulama). Tam süit: 445 geçti.
+
+**Doğrulanmayan:** Gerçek WebDAV/bulut sunucusuna karşı ölçüm yapılmadı (Docker fixture bekliyor) — kazançlar fake/mock ortamda doğrulanmıştır.
+
+**Erteleme kararları:** PROPFIND depth=infinity (paket fork'u gerektirir), tam boru-hattı tarama-kopya, multipart parça paralelliği, uçtan uca streaming ve geçici-hata retry'ı (TransferProgress hata-kodu sözleşmesi değişimi gerektirir) — her biri ayrı görev olarak planlandı.
+
+## v1.1.0 (önceki taban)
+
+- `pubspec.yaml`'da var olan sürüm tabanı; bu dosya o sürümden itibaren tutulmaktadır.

@@ -1,13 +1,29 @@
 import 'dart:collection';
 
 import 'file_entry.dart';
+import 'pause_token.dart';
+export 'pause_token.dart';
 
 /// A token that can be used to cancel an ongoing transfer operation.
 ///
 /// Pass it to [StorageProvider.read], [StorageProvider.write], or
 /// [StorageProvider.copy] and call [cancel] to abort the operation.
 class CancelToken {
-  CancelToken();
+  CancelToken({this.operationId, this.pauseToken});
+
+  /// Scheduler correlation only; providers may use it for safe diagnostics.
+  String? operationId;
+
+  /// Optional pause token for pausing/resuming transfer operations.
+  PauseToken? pauseToken;
+
+  /// Whether the operation is currently paused.
+  bool get isPaused => pauseToken?.isPaused ?? false;
+
+  /// Waits while paused if a pause token is attached.
+  Future<void> waitWhilePaused() async {
+    await pauseToken?.waitWhilePaused();
+  }
 
   bool _isCancelled = false;
   final List<void Function()> _callbacks = [];
@@ -61,6 +77,64 @@ enum TransferState {
   failed,
 }
 
+/// Final, independently checked result for an operation that creates a copy
+/// of file content.  `completed` transfer progress without this result must
+/// never be treated as a verified file operation by the UI or sound policy.
+enum TransferVerificationStatus {
+  verified,
+  notRequested,
+  missingFiles,
+  unexpectedFiles,
+  inaccessible,
+  failed,
+}
+
+enum PermissionRecoveryOperation { copy, move, delete, mkdir }
+
+class PermissionRecoveryRequest {
+  const PermissionRecoveryRequest({
+    required this.operation,
+    required this.sourcePaths,
+    required this.inaccessiblePaths,
+    this.destinationPath,
+    this.targetPaths = const [],
+  });
+
+  final PermissionRecoveryOperation operation;
+  final List<String> sourcePaths;
+  final List<String> inaccessiblePaths;
+  final String? destinationPath;
+  final List<String> targetPaths;
+}
+
+class TransferVerificationResult {
+  const TransferVerificationResult({
+    required this.status,
+    required this.expectedFiles,
+    required this.verifiedFiles,
+    this.detail,
+  });
+
+  final TransferVerificationStatus status;
+  final int expectedFiles;
+  final int verifiedFiles;
+  final String? detail;
+
+  bool get isVerified => status == TransferVerificationStatus.verified;
+  bool get isSuccessful =>
+      status == TransferVerificationStatus.verified ||
+      status == TransferVerificationStatus.notRequested;
+
+  String get displayLabel => switch (status) {
+    TransferVerificationStatus.verified => 'Doğrulandı — OK',
+    TransferVerificationStatus.notRequested => 'Doğrulama kapalı',
+    TransferVerificationStatus.missingFiles => 'Eksik dosyalar var',
+    TransferVerificationStatus.unexpectedFiles => 'Fazladan dosyalar var',
+    TransferVerificationStatus.inaccessible => 'Erişilemeyen dosyalar var',
+    TransferVerificationStatus.failed => 'Doğrulama başarısız',
+  };
+}
+
 /// Progress update for a file transfer operation.
 ///
 /// Emitted as a [Stream] by [StorageProvider.read], [StorageProvider.write],
@@ -80,6 +154,11 @@ class TransferProgress {
     this.overallBytesTransferred = 0,
     this.overallTotalBytes = 0,
     this.error,
+    this.errorCode,
+    this.verification,
+    this.permissionRecovery,
+    this.isPreparing = false,
+    this.isPaused = false,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now();
 
@@ -88,6 +167,9 @@ class TransferProgress {
 
   /// Current state
   final TransferState state;
+
+  /// Whether the operation is currently paused by the user.
+  final bool isPaused;
 
   /// The file currently being transferred
   final FileEntry? currentFile;
@@ -115,6 +197,21 @@ class TransferProgress {
 
   /// Error message if [state] is [TransferState.failed]
   final String? error;
+
+  /// Native/provider error code when available (for example Windows 5,
+  /// POSIX 1/13). This keeps permission recovery typed instead of parsing text.
+  final int? errorCode;
+
+  /// Populated only once target content has been independently checked.
+  final TransferVerificationResult? verification;
+
+  /// Present only for local access-denied failures that may be retried through
+  /// the operating system's own administrator authentication UI.
+  final PermissionRecoveryRequest? permissionRecovery;
+
+  /// Discovery/planning is active. Its totals grow during the scan and must
+  /// never be rendered as a misleading 0 percent transfer.
+  final bool isPreparing;
 
   /// When this progress update was created
   final DateTime timestamp;
@@ -178,6 +275,11 @@ class TransferProgress {
     int? overallTotalBytes,
     double? speed,
     String? error,
+    int? errorCode,
+    TransferVerificationResult? verification,
+    PermissionRecoveryRequest? permissionRecovery,
+    bool? isPreparing,
+    bool? isPaused,
   }) {
     return TransferProgress(
       operation: operation ?? this.operation,
@@ -192,6 +294,11 @@ class TransferProgress {
       overallTotalBytes: overallTotalBytes ?? this.overallTotalBytes,
       speed: speed ?? this.speed,
       error: error ?? this.error,
+      errorCode: errorCode ?? this.errorCode,
+      verification: verification ?? this.verification,
+      permissionRecovery: permissionRecovery ?? this.permissionRecovery,
+      isPreparing: isPreparing ?? this.isPreparing,
+      isPaused: isPaused ?? this.isPaused,
     );
   }
 

@@ -1,18 +1,17 @@
-import 'dart:io';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../l10n/generated/app_localizations.dart' as gen;
 import '../../core/storage/models/connection_profile.dart';
+import '../../core/storage/storage_provider.dart';
+import '../../core/storage/storage_provider_service.dart';
+import '../../l10n/generated/app_localizations.dart' as gen;
 import 'connection_repository.dart';
-import '../settings/api_keys_repository.dart';
 
-/// Dialog for adding or editing a connection profile.
+/// Dialog for adding or editing a remote or cloud connection profile.
 class ConnectionDialog extends ConsumerStatefulWidget {
-  const ConnectionDialog({
-    this.existingProfile,
-    super.key,
-  });
+  const ConnectionDialog({this.existingProfile, super.key});
 
   final ConnectionProfile? existingProfile;
 
@@ -21,92 +20,73 @@ class ConnectionDialog extends ConsumerStatefulWidget {
 }
 
 class _ConnectionDialogState extends ConsumerState<ConnectionDialog> {
-  late TextEditingController _nameController;
-  late TextEditingController _hostController;
-  late TextEditingController _portController;
-  late TextEditingController _usernameController;
-  late TextEditingController _passwordController;
-  late TextEditingController _pathController;
-  late TextEditingController _keyController;
-  late TextEditingController _clientIdController;
-  late TextEditingController _clientSecretController;
-
+  late final TextEditingController _nameController;
+  late final TextEditingController _hostController;
+  late final TextEditingController _portController;
+  late final TextEditingController _usernameController;
+  late final TextEditingController _passwordController;
   ConnectionType _selectedType = ConnectionType.sftp;
   AuthMethod _selectedAuth = AuthMethod.password;
   bool _obscurePassword = true;
   bool _isSaving = false;
-  bool _autoConnect = false;
 
-  @override
-  String _getDefaultName(ConnectionType type) {
-    switch (type) {
-      case ConnectionType.local: return 'local';
-      case ConnectionType.sftp: return 'sftp';
-      case ConnectionType.ftp: return 'ftp';
-      case ConnectionType.ftps: return 'ftps';
-      case ConnectionType.webdav: return 'webdav';
-      case ConnectionType.smb: return 'smb';
-      case ConnectionType.gdrive: return 'gdrive';
-      case ConnectionType.onedrive: return 'onedrive';
-      case ConnectionType.dropbox: return 'dropbox';
-      case ConnectionType.nextcloud: return 'nextcloud';
-    }
-  }
+  bool get _isCloud => switch (_selectedType) {
+    ConnectionType.gdrive ||
+    ConnectionType.onedrive ||
+    ConnectionType.dropbox => true,
+    _ => false,
+  };
 
-  Future<void> _loadSecureCredentials(String id) async {
-    final repo = ref.read(connectionRepositoryProvider.notifier);
-    final clientId = await repo.getClientId(id);
-    final clientSecret = await repo.getClientSecret(id);
-    final password = await repo.getPassword(id);
-    final privateKey = await repo.getPrivateKey(id);
-    if (mounted) {
-      setState(() {
-        _clientIdController.text = clientId ?? '';
-        _clientSecretController.text = clientSecret ?? '';
-        _passwordController.text = password ?? '';
-        _keyController.text = privateKey ?? '';
-      });
-    }
-  }
+  String _typeLabel(ConnectionType type) => switch (type) {
+    ConnectionType.sftp => 'SFTP',
+    ConnectionType.ftp => 'FTP',
+    ConnectionType.ftps => 'FTPS',
+    ConnectionType.webdav => 'WebDAV',
+    ConnectionType.smb => 'Network / SMB',
+    ConnectionType.gdrive => 'Google Drive',
+    ConnectionType.onedrive => 'OneDrive',
+    ConnectionType.dropbox => 'Dropbox',
+    ConnectionType.nextcloud => 'Nextcloud',
+    ConnectionType.local => 'Yerel',
+  };
+
+  IconData _typeIcon(ConnectionType type) => switch (type) {
+    ConnectionType.sftp => Icons.terminal_rounded,
+    ConnectionType.ftp || ConnectionType.ftps => Icons.folder_shared_rounded,
+    ConnectionType.webdav || ConnectionType.nextcloud => Icons.cloud_outlined,
+    ConnectionType.smb => Icons.dns_rounded,
+    ConnectionType.gdrive => Icons.add_to_drive_rounded,
+    ConnectionType.onedrive => Icons.cloud_circle_rounded,
+    ConnectionType.dropbox => Icons.inventory_2_outlined,
+    ConnectionType.local => Icons.computer_outlined,
+  };
 
   @override
   void initState() {
     super.initState();
-    final p = widget.existingProfile;
-    if (p != null) {
-      _selectedType = p.type;
-      _selectedAuth = p.authMethod;
-      _autoConnect = p.autoConnect;
-    }
-    _nameController = TextEditingController(text: p?.name ?? _getDefaultName(_selectedType));
-    _hostController = TextEditingController(text: p?.host ?? '');
-    _portController = TextEditingController(text: p?.port?.toString() ?? '');
-    _usernameController = TextEditingController(text: p?.username ?? '');
+    final profile = widget.existingProfile;
+    _selectedType = profile?.type ?? ConnectionType.sftp;
+    _selectedAuth = profile?.authMethod ?? AuthMethod.password;
+    _nameController = TextEditingController(text: profile?.name ?? '');
+    _hostController = TextEditingController(text: profile?.host ?? '');
+    _portController = TextEditingController(
+      text:
+          (profile?.port ??
+                  ConnectionProfile(type: _selectedType, name: '').defaultPort)
+              .toString(),
+    );
+    _usernameController = TextEditingController(text: profile?.username ?? '');
     _passwordController = TextEditingController();
-    _pathController = TextEditingController(text: p?.defaultPath ?? '/');
-    _keyController = TextEditingController();
-    _clientIdController = TextEditingController();
-    _clientSecretController = TextEditingController();
-
-    if (p != null) {
-      _loadSecureCredentials(p.id);
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        // Fallback import
-        try {
-          final keysState = ref.read(apiKeysRepositoryProvider);
-          final key = _selectedType.name;
-          final globalKeys = keysState[key];
-          if (globalKeys != null) {
-            _clientIdController.text = globalKeys.clientId;
-            _clientSecretController.text = globalKeys.clientSecret;
-          }
-        } catch (_) {}
-      });
+    if (profile != null && !_isCloud) {
+      unawaited(_loadPassword(profile.id));
     }
+  }
 
-    _nameController.addListener(() => setState(() {}));
-    _hostController.addListener(() => setState(() {}));
+  Future<void> _loadPassword(String id) async {
+    final password = await ref
+        .read(connectionRepositoryProvider.notifier)
+        .getPassword(id);
+    if (mounted) _passwordController.text = password ?? '';
   }
 
   @override
@@ -116,130 +96,252 @@ class _ConnectionDialogState extends ConsumerState<ConnectionDialog> {
     _portController.dispose();
     _usernameController.dispose();
     _passwordController.dispose();
-    _pathController.dispose();
-    _keyController.dispose();
-    _clientIdController.dispose();
-    _clientSecretController.dispose();
     super.dispose();
   }
 
-  int? get _effectivePort {
-    final text = _portController.text.trim();
-    if (text.isEmpty) return null;
-    return int.tryParse(text);
+  void _selectType(ConnectionType type) {
+    if (type == _selectedType) return;
+    setState(() {
+      _selectedType = type;
+      _selectedAuth = _isCloud ? AuthMethod.oauth2 : AuthMethod.password;
+      if (_isCloud) {
+        _hostController.clear();
+        _portController.clear();
+      } else {
+        _portController.text = ConnectionProfile(
+          type: type,
+          name: '',
+        ).defaultPort.toString();
+      }
+    });
+  }
+
+  void _onHostChanged(String value) {
+    var raw = value.trim();
+    bool updated = false;
+    for (final scheme in ['ftp://', 'ftps://', 'sftp://', 'http://', 'https://']) {
+      if (raw.toLowerCase().startsWith(scheme)) {
+        raw = raw.substring(scheme.length);
+        updated = true;
+      }
+    }
+    if (raw.contains('/')) {
+      raw = raw.split('/').first;
+      updated = true;
+    }
+    if (raw.contains(':')) {
+      final parts = raw.split(':');
+      if (parts.length > 1) {
+        final parsedPort = int.tryParse(parts[1]);
+        if (parsedPort != null) {
+          _portController.text = parsedPort.toString();
+          raw = parts[0];
+          updated = true;
+        }
+      }
+    }
+    if (updated) {
+      _hostController.text = raw;
+      _hostController.selection = TextSelection.fromPosition(
+        TextPosition(offset: raw.length),
+      );
+    }
+    setState(() {});
   }
 
   ConnectionProfile _buildProfile() {
+    var rawHost = _hostController.text.trim();
+    if (rawHost.startsWith('ftp://')) rawHost = rawHost.substring(6);
+    if (rawHost.startsWith('ftps://')) rawHost = rawHost.substring(7);
+    if (rawHost.startsWith('sftp://')) rawHost = rawHost.substring(7);
+    if (rawHost.startsWith('http://')) rawHost = rawHost.substring(7);
+    if (rawHost.startsWith('https://')) rawHost = rawHost.substring(8);
+    String? extractedPath;
+    if (rawHost.contains('/')) {
+      final slashIndex = rawHost.indexOf('/');
+      extractedPath = rawHost.substring(slashIndex);
+      rawHost = rawHost.substring(0, slashIndex);
+    }
+    int? parsedPort;
+    if (rawHost.contains(':')) {
+      final parts = rawHost.split(':');
+      rawHost = parts.first;
+      if (parts.length > 1) {
+        parsedPort = int.tryParse(parts[1]);
+      }
+    }
+    final host = rawHost.trim();
+    final effectivePort =
+        parsedPort ?? int.tryParse(_portController.text.trim());
+    final existing = widget.existingProfile;
+    final defaultPath = existing?.defaultPath ??
+        (extractedPath?.isNotEmpty == true ? extractedPath! : '/');
     return ConnectionProfile(
-      id: widget.existingProfile?.id,
-      name: _nameController.text.trim(),
+      id: existing?.id,
+      name: _isCloud
+          ? (existing?.name ?? _typeLabel(_selectedType))
+          : (_nameController.text.trim().isEmpty
+                ? host
+                : _nameController.text.trim()),
       type: _selectedType,
-      host: _hostController.text.trim().isEmpty ? null : _hostController.text.trim(),
-      port: _effectivePort,
-      username: _usernameController.text.trim().isEmpty ? null : _usernameController.text.trim(),
-      authMethod: _selectedAuth,
-      defaultPath: _pathController.text.trim().isEmpty ? '/' : _pathController.text.trim(),
-      autoConnect: _autoConnect,
+      host: _isCloud || host.isEmpty ? null : host,
+      port: _isCloud ? null : effectivePort,
+      username:
+          _selectedAuth == AuthMethod.anonymous ||
+              _isCloud ||
+              _usernameController.text.trim().isEmpty
+          ? null
+          : _usernameController.text.trim(),
+      authMethod: _isCloud ? AuthMethod.oauth2 : _selectedAuth,
+      defaultPath: defaultPath,
+      autoConnect: existing?.autoConnect ?? false,
+      color: existing?.color,
+      icon: existing?.icon,
     );
   }
 
-  bool _validate() {
-    if (_nameController.text.trim().isEmpty) return false;
-    if (_selectedType.requiresHost && _hostController.text.trim().isEmpty) return false;
-    return true;
+  bool get _isValid => _isCloud || _hostController.text.trim().isNotEmpty;
+
+  ConnectionProfile? _existingDuplicate(ConnectionProfile profile) {
+    if (widget.existingProfile != null) return null;
+    for (final saved in ref.read(connectionRepositoryProvider)) {
+      if (_isCloud && saved.type == profile.type) return saved;
+      if (saved.type == profile.type &&
+          saved.host?.toLowerCase() == profile.host?.toLowerCase() &&
+          saved.username?.toLowerCase() == profile.username?.toLowerCase()) {
+        return saved;
+      }
+    }
+    return null;
   }
 
-  Future<void> _save() async {
-    if (!_validate() || _isSaving) return;
+  Future<void> _saveNetwork() async {
+    if (!_isValid || _isSaving) return;
+    await _persist();
+  }
 
+  Future<void> _saveAndConnectCloud() async {
+    if (_isSaving) return;
+    await _persist(connectCloud: true);
+  }
+
+  Future<void> _persist({bool connectCloud = false}) async {
     setState(() => _isSaving = true);
-
     try {
       final profile = _buildProfile();
-      final repo = ref.read(connectionRepositoryProvider.notifier);
-
-      final password = _passwordController.text.isEmpty ? null : _passwordController.text;
-      final privateKey = _keyController.text.isEmpty ? null : _keyController.text;
-      final clientId = _clientIdController.text.trim();
-      final clientSecret = _clientSecretController.text.trim();
-
-      final existingProfiles = ref.read(connectionRepositoryProvider);
-
-      if (widget.existingProfile == null || repo.getById(widget.existingProfile!.id) == null) {
-        // Check for duplicates
-        final isDuplicate = existingProfiles.any((p) {
-          if (_selectedType == ConnectionType.gdrive ||
-              _selectedType == ConnectionType.dropbox ||
-              _selectedType == ConnectionType.onedrive) {
-            return p.type == _selectedType;
-          }
-          if (_selectedType.requiresHost) {
-            return p.type == _selectedType &&
-                p.host?.toLowerCase() == profile.host?.toLowerCase() &&
-                p.username?.toLowerCase() == profile.username?.toLowerCase();
-          }
-          return false;
-        });
-
-        if (isDuplicate) {
-          final typeName = _selectedType == ConnectionType.gdrive ? 'Google Drive' : profile.name;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('$typeName bağlantısı zaten ekli! Tekrar eklenemez.'),
-              backgroundColor: Colors.orange.shade800,
-            ),
-          );
-          setState(() => _isSaving = false);
-          return;
-        }
-
-        await repo.addConnection(
-          profile,
-          password: password,
-          privateKey: privateKey,
-          clientId: clientId,
-          clientSecret: clientSecret,
-        );
-      } else {
-        await repo.updateConnection(
-          profile,
-          password: password,
-          privateKey: privateKey,
-          clientId: clientId,
-          clientSecret: clientSecret,
+      final duplicate = _existingDuplicate(profile);
+      if (duplicate != null && !_isCloud) {
+        throw StateError(
+          '${profile.name} bağlantısı zaten ekli! Tekrar eklenemez.',
         );
       }
-
+      final repo = ref.read(connectionRepositoryProvider.notifier);
+      // A cloud profile identifies the authenticated account for that
+      // provider. Adding it again should use the saved profile (and its
+      // credentials/API-key fallback) rather than create a duplicate or run
+      // an unnecessary second authorization flow.
+      if (duplicate != null) {
+        await _connectCloudProfile(duplicate, repo);
+        if (mounted) Navigator.pop(context, duplicate);
+        return;
+      }
+      final exists =
+          widget.existingProfile != null && repo.getById(profile.id) != null;
+      final password =
+          _selectedAuth == AuthMethod.anonymous ||
+              _isCloud ||
+              _passwordController.text.isEmpty
+          ? null
+          : _passwordController.text;
+      if (connectCloud) {
+        await _connectCloudProfile(profile, repo);
+      }
+      // Do not leave an unusable saved cloud profile behind when browser
+      // authorization is cancelled or provider configuration is incomplete.
+      if (exists) {
+        await repo.updateConnection(profile, password: password);
+      } else {
+        await repo.addConnection(profile, password: password);
+      }
       if (mounted) Navigator.pop(context, profile);
-    } catch (e) {
+    } catch (error) {
       if (mounted) {
         setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Hata: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+        if (connectCloud) {
+          await _showCloudConnectionError(error);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Hata: $error'),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+        }
       }
     }
   }
+
+  Future<void> _connectCloudProfile(
+    ConnectionProfile profile,
+    ConnectionRepository repository,
+  ) async {
+    // The registry loads the configured API-key fallback when profile keys
+    // are absent. Reading by the saved profile ID is important when reusing
+    // an existing cloud connection.
+    final provider = await ref
+        .read(storageProviderRegistryProvider.notifier)
+        .getOrCreate(
+          profile,
+          clientId: await repository.getClientId(profile.id),
+          clientSecret: await repository.getClientSecret(profile.id),
+        );
+    if (!provider.isConnected) {
+      throw StateError('Bulut hesabına bağlanılamadı.');
+    }
+  }
+
+  Future<void> _showCloudConnectionError(Object error) => showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AlertDialog(
+      title: const Text('Bulut bağlantısı kurulamadı'),
+      content: SizedBox(
+        width: 420,
+        child: SelectableText(
+          error is StorageException ? error.message : 'Hata: $error',
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Tamam'),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final l10n = gen.AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-
+    final anonymous = _selectedAuth == AuthMethod.anonymous;
+    const types = [
+      ConnectionType.sftp,
+      ConnectionType.ftp,
+      ConnectionType.ftps,
+      ConnectionType.webdav,
+      ConnectionType.smb,
+      ConnectionType.gdrive,
+      ConnectionType.onedrive,
+      ConnectionType.dropbox,
+      ConnectionType.nextcloud,
+    ];
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Row(
-        children: [
-          Icon(
-            widget.existingProfile == null ? Icons.add_link_rounded : Icons.edit_note_rounded,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(width: 10),
-          Text(widget.existingProfile == null ? l10n.connectionAddNew : l10n.connectionEdit),
-        ],
+      title: Text(
+        widget.existingProfile == null
+            ? l10n.connectionAddNew
+            : l10n.connectionEdit,
       ),
       content: SizedBox(
         width: 450,
@@ -247,255 +349,173 @@ class _ConnectionDialogState extends ConsumerState<ConnectionDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Connection type dropdown
-              DropdownButtonFormField<ConnectionType>(
-                value: _selectedType,
-                decoration: const InputDecoration(
-                  labelText: 'Tür',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.compare_arrows_rounded),
-                ),
-                items: [
-                  DropdownMenuItem(value: ConnectionType.sftp, child: Text(l10n.connectionTypeSftp)),
-                  DropdownMenuItem(value: ConnectionType.ftp, child: Text(l10n.connectionTypeFtp)),
-                  DropdownMenuItem(value: ConnectionType.ftps, child: const Text('FTPS')),
-                  DropdownMenuItem(value: ConnectionType.webdav, child: Text(l10n.connectionTypeWebdav)),
-                  DropdownMenuItem(value: ConnectionType.smb, child: const Text('SMB')),
-                  DropdownMenuItem(value: ConnectionType.gdrive, child: const Text('Google Drive')),
-                  DropdownMenuItem(value: ConnectionType.onedrive, child: const Text('OneDrive')),
-                  DropdownMenuItem(value: ConnectionType.dropbox, child: const Text('Dropbox')),
-                  DropdownMenuItem(value: ConnectionType.nextcloud, child: const Text('Nextcloud')),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      final oldDefault = _getDefaultName(_selectedType);
-                      final currentVal = _nameController.text.trim();
-                      if (currentVal.isEmpty || currentVal == oldDefault) {
-                        _nameController.text = _getDefaultName(value);
-                      }
-                      _selectedType = value;
-                      if (value == ConnectionType.gdrive ||
-                          value == ConnectionType.onedrive ||
-                          value == ConnectionType.dropbox) {
-                        _selectedAuth = AuthMethod.oauth2;
-                        
-                        try {
-                          final keysState = ref.read(apiKeysRepositoryProvider);
-                          final globalKeys = keysState[value.name];
-                          if (globalKeys != null && _clientIdController.text.isEmpty) {
-                            _clientIdController.text = globalKeys.clientId;
-                            _clientSecretController.text = globalKeys.clientSecret;
-                          }
-                        } catch (_) {}
-                      } else if (_selectedAuth == AuthMethod.oauth2) {
-                        _selectedAuth = AuthMethod.password;
-                      }
-                      if (_portController.text.isEmpty) {
-                        _portController.text = ConnectionProfile(
-                          type: value,
-                          name: '',
-                        ).defaultPort.toString();
-                      }
-                    });
-                  }
-                },
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Bağlantı türü', style: theme.textTheme.titleSmall),
               ),
-              const SizedBox(height: 16),
-
-              // Name Field
-              TextField(
-                controller: _nameController,
-                decoration: InputDecoration(
-                  labelText: l10n.connectionName,
-                  hintText: _getDefaultName(_selectedType),
-                  border: const OutlineInputBorder(),
-                  prefixIcon: const Icon(Icons.drive_file_rename_outline_rounded),
-                  errorText: _nameController.text.trim().isEmpty ? 'Zorunlu alan' : null,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Host + Port Fields (Only show if type requires host)
-              if (_selectedType.requiresHost) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: TextField(
-                        controller: _hostController,
-                        decoration: InputDecoration(
-                          labelText: l10n.connectionHost,
-                          border: const OutlineInputBorder(),
-                          prefixIcon: const Icon(Icons.dns_outlined),
-                          errorText: _hostController.text.trim().isEmpty ? 'Zorunlu alan' : null,
-                        ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: types
+                    .map(
+                      (type) => _ConnectionTypeChoice(
+                        icon: _typeIcon(type),
+                        label: _typeLabel(type),
+                        selected: type == _selectedType,
+                        onTap: () => _selectType(type),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 1,
-                      child: TextField(
-                        controller: _portController,
-                        decoration: InputDecoration(
-                          labelText: l10n.connectionPort,
-                          border: const OutlineInputBorder(),
-                        ),
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              // Username Field (Only show if auth is not OAuth2)
-              if (_selectedAuth != AuthMethod.oauth2) ...[
-                TextField(
-                  controller: _usernameController,
-                  decoration: InputDecoration(
-                    labelText: l10n.connectionUsername,
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.person_outline_rounded),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              // Auth method dropdown (Only show if applicable)
-              if (_selectedAuth != AuthMethod.oauth2) ...[
-                DropdownButtonFormField<AuthMethod>(
-                  value: _selectedAuth,
-                  decoration: InputDecoration(
-                    labelText: l10n.connectionAuthMethod,
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.security_rounded),
-                  ),
-                  items: [
-                    DropdownMenuItem(value: AuthMethod.password, child: Text(l10n.connectionAuthPassword)),
-                    if (_selectedType == ConnectionType.sftp)
-                      DropdownMenuItem(value: AuthMethod.privateKey, child: Text(l10n.connectionAuthKey)),
-                    const DropdownMenuItem(value: AuthMethod.anonymous, child: Text('Anonim')),
-                    if (_selectedType == ConnectionType.gdrive ||
-                        _selectedType == ConnectionType.onedrive ||
-                        _selectedType == ConnectionType.dropbox)
-                      const DropdownMenuItem(value: AuthMethod.oauth2, child: Text('OAuth2')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _selectedAuth = value);
-                  },
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              // Password/Key/OAuth description fields
-              if (_selectedAuth == AuthMethod.password)
-                TextField(
-                  controller: _passwordController,
-                  decoration: InputDecoration(
-                    labelText: l10n.connectionPassword,
-                    border: const OutlineInputBorder(),
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    suffixIcon: IconButton(
-                      icon: Icon(_obscurePassword ? Icons.visibility : Icons.visibility_off),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                    ),
-                  ),
-                  obscureText: _obscurePassword,
-                )
-              else if (_selectedAuth == AuthMethod.privateKey)
-                TextField(
-                  controller: _keyController,
-                  decoration: const InputDecoration(
-                    labelText: 'Özel Anahtar (Private Key)',
-                    border: OutlineInputBorder(),
-                    hintText: '-----BEGIN OPENSSH PRIVATE KEY-----\n...',
-                  ),
-                  maxLines: 4,
-                )
-              else if (_selectedAuth == AuthMethod.oauth2) ...[
-                if (_selectedType != ConnectionType.gdrive) ...[
-                  TextField(
-                    controller: _clientIdController,
-                    decoration: const InputDecoration(
-                      labelText: 'Client ID (İstemci Kimliği)',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.badge_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _clientSecretController,
-                    decoration: const InputDecoration(
-                      labelText: 'Client Secret (Boş bırakılabilir)',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.password_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: theme.colorScheme.primary.withOpacity(0.2)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.info_outline_rounded, color: theme.colorScheme.primary),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text(
-                          'Yetkilendirme işlemi tarayıcınızda açılacak web sayfası üzerinden gerçekleştirilecektir.',
-                          style: TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-
-              // Default path Field
-              TextField(
-                controller: _pathController,
-                decoration: const InputDecoration(
-                  labelText: 'Varsayılan Dizin (Default Path)',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.folder_open_rounded),
-                ),
+                    )
+                    .toList(),
               ),
-              const SizedBox(height: 12),
-
-              // Auto connect Checkbox
-              CheckboxListTile(
-                title: const Text('Başlangıçta Otomatik Bağlan'),
-                subtitle: const Text('Uygulama açıldığında arka planda bağlanır', style: TextStyle(fontSize: 11)),
-                value: _autoConnect,
-                onChanged: (val) {
-                  if (val != null) setState(() => _autoConnect = val);
-                },
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
+              const SizedBox(height: 20),
+              if (_isCloud)
+                _cloudContent(theme)
+              else
+                _networkContent(l10n, anonymous),
             ],
           ),
         ),
       ),
       actions: [
-        OutlinedButton(
-          onPressed: _isSaving ? null : () => Navigator.pop(context),
-          child: Text(l10n.actionCancel),
-        ),
+        if (!_isCloud)
+          OutlinedButton(
+            onPressed: _isSaving ? null : () => Navigator.pop(context),
+            child: Text(l10n.actionCancel),
+          ),
         FilledButton(
-          onPressed: _validate() && !_isSaving ? _save : null,
+          onPressed: _isSaving || (!_isCloud && !_isValid)
+              ? null
+              : (_isCloud ? _saveAndConnectCloud : _saveNetwork),
           child: _isSaving
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(l10n.actionSave),
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(_isCloud ? 'Bağlan' : 'Kaydet'),
         ),
       ],
     );
   }
+
+  Widget _cloudContent(ThemeData theme) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: theme.colorScheme.primaryContainer.withValues(alpha: .45),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: const Text(
+      'Şimdi sizi web sayfasına yönlendireceğim. Gerekli onayları verdikten sonra sayfayı kapatabilirsiniz. Ardından uygulamaya dönüp kullanabilirsiniz.',
+    ),
+  );
+
+  Widget _networkContent(gen.AppLocalizations l10n, bool anonymous) => Column(
+    children: [
+      TextField(
+        controller: _nameController,
+        decoration: const InputDecoration(
+          labelText: 'Bağlantı ismi (isteğe bağlı)',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: TextField(
+              controller: _hostController,
+              onChanged: _onHostChanged,
+              decoration: InputDecoration(
+                labelText: 'Sunucu',
+                border: const OutlineInputBorder(),
+                errorText: _hostController.text.trim().isEmpty
+                    ? 'Zorunlu alan'
+                    : null,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: _portController,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: l10n.connectionPort,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text('Bağlantı şekli:'),
+          const SizedBox(width: 8),
+          const Text('Anonim'),
+          Switch(
+            value: !anonymous,
+            onChanged: (password) => setState(
+              () => _selectedAuth = password
+                  ? AuthMethod.password
+                  : AuthMethod.anonymous,
+            ),
+          ),
+          const Text('Şifreli'),
+        ],
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        enabled: !anonymous,
+        controller: _usernameController,
+        decoration: InputDecoration(
+          labelText: l10n.connectionUsername,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 16),
+      TextField(
+        enabled: !anonymous,
+        controller: _passwordController,
+        obscureText: _obscurePassword,
+        decoration: InputDecoration(
+          labelText: l10n.connectionPassword,
+          border: const OutlineInputBorder(),
+          suffixIcon: IconButton(
+            icon: Icon(
+              _obscurePassword ? Icons.visibility : Icons.visibility_off,
+            ),
+            onPressed: anonymous
+                ? null
+                : () => setState(() => _obscurePassword = !_obscurePassword),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _ConnectionTypeChoice extends StatelessWidget {
+  const _ConnectionTypeChoice({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ChoiceChip(
+    avatar: Icon(icon, size: 18),
+    label: Text(label),
+    selected: selected,
+    onSelected: (_) => onTap(),
+  );
 }

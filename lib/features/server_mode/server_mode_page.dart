@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
+import '../../core/network/local_ip_addresses.dart';
 import '../../core/theme/glass_container.dart';
 import '../../l10n/generated/app_localizations.dart' as gen;
 import 'server_state.dart';
@@ -38,22 +38,12 @@ class _ServerModePageState extends ConsumerState<ServerModePage> {
   }
 
   Future<void> _loadLocalIps() async {
-    try {
-      final interfaces = await NetworkInterface.list();
-      final ips = <String>[];
-      for (final interface in interfaces) {
-        for (final addr in interface.addresses) {
-          if (addr.type == InternetAddressType.IPv4 && !addr.isLoopback) {
-            ips.add(addr.address);
-          }
-        }
-      }
-      if (mounted) {
-        setState(() {
-          _localIps = ips;
-        });
-      }
-    } catch (_) {}
+    final ips = await localIpv4Addresses();
+    if (mounted) {
+      setState(() {
+        _localIps = ips;
+      });
+    }
   }
 
   @override

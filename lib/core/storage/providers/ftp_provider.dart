@@ -9,14 +9,12 @@ import 'package:path/path.dart' as p;
 import '../models/connection_profile.dart';
 import '../models/file_entry.dart';
 import '../models/transfer_progress.dart';
+import '../hidden_entry_policy.dart';
 import '../storage_provider.dart';
 
 /// A [StorageProvider] that connects to FTP/FTPS servers using `ftpconnect`.
 class FtpProvider implements StorageProvider {
-  FtpProvider({
-    required this.profile,
-    required this.password,
-  });
+  FtpProvider({required this.profile, required this.password});
 
   @override
   final ConnectionProfile profile;
@@ -24,11 +22,14 @@ class FtpProvider implements StorageProvider {
   final String? password;
 
   FTPConnect? _ftp;
+  String? _initialDirectory;
   bool _isConnected = false;
-  final StreamController<bool> _connectionController = StreamController<bool>.broadcast();
+  final StreamController<bool> _connectionController =
+      StreamController<bool>.broadcast();
 
   @override
-  String get displayName => '${profile.type == ConnectionType.ftps ? "FTPS" : "FTP"}: ${profile.name}';
+  String get displayName =>
+      '${profile.type == ConnectionType.ftps ? "FTPS" : "FTP"}: ${profile.name}';
 
   @override
   bool get isConnected => _isConnected;
@@ -36,49 +37,97 @@ class FtpProvider implements StorageProvider {
   @override
   Stream<bool> get connectionStateChanges => _connectionController.stream;
 
+  static String _cleanHost(String raw) {
+    var host = raw.trim();
+    if (host.startsWith('ftp://')) host = host.substring(6);
+    if (host.startsWith('ftps://')) host = host.substring(7);
+    if (host.startsWith('http://')) host = host.substring(7);
+    if (host.startsWith('https://')) host = host.substring(8);
+    if (host.contains('/')) host = host.split('/').first;
+    if (host.contains(':')) host = host.split(':').first;
+    return host.trim();
+  }
+
   @override
   Future<void> connect() async {
     try {
+      final rawHost = profile.host?.trim() ?? '';
+      if (rawHost.isEmpty) {
+        throw const FormatException('FTP sunucu adresi (host) belirtilmedi.');
+      }
+      final cleanHost = _cleanHost(rawHost);
+
       final user = profile.authMethod == AuthMethod.anonymous
           ? 'anonymous'
-          : (profile.username ?? 'anonymous');
+          : (profile.username?.trim().isNotEmpty == true
+              ? profile.username!.trim()
+              : 'anonymous');
       final pass = profile.authMethod == AuthMethod.anonymous
-          ? 'anonymous@'
+          ? 'anonymous@example.com'
           : (password ?? '');
 
       final isFtps = profile.type == ConnectionType.ftps;
       final primarySecurity = isFtps
-          ? (profile.effectivePort == 990 ? SecurityType.ftps : SecurityType.ftpes)
+          ? (profile.effectivePort == 990
+                ? SecurityType.ftps
+                : SecurityType.ftpes)
           : SecurityType.ftp;
 
       _ftp = FTPConnect(
-        profile.host!,
+        cleanHost,
         port: profile.effectivePort,
         user: user,
         pass: pass,
         securityType: primarySecurity,
         timeout: 30,
+        showLog: kDebugMode,
       );
 
       try {
         await _ftp!.connect();
       } catch (e) {
+        debugPrint('FTP primary connection ($primarySecurity) failed: $e');
         if (isFtps) {
           final fallbackSecurity = primarySecurity == SecurityType.ftps
               ? SecurityType.ftpes
               : SecurityType.ftps;
           _ftp = FTPConnect(
-            profile.host!,
+            cleanHost,
             port: profile.effectivePort,
             user: user,
             pass: pass,
             securityType: fallbackSecurity,
             timeout: 30,
+            showLog: kDebugMode,
           );
           await _ftp!.connect();
+        } else if (profile.effectivePort == 21) {
+          // Many modern FTP servers on standard port 21 enforce explicit TLS (FTPES)
+          try {
+            debugPrint('Attempting FTPES fallback for standard FTP on port 21...');
+            _ftp = FTPConnect(
+              cleanHost,
+              port: profile.effectivePort,
+              user: user,
+              pass: pass,
+              securityType: SecurityType.ftpes,
+              timeout: 30,
+              showLog: kDebugMode,
+            );
+            await _ftp!.connect();
+          } catch (fallbackError) {
+            debugPrint('FTPES fallback also failed: $fallbackError');
+            throw e;
+          }
         } else {
           rethrow;
         }
+      }
+
+      try {
+        _initialDirectory = await _ftp!.currentDirectory();
+      } catch (_) {
+        _initialDirectory = '/';
       }
 
       _isConnected = true;
@@ -110,50 +159,119 @@ class FtpProvider implements StorageProvider {
 
   /// Always join FTP paths with forward slashes regardless of OS
   static String _ftpJoin(String parent, String child) {
-    final cleanParent = parent.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
-    final cleanChild = child.replaceAll('\\', '/');
+    final cleanParent = parent
+        .replaceAll('\\', '/')
+        .replaceAll(RegExp(r'/+$'), '');
+    final cleanChild = child
+        .replaceAll('\\', '/')
+        .replaceAll(RegExp(r'^/+'), '')
+        .replaceAll(RegExp(r'/+$'), '');
+
     if (cleanParent.isEmpty || cleanParent == '/') {
       return '/$cleanChild';
     }
+
+    // Prevent recursive self-duplication (e.g. /mftp joined with mftp -> /mftp)
+    final parentLast = cleanParent.split('/').last;
+    if (cleanChild == parentLast) {
+      return cleanParent;
+    }
+    final cleanParentTrimmed = cleanParent.replaceFirst(RegExp(r'^/+'), '');
+    if (cleanChild.startsWith('$cleanParentTrimmed/')) {
+      return '/$cleanChild';
+    }
+
     return '$cleanParent/$cleanChild';
+  }
+
+  Future<void> _navigateToFtpPath(String targetPath) async {
+    final clean = targetPath
+        .replaceAll('\\', '/')
+        .replaceAll(RegExp(r'/+$'), '');
+    final segments = clean.split('/').where((s) => s.isNotEmpty).toList();
+
+    // 1. Returning to root
+    if (segments.isEmpty || clean == '/' || clean == '.') {
+      final initial = _initialDirectory;
+      if (initial != null && initial.isNotEmpty) {
+        await _ftp!.changeDirectory(initial);
+      } else {
+        await _ftp!.changeDirectory('/');
+      }
+      return;
+    }
+
+    // 2. Try direct absolute change
+    final okAbs = await _ftp!.changeDirectory(clean);
+    if (okAbs) return;
+
+    // 3. Reset to initial/root and try relative path
+    final initial = _initialDirectory;
+    if (initial != null && initial.isNotEmpty) {
+      await _ftp!.changeDirectory(initial);
+    } else {
+      await _ftp!.changeDirectory('/');
+    }
+
+    final relativeJoined = segments.join('/');
+    final okRel = await _ftp!.changeDirectory(relativeJoined);
+    if (okRel) return;
+
+    // 4. Step-by-step segment change (required for some Android WiFi FTP servers)
+    for (final seg in segments) {
+      final okStep = await _ftp!.changeDirectory(seg);
+      if (!okStep) {
+        throw StorageException(
+          'FTP klasörüne geçilemedi: $seg (Yol: $targetPath)',
+          code: StorageException.notFound,
+          path: targetPath,
+        );
+      }
+    }
   }
 
   @override
   Future<List<FileEntry>> list(String path, [ListOptions? options]) async {
     if (!_isConnected || _ftp == null) {
-      throw StorageException('Not connected', code: StorageException.networkError);
+      throw StorageException(
+        'Not connected',
+        code: StorageException.networkError,
+      );
     }
 
     final ftpPath = path.replaceAll('\\', '/');
 
     try {
-      await _ftp!.changeDirectory('/');
-      if (ftpPath != '/') {
-        await _ftp!.changeDirectory(ftpPath);
-      }
+      await _navigateToFtpPath(ftpPath);
 
       List<FileEntry> entries;
       try {
-        entries = await _safeFtpList(ftpPath);
-      } catch (e) {
-        debugPrint('FTP _safeFtpList failed: $e, trying listDirectoryContent fallback...');
         final items = await _ftp!.listDirectoryContent();
         entries = items
             .where((item) => item.name != '.' && item.name != '..')
-            .map((item) => FileEntry(
-                  name: item.name,
-                  path: _ftpJoin(ftpPath, item.name),
-                  isDirectory: item.type == FTPEntryType.dir,
-                  size: item.size ?? 0,
-                  modified: item.modifyTime,
-                  hidden: item.name.startsWith('.'),
-                ))
+            .map(
+              (item) => FileEntry(
+                name: item.name,
+                path: _ftpJoin(ftpPath, item.name),
+                isDirectory: item.type == FTPEntryType.dir,
+                size: item.size ?? 0,
+                modified: item.modifyTime,
+                hidden: HiddenEntryPolicy.isDotHidden(item.name),
+              ),
+            )
             .toList();
+      } catch (e) {
+        debugPrint(
+          'FTP listDirectoryContent failed: $e, trying passive socket fallback...',
+        );
+        entries = await _safeFtpList(ftpPath);
       }
 
       final showHidden = options?.showHidden ?? false;
       if (!showHidden) {
-        entries = entries.where((e) => !e.name.startsWith('.')).toList();
+        entries = entries
+            .where((e) => !HiddenEntryPolicy.isDotHidden(e.name))
+            .toList();
       }
       return entries;
     } catch (e) {
@@ -169,28 +287,44 @@ class FtpProvider implements StorageProvider {
   /// Custom robust FTP listing via passive data socket
   Future<List<FileEntry>> _safeFtpList(String ftpPath) async {
     final pasvReply = await _ftp!.sendCustomCommand('PASV');
+    final pasvMessage = pasvReply.message as String;
     if (!pasvReply.isSuccessCode()) {
-      throw StorageException('PASV failed: ${pasvReply.message}', code: StorageException.networkError);
+      throw StorageException(
+        'PASV failed: $pasvMessage',
+        code: StorageException.networkError,
+      );
     }
 
-    final match = RegExp(r'\((?:(\d+),){5}(\d+)\)').firstMatch(pasvReply.message);
+    final match = RegExp(r'\((?:(\d+),){5}(\d+)\)').firstMatch(pasvMessage);
     if (match == null) {
-      throw StorageException('Invalid PASV response: ${pasvReply.message}', code: StorageException.networkError);
+      throw StorageException(
+        'Invalid PASV response: $pasvMessage',
+        code: StorageException.networkError,
+      );
     }
 
-    final nums = pasvReply.message
+    final List<int> nums = pasvMessage
         .substring(match.start + 1, match.end - 1)
         .split(',')
         .map(int.parse)
         .toList();
     final pasvPort = (nums[4] * 256) + nums[5];
 
-    final dataSocket = await Socket.connect(profile.host!, pasvPort, timeout: const Duration(seconds: 10));
+    final dataSocket = await Socket.connect(
+      _cleanHost(profile.host!),
+      pasvPort,
+      timeout: const Duration(seconds: 10),
+    );
 
     final listReply = await _ftp!.sendCustomCommand('LIST');
-    if (!listReply.isSuccessCode() && listReply.code != 150 && listReply.code != 125) {
+    if (!listReply.isSuccessCode() &&
+        listReply.code != 150 &&
+        listReply.code != 125) {
       await dataSocket.close();
-      throw StorageException('LIST failed: ${listReply.message}', code: StorageException.networkError);
+      throw StorageException(
+        'LIST failed: ${listReply.message}',
+        code: StorageException.networkError,
+      );
     }
 
     final bytes = <int>[];
@@ -216,7 +350,12 @@ class FtpProvider implements StorageProvider {
   /// Parses Unix, IIS, MLSD, and simple FTP response lines safely
   FileEntry? _parseFtpLine(String rawLine, String dirPath) {
     final line = rawLine.trim();
-    if (line.isEmpty || line == '.' || line == '..' || line.startsWith('total ')) return null;
+    if (line.isEmpty ||
+        line == '.' ||
+        line == '..' ||
+        line.startsWith('total ')) {
+      return null;
+    }
 
     // 1. MLSD format: "type=dir;modify=20260803...; filename"
     if (line.contains(';')) {
@@ -262,13 +401,16 @@ class FtpProvider implements StorageProvider {
           isDirectory: isDir,
           size: size,
           modified: modified,
-          hidden: name.startsWith('.'),
+          hidden: HiddenEntryPolicy.isDotHidden(name),
         );
       }
     }
 
     // 2. IIS Windows format: "02-11-15  03:05PM  <DIR>  folderName"
-    final iisMatch = RegExp(r'^\d{2}-\d{2}-\d{2,4}\s+\d{2}:\d{2}(?:AM|PM)?\s+(<DIR>|\d+)\s+(.+)$', caseSensitive: false).firstMatch(line);
+    final iisMatch = RegExp(
+      r'^\d{2}-\d{2}-\d{2,4}\s+\d{2}:\d{2}(?:AM|PM)?\s+(<DIR>|\d+)\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(line);
     if (iisMatch != null) {
       final typeOrSize = iisMatch.group(1)!;
       final name = iisMatch.group(2)!.trim();
@@ -280,7 +422,7 @@ class FtpProvider implements StorageProvider {
           path: _ftpJoin(dirPath, name),
           isDirectory: isDir,
           size: size,
-          hidden: name.startsWith('.'),
+          hidden: HiddenEntryPolicy.isDotHidden(name),
         );
       }
     }
@@ -298,21 +440,27 @@ class FtpProvider implements StorageProvider {
             path: _ftpJoin(dirPath, name),
             isDirectory: isDir,
             size: size,
-            hidden: name.startsWith('.'),
+            hidden: HiddenEntryPolicy.isDotHidden(name),
           );
         }
       }
     }
 
     // 4. Raw filename fallback
-    if (line.isNotEmpty && line != '.' && line != '..' && !line.startsWith('226 ') && !line.startsWith('150 ')) {
-      final cleanName = line.endsWith('/') ? line.substring(0, line.length - 1) : line;
+    if (line.isNotEmpty &&
+        line != '.' &&
+        line != '..' &&
+        !line.startsWith('226 ') &&
+        !line.startsWith('150 ')) {
+      final cleanName = line.endsWith('/')
+          ? line.substring(0, line.length - 1)
+          : line;
       return FileEntry(
         name: cleanName,
         path: _ftpJoin(dirPath, cleanName),
         isDirectory: line.endsWith('/'),
         size: 0,
-        hidden: cleanName.startsWith('.'),
+        hidden: HiddenEntryPolicy.isDotHidden(cleanName),
       );
     }
 
@@ -322,7 +470,10 @@ class FtpProvider implements StorageProvider {
   @override
   Future<FileEntry> stat(String path) async {
     if (!_isConnected || _ftp == null) {
-      throw StorageException('Not connected', code: StorageException.networkError);
+      throw StorageException(
+        'Not connected',
+        code: StorageException.networkError,
+      );
     }
 
     // FTP doesn't have a direct stat command, use listdir on parent
@@ -332,13 +483,20 @@ class FtpProvider implements StorageProvider {
     final entries = await list(parent);
     final entry = entries.where((e) => e.name == name).firstOrNull;
     if (entry == null) {
-      throw StorageException('Not found', code: StorageException.notFound, path: path);
+      throw StorageException(
+        'Not found',
+        code: StorageException.notFound,
+        path: path,
+      );
     }
     return entry;
   }
 
   @override
-  Stream<TransferProgress> read(String path, {CancelToken? cancelToken}) async* {
+  Stream<TransferProgress> read(
+    String path, {
+    CancelToken? cancelToken,
+  }) async* {
     if (!_isConnected || _ftp == null) {
       yield TransferProgress(
         operation: TransferOperation.read,
@@ -459,34 +617,24 @@ class FtpProvider implements StorageProvider {
     CopyOptions options = const CopyOptions(),
     CancelToken? cancelToken,
   }) async* {
-    // Cross-provider: pipe read to write
-    final controller = StreamController<List<int>>();
-    var bytesTransferred = 0;
-
-    // Start reading in background
-    read(sourcePath, cancelToken: cancelToken).listen((progress) {
-      if (progress.state == TransferState.failed) {
-        controller.addError(progress.error ?? 'Read failed');
-      }
-    });
-
     // For FTP, we need to download to temp then stream
     try {
+      final sourceEntry = await stat(sourcePath);
       final tempDir = await Directory.systemTemp.createTemp('ftp_copy_');
       final tempFile = File('${tempDir.path}/${p.basename(sourcePath)}');
 
       await _ftp!.downloadFile(sourcePath, tempFile);
-      final bytes = tempFile.readAsBytesSync();
-      bytesTransferred = bytes.length;
+      final totalBytes = await tempFile.length();
 
-      controller.add(bytes);
-      controller.close();
-
-      // Write to dest
-      await for (final progress in destProvider.write(destPath, controller.stream, cancelToken: cancelToken)) {
+      await for (final progress in destProvider.write(
+        destPath,
+        tempFile.openRead(),
+        cancelToken: cancelToken,
+      )) {
         yield progress.copyWith(
           operation: TransferOperation.copy,
-          bytesTransferred: bytesTransferred,
+          currentFile: sourceEntry,
+          totalBytes: totalBytes,
         );
       }
 
@@ -504,7 +652,10 @@ class FtpProvider implements StorageProvider {
   @override
   Future<void> move(String sourcePath, String destPath) async {
     if (!_isConnected || _ftp == null) {
-      throw StorageException('Not connected', code: StorageException.networkError);
+      throw StorageException(
+        'Not connected',
+        code: StorageException.networkError,
+      );
     }
 
     try {
@@ -530,7 +681,10 @@ class FtpProvider implements StorageProvider {
   @override
   Future<void> delete(String path) async {
     if (!_isConnected || _ftp == null) {
-      throw StorageException('Not connected', code: StorageException.networkError);
+      throw StorageException(
+        'Not connected',
+        code: StorageException.networkError,
+      );
     }
 
     try {
@@ -559,7 +713,10 @@ class FtpProvider implements StorageProvider {
   @override
   Future<void> mkdir(String path) async {
     if (!_isConnected || _ftp == null) {
-      throw StorageException('Not connected', code: StorageException.networkError);
+      throw StorageException(
+        'Not connected',
+        code: StorageException.networkError,
+      );
     }
 
     try {
@@ -602,7 +759,8 @@ class FtpProvider implements StorageProvider {
   @override
   String basename(String path) {
     final normalized = path.replaceAll('\\', '/');
-    return normalized.split('/').where((s) => s.isNotEmpty).lastOrNull ?? normalized;
+    return normalized.split('/').where((s) => s.isNotEmpty).lastOrNull ??
+        normalized;
   }
 
   @override
@@ -614,7 +772,11 @@ class FtpProvider implements StorageProvider {
   }
 
   @override
-  Future<List<FileEntry>> search(String path, String query, {bool recursive = false}) async {
+  Future<List<FileEntry>> search(
+    String path,
+    String query, {
+    bool recursive = false,
+  }) async {
     final results = <FileEntry>[];
     final queryLower = query.toLowerCase();
 
