@@ -29,6 +29,14 @@ class WebdavProvider implements StorageProvider, ParallelTransferCapable {
   // must allow large files on slower connections while remaining finite.
   static const Duration _transferTimeout = Duration(minutes: 10);
 
+  /// Set once this server rejected publishing a staged upload with MOVE
+  /// (Cloudflare-backed servers accept PUT but reject MOVE). From then on a
+  /// NEW file is uploaded straight to its final name instead of staging it,
+  /// failing the MOVE and uploading it a second time. An existing target is
+  /// still replaced through the staged transaction, never overwritten in
+  /// place. Lives as long as this (pooled) provider instance.
+  bool _publishMoveRejected = false;
+
   WebdavProvider({
     required this.profile,
     required this.password,
@@ -597,7 +605,14 @@ try {
         final isPreparedMultipartPart = RegExp(
           r'\.part\d{4}$',
         ).hasMatch(p.posix.basename(path));
-        final uploadDirectly = chunked || isPreparedMultipartPart;
+        final uploadDirectly =
+            chunked ||
+            isPreparedMultipartPart ||
+            (_publishMoveRejected &&
+                (await _existingFamily(
+                  path,
+                  cancelToken: cancelToken,
+                )).isEmpty);
         final uploadDestination = uploadDirectly ? finalPath : stagingPath;
 
         final directFile = _WebdavTransactionFile(
@@ -969,9 +984,19 @@ try {
             staged.originalPath,
             false,
           );
-        } catch (_) {
+        } catch (moveError) {
           // Some Cloudflare-backed WebDAV servers accept PUT but reject MOVE.
-          // Upload the already-buffered part directly to its final name.
+          // Upload the already-buffered part directly to its final name, and
+          // remember it so later new files skip the staged upload.
+          if (!_publishMoveRejected) {
+            developer.log(
+              'WebDAV server rejected MOVE '
+              '(${moveError.runtimeType}); new files are uploaded directly '
+              'to their final name from now on.',
+              name: 'fir_file_manager.webdav',
+            );
+          }
+          _publishMoveRejected = true;
           await _writeRemoteFile(
             staged.localPath,
             staged.originalPath,
