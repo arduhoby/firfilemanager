@@ -2,6 +2,7 @@ import 'package:filesize/filesize.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/storage/models/transfer_progress.dart';
+import 'progress_stage_text.dart';
 
 /// A floating compact indicator displayed in the bottom-right corner when
 /// an active file operation is minimized to background.
@@ -159,10 +160,13 @@ class FloatingOperationMiniBox extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            progress.currentFile?.name ??
-                                (progress.isPreparing
-                                    ? 'Hazırlanıyor...'
-                                    : 'İşleniyor...'),
+                            progressFileLine(
+                              progress,
+                              fileName: progress.currentFile?.name ?? '',
+                              fallback: progress.isPreparing
+                                  ? 'Hazırlanıyor...'
+                                  : 'İşleniyor...',
+                            ),
                             style: theme.textTheme.bodySmall?.copyWith(
                               fontSize: 11,
                               color: theme.colorScheme.onSurfaceVariant,

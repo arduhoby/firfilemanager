@@ -166,6 +166,7 @@ class TransferProgress {
     this.permissionRecovery,
     this.isPreparing = false,
     this.isPaused = false,
+    this.stage,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now();
 
@@ -219,6 +220,13 @@ class TransferProgress {
   /// Discovery/planning is active. Its totals grow during the scan and must
   /// never be rendered as a misleading 0 percent transfer.
   final bool isPreparing;
+
+  /// What happens while no bytes move, for example after the last byte
+  /// was sent and the server still publishes or the engine verifies the
+  /// target ("Sunucuda yayınlanıyor", "Hedef doğrulanıyor"). Null while
+  /// bytes flow. Kept by [copyWith], so a provider that wraps another
+  /// provider's stream (Local → WebDAV) passes it on unchanged.
+  final String? stage;
 
   /// When this progress update was created
   final DateTime timestamp;
@@ -287,6 +295,7 @@ class TransferProgress {
     PermissionRecoveryRequest? permissionRecovery,
     bool? isPreparing,
     bool? isPaused,
+    String? stage,
   }) {
     return TransferProgress(
       operation: operation ?? this.operation,
@@ -306,6 +315,7 @@ class TransferProgress {
       permissionRecovery: permissionRecovery ?? this.permissionRecovery,
       isPreparing: isPreparing ?? this.isPreparing,
       isPaused: isPaused ?? this.isPaused,
+      stage: stage ?? this.stage,
     );
   }
 

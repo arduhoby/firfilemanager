@@ -871,6 +871,9 @@ class FileOperationsService extends _$FileOperationsService {
     }
   }
 
+  /// Stage shown while the engine checks the copied target.
+  static const String verificationStageLabel = 'Hedef doğrulanıyor';
+
   /// How long a transfer between two [ContinuousProgressReporting]
   /// endpoints may stay silent (outside a pause) before it counts as stalled.
   @visibleForTesting
@@ -1394,6 +1397,7 @@ class FileOperationsService extends _$FileOperationsService {
     var lastCurrentTotal = 0;
     var latestSpeed = 0.0;
     var lastProgressPublishMs = 0;
+    String? lastPublishedStage;
     TransferVerificationResult? verificationResult;
     PermissionRecoveryRequest? permissionRecovery;
     String? operationWarning;
@@ -1645,8 +1649,15 @@ class FileOperationsService extends _$FileOperationsService {
               providerProgress.state == TransferState.failed ||
               providerProgress.state == TransferState.cancelled;
           final nowMs = DateTime.now().millisecondsSinceEpoch;
-          if (isTerminal || nowMs - lastProgressPublishMs >= 50) {
+          // A stage change (server publishing, verifying) is published at
+          // once: it is followed by silence, so a throttled one would leave
+          // the user looking at a frozen 100 %.
+          final stageChanged = providerProgress.stage != lastPublishedStage;
+          if (isTerminal ||
+              stageChanged ||
+              nowMs - lastProgressPublishMs >= 50) {
             lastProgressPublishMs = nowMs;
+            lastPublishedStage = providerProgress.stage;
             progress.setProgress(
               providerProgress.copyWith(
                 operation: operation,
@@ -1704,6 +1715,22 @@ class FileOperationsService extends _$FileOperationsService {
               : 'disabled'}, '
           'target=$destEntryPath',
         );
+        if (verifyCopies || isMove) {
+          progress.setProgress(
+            TransferProgress(
+              operation: operation,
+              state: TransferState.inProgress,
+              currentFile: lastCurrentFile ?? entry,
+              bytesTransferred: lastCurrentBytes,
+              totalBytes: lastCurrentTotal,
+              overallBytesTransferred: overallBytesTransferred,
+              overallTotalBytes: overallTotalBytes,
+              filesTransferred: completedPaths.length,
+              totalFiles: totalFiles,
+              stage: verificationStageLabel,
+            ),
+          );
+        }
         // A single selected file is verified as one logical item; the tree
         // check only applies to directory roots, whose relative layout matters.
         final verification = verifyCopies && entry.isDirectory

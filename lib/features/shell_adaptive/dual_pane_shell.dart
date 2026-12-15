@@ -31,6 +31,7 @@ import 'file_panel.dart';
 import 'panel_layout.dart';
 import 'panel_controller.dart';
 import 'widgets/floating_operation_mini_box.dart';
+import 'widgets/progress_stage_text.dart';
 
 // Panel split ratio provider
 final panelSplitRatioProvider =
@@ -1022,9 +1023,11 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                                           : '${progress.verification!.displayLabel} '
                                                 '• ${progress.verification!.verifiedFiles}/'
                                                 '${progress.verification!.expectedFiles} dosya'
-                                    : currentFileName.isNotEmpty
-                                    ? 'Dosya: $currentFileName'
-                                    : 'İşleniyor...',
+                                    : progressFileLine(
+                                        progress,
+                                        fileName: currentFileName,
+                                        filePrefix: 'Dosya: ',
+                                      ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(

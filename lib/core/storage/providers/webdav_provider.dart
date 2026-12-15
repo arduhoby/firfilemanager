@@ -591,6 +591,11 @@ try {
         totalBytes: bytesWritten,
       );
 
+      // Every byte is on the server; what follows is server-side work the
+      // user would otherwise watch as a frozen 100 %.
+      TransferProgress serverStage(String label) =>
+          uploadStage(label).copyWith(stage: label);
+
       Stream<TransferProgress> stagePart() async* {
         stage = WebdavTransferStage.put;
         if (cancelToken?.isCancelled ?? false) {
@@ -749,7 +754,7 @@ try {
       }
 
       stage = WebdavTransferStage.publishing;
-      yield uploadStage('WebDAV değişiklikleri yayınlanıyor');
+      yield serverStage('WebDAV değişiklikleri yayınlanıyor');
       if (cancelToken?.isCancelled ?? false) {
         yield TransferProgress(
           operation: TransferOperation.write,
@@ -772,10 +777,10 @@ try {
         await _commitStagedUpload(path, stagedFiles, oldFiles, nonce);
       }
       stage = WebdavTransferStage.verification;
-      yield uploadStage('WebDAV yüklemesi kontrol ediliyor');
+      yield serverStage('WebDAV yüklemesi kontrol ediliyor');
       await _verifyPublishedUpload(stagedFiles);
       if (chunked) {
-        yield uploadStage('WebDAV birleştirme yardımcıları yükleniyor');
+        yield serverStage('WebDAV birleştirme yardımcıları yükleniyor');
         helperScriptWarning = await _publishManualMergeScripts(path, tempDir);
       }
       final verifiedFiles = stagedFiles.length;
