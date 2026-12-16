@@ -18,6 +18,7 @@ Fir File Manager is a modern, cross-platform dual-pane file manager built with F
 - **Customizable Look**: Material 3 theme in Fir turquoise with light and dark modes; per-drive and per-connection icons and colors shared by the drive bar and the sidebar; separate font family and size for menus and the file list, chosen from the fonts installed on the computer (v1.3.0).
 - **Clear Progress Panel**: Shows the route (source → target), the current phase (preparing, copying, verifying) and the current file, and keeps one steady height during a copy (v1.3.0–v1.3.1).
 - **Reliable Copies**: Folders are created before their files are sent, and a folder that cannot be created stops the copy with its real reason. A WebDAV folder that the server keeps locked for a moment (HTTP 423) is retried instead of stopping the copy. Server errors are shown in plain words (v1.3.1).
+- **Large Folder Copies**: Symbolic links and special files are skipped and listed instead of stopping the copy. A dropped WebDAV connection is retried. WebDAV uploads folders of many small files much faster (v1.3.2).
 
 ## Getting Started
 
@@ -47,6 +48,7 @@ Fir File Manager, Flutter ile geliştirilmiş modern, çok platformlu ve çift p
 - **Kişiselleştirilebilir Görünüm**: Fir turkuazında açık ve koyu Material 3 teması; sürücü çubuğu ve kenar çubuğunda ortak kullanılan, her sürücü ve bağlantı için ayrı seçilebilen ikon ve renk; menüler ve dosya listesi için bilgisayarda yüklü fontlar arasından ayrı yazı tipi ve punto (v1.3.0).
 - **Anlaşılır İlerleme Paneli**: Rotayı (kaynak → hedef), o anki aşamayı (hazırlık, kopyalama, doğrulama) ve o anki dosyayı gösterir; kopyalama boyunca yüksekliği sabit kalır (v1.3.0–v1.3.1).
 - **Güvenilir Kopyalama**: Klasörler, içindeki dosyalar gönderilmeden önce oluşturulur; oluşturulamayan klasör kopyayı gerçek nedeniyle durdurur. Sunucunun bir anlığına kilitli tuttuğu WebDAV klasörü (HTTP 423) kopyayı durdurmaz, yeniden denenir. Sunucu hataları anlaşılır bir dille gösterilir (v1.3.1).
+- **Büyük Klasör Kopyası**: Sembolik linkler ve özel dosyalar kopyayı durdurmaz; atlanır ve listelenir. Kopan WebDAV bağlantısı yeniden denenir. Çok sayıda küçük dosyalı klasörler WebDAV'a çok daha hızlı gönderilir (v1.3.2).
 
 ## Başlangıç
 

@@ -3,6 +3,22 @@
 > Kural: her oturum sürümün yama numarasını +1 büyütür. Görünür sürüm `pubspec.yaml`
 > içindedir ve **Ayarlar → Sürüm** satırında gösterilir.
 
+## v1.3.2 (2026-12-17) — Büyük Klasör Kopyası
+
+**Hatalar:**
+- Sembolik linkler (hedef desteklemiyorsa) ve soket gibi özel dosyalar kopyayı durdurmuyor; atlanıyor ve sonuçta "N öğe atlandı" diye listeleniyor. Taşımada bu öğeler varsa taşıma kopyalamadan önce duruyor.
+- Kopya sırasında kaynakta silinen dosya anlaşılır mesajla bildiriliyor.
+- WebDAV bağlantısı kopunca dosya 2–5–10 saniye arayla en çok 3 kez yeniden deneniyor; ekranda "Bağlantı koptu, yeniden deneniyor" yazıyor.
+
+**Hız (WebDAV):**
+- Her dosyadan sonra hedef klasörün tamamı listelenmiyor; büyük klasörlerde süre katlanarak artmıyor (23 saatlik tahmin sorunu).
+- Küçük dosya başına istek sayısı 7'den 4'e indi.
+- Yerel diskten WebDAV'a aynı anda 8 dosya gönderiliyor (önce 4).
+
+**Diğer:** `third_party/smb_connect` deposuna eklendi; temiz klondan derleniyor.
+
+**Doğrulanmayan:** yeniden deneme ve istek azaltma sahte sunucuyla test edildi. Gerçek sunucuda kullanıcı kopyası hatasız bitti; hız ölçülmedi.
+
 ## v1.3.1 (2026-12-16) — Kopyalama Hataları
 
 **Hatalar:**
