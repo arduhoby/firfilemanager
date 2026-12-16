@@ -54,3 +54,6 @@ generate_sounds.py
 *.dmg
 *.zip
 test_enc.*
+
+# Upstream git history of the vendored smb_connect fork (kept locally only)
+/third_party/.smb_connect-upstream.git/
