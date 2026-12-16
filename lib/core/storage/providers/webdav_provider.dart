@@ -22,7 +22,9 @@ class WebdavProvider implements StorageProvider, ParallelTransferCapable {
   /// WebDAV requests are independent HTTP calls; a fan-out of four keeps
   /// bandwidth utilized without tripping common server connection limits.
   @override
-  int get maxConcurrentLeafTransfers => 4;
+  // Each file costs several HTTP round trips (PUT, HEAD, MOVE, HEAD); eight
+  // at once keep a LAN busy without flooding a small server.
+  int get maxConcurrentLeafTransfers => 8;
 
   static const Duration _connectTimeout = Duration(seconds: 30);
   // WebDAV's client applies send/receive timeout to the whole request, so it

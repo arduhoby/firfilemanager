@@ -1109,8 +1109,14 @@ class FileOperationsService extends _$FileOperationsService {
       return 1;
     }
 
-    final sourceLimit = limitOf(source);
     final destinationLimit = limitOf(destination);
+    // Reading a local disk does not limit an upload to a server: each file
+    // there costs network round trips, so the server's own limit decides.
+    // A local-to-local copy keeps the disk's limit.
+    if (source is LocalProvider && destination is! LocalProvider) {
+      return destinationLimit < 1 ? 1 : destinationLimit;
+    }
+    final sourceLimit = limitOf(source);
     final limit = sourceLimit < destinationLimit
         ? sourceLimit
         : destinationLimit;
