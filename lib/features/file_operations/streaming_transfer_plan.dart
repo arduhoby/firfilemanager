@@ -31,9 +31,22 @@ class StreamedTransferFile {
 /// therefore grow while the transfer runs instead of blocking it, which is the
 /// behaviour the operation UI reports as "preparing".
 class StreamingTransferPlan {
-  StreamingTransferPlan._(this.root);
+  StreamingTransferPlan._(this.root, {required this.skipSymbolicLinks});
 
   final FileEntry root;
+
+  /// True when the destination cannot hold a symbolic link (SMB, WebDAV,
+  /// cloud): links are then left out and reported instead of failing the copy.
+  final bool skipSymbolicLinks;
+
+  /// Entries left out of the copy on purpose, relative to the selected root
+  /// (a selected file or link is named by itself). Complete once [walkDone]
+  /// has completed.
+  List<FileTreeInventorySkip> get skipped => [
+    ..._skipped,
+    ...?_inventory?.skipped,
+  ];
+  final List<FileTreeInventorySkip> _skipped = <FileTreeInventorySkip>[];
   final StreamController<StreamedTransferFile> _files =
       StreamController<StreamedTransferFile>();
   final Completer<void> _walkDone = Completer<void>();
@@ -78,12 +91,14 @@ class StreamingTransferPlan {
     required FileTreeInventoryService inventoryService,
     CancelToken? cancelToken,
     void Function(FileTreeInventoryProgress progress)? onProgress,
+    bool skipSymbolicLinks = false,
   }) async => startOne(
     provider,
     root,
     inventoryService: inventoryService,
     cancelToken: cancelToken,
     onProgress: onProgress,
+    skipSymbolicLinks: skipSymbolicLinks,
   );
 
   /// Starts discovery for several selected roots at once.
@@ -97,6 +112,7 @@ class StreamingTransferPlan {
     CancelToken? cancelToken,
     void Function(FileTreeInventoryProgress progress)? onProgress,
     required int concurrency,
+    bool skipSymbolicLinks = false,
   }) async {
     final results = List<StreamingTransferPlan?>.filled(roots.length, null);
     await runWithConcurrency(
@@ -110,6 +126,7 @@ class StreamingTransferPlan {
           inventoryService: inventoryService,
           cancelToken: cancelToken,
           onProgress: onProgress,
+          skipSymbolicLinks: skipSymbolicLinks,
         );
       },
     );
@@ -124,8 +141,12 @@ class StreamingTransferPlan {
     required FileTreeInventoryService inventoryService,
     CancelToken? cancelToken,
     void Function(FileTreeInventoryProgress progress)? onProgress,
+    bool skipSymbolicLinks = false,
   }) async {
-    final plan = StreamingTransferPlan._(root);
+    final plan = StreamingTransferPlan._(
+      root,
+      skipSymbolicLinks: skipSymbolicLinks,
+    );
     if (root.isDirectory && !root.symlink) {
       unawaited(
         plan._walk(
@@ -203,6 +224,15 @@ class StreamingTransferPlan {
   }
 
   void _addLeaf(StorageProvider provider, FileTreeInventoryItem item) {
+    if (skipSymbolicLinks && item.type == FileTreeEntryType.symbolicLink) {
+      _skipped.add(
+        FileTreeInventorySkip(
+          relativePath: item.relativePath,
+          reason: 'sembolik link; hedef link desteklemiyor',
+        ),
+      );
+      return;
+    }
     _manifestFiles.add(item);
     _discoveredBytes += item.size;
     _discoveredFiles++;

@@ -58,6 +58,18 @@ class FileTreeInventoryItem {
   final String? resolvedTargetIdentity;
 }
 
+/// An entry the walk saw but leaves out of the copy on purpose, such as a
+/// Unix socket or a named pipe: it has no content that can be read as a file.
+class FileTreeInventorySkip {
+  const FileTreeInventorySkip({
+    required this.relativePath,
+    required this.reason,
+  });
+
+  final String relativePath;
+  final String reason;
+}
+
 class FileTreeInventoryIssue {
   const FileTreeInventoryIssue({
     required this.relativePath,
@@ -77,14 +89,17 @@ class FileTreeInventory {
     required this.rootPath,
     required List<FileTreeInventoryItem> items,
     required List<FileTreeInventoryIssue> issues,
+    List<FileTreeInventorySkip> skipped = const [],
     required this.startedAt,
     required this.completedAt,
   }) : items = List.unmodifiable(items),
-       issues = List.unmodifiable(issues);
+       issues = List.unmodifiable(issues),
+       skipped = List.unmodifiable(skipped);
 
   final String rootPath;
   final List<FileTreeInventoryItem> items;
   final List<FileTreeInventoryIssue> issues;
+  final List<FileTreeInventorySkip> skipped;
   final DateTime startedAt;
   final DateTime completedAt;
 

@@ -818,7 +818,7 @@ class LocalProvider
             )
           : destProvider.write(
               destPath,
-              File(sourcePath).openRead(),
+              _readSourceFile(sourcePath),
               cancelToken: cancelToken,
             );
       await for (final progress in _cancelAware(stream, cancelToken)) {
@@ -845,6 +845,34 @@ class LocalProvider
       }
     }
   }
+
+  /// Reads a source file for another provider to write. A file another
+  /// program deletes or locks during a long copy surfaces as a StorageException
+  /// with a plain message, never as a raw FileSystemException.
+  Stream<List<int>> _readSourceFile(String sourcePath) =>
+      File(sourcePath).openRead().handleError(
+        (Object error) {
+          final denied = error is FileSystemException &&
+              const {1, 5, 13}.contains(error.osError?.errorCode);
+          throw StorageException(
+            error is PathNotFoundException
+                ? 'Dosya kopyalanırken kaynakta bulunamadı; silinmiş ya da '
+                      'taşınmış olabilir.'
+                : denied
+                ? 'Kaynak dosyayı okuma izni yok.'
+                : 'Kaynak dosya okunamadı: '
+                      '${(error as FileSystemException).message}.',
+            code: error is PathNotFoundException
+                ? StorageException.notFound
+                : denied
+                ? StorageException.accessDenied
+                : null,
+            path: sourcePath,
+            cause: error,
+          );
+        },
+        test: (error) => error is FileSystemException,
+      );
 
   Stream<TransferProgress> _copyDirectory(
     String sourcePath,

@@ -29,6 +29,7 @@ class FileTreeInventoryService {
 
     final items = <FileTreeInventoryItem>[];
     final issues = <FileTreeInventoryIssue>[];
+    final skipped = <FileTreeInventorySkip>[];
     // This is intentionally an active recursion stack, not a global
     // visited-set. Two visible links may legitimately resolve to the same
     // external directory and both must be represented in the manifest; only
@@ -150,6 +151,21 @@ class FileTreeInventoryService {
     }) async {
       if (!canAdd(entry.path)) return;
       scannedPath = entry.path;
+      if (provider is LocalProvider) {
+        // A Unix socket or named pipe lists like a file but has no content to
+        // read; opening it fails and used to stop the whole copy.
+        final type = FileSystemEntity.typeSync(entry.path, followLinks: false);
+        if (type == FileSystemEntityType.unixDomainSock ||
+            type == FileSystemEntityType.pipe) {
+          skipped.add(
+            FileTreeInventorySkip(
+              relativePath: logicalRelativePath,
+              reason: 'özel dosya (soket veya kanal)',
+            ),
+          );
+          return;
+        }
+      }
       try {
         addItem(
           FileTreeInventoryItem(
@@ -409,6 +425,7 @@ class FileTreeInventoryService {
       rootPath: root,
       items: items,
       issues: issues,
+      skipped: skipped,
       startedAt: startedAt,
       completedAt: DateTime.now(),
     );

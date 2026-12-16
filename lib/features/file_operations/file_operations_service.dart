@@ -311,6 +311,29 @@ class FileOperationsService extends _$FileOperationsService {
         normalizedCandidate.startsWith('$normalizedAncestor/');
   }
 
+  /// The closing note naming what a copy left out on purpose (links the
+  /// destination cannot hold, sockets, pipes), or null when nothing was.
+  static String? _skippedNotice(
+    List<FileEntry> entries,
+    Map<String, StreamingTransferPlan> plans,
+  ) {
+    final names = [
+      for (final entry in entries)
+        for (final skip
+            in plans[entry.path]?.skipped ?? const <FileTreeInventorySkip>[])
+          entry.isDirectory
+              ? '${entry.name}/${skip.relativePath} (${skip.reason})'
+              : '${skip.relativePath} (${skip.reason})',
+    ];
+    if (names.isEmpty) return null;
+    const shown = 5;
+    final more = names.length > shown
+        ? ' ve ${names.length - shown} öğe daha'
+        : '';
+    return '${names.length} öğe atlandı: '
+        '${names.take(shown).join(', ')}$more.';
+  }
+
   /// Whether two paths name the same directory under [provider].
   bool _isSameDirectoryPath({
     required StorageProvider provider,
@@ -1308,6 +1331,7 @@ class FileOperationsService extends _$FileOperationsService {
       concurrency: _leafTransferConcurrency(sourceProvider, sourceProvider),
       inventoryService: _inventoryService,
       cancelToken: cancelToken,
+      skipSymbolicLinks: !destProvider.supports(ProviderCapability.symlinks),
       onProgress: (inventoryProgress) {
         progress.setProgress(
           TransferProgress(
@@ -1527,6 +1551,16 @@ class FileOperationsService extends _$FileOperationsService {
         // source issues are checked here rather than through the inventory.
         final sourceIssues = [
           ...?plan?.inventory?.issues,
+          // A move deletes its source, so an entry it would leave out must
+          // stop it before a byte lands instead of being lost with the source.
+          if (isMove && plan != null)
+            for (final skip in plan.skipped)
+              FileTreeInventoryIssue(
+                relativePath: entry.isDirectory ? skip.relativePath : '',
+                type: FileTreeInventoryIssueType.unreadable,
+                message: 'taşınamaz, ${skip.reason}',
+                errorCode: null,
+              ),
           if (plan != null && !entry.isDirectory)
             for (final leaf in plan.leaves)
               if (leaf.symlink &&
@@ -1858,6 +1892,7 @@ class FileOperationsService extends _$FileOperationsService {
       if (isMove && !verifyCopies)
         'Taşıma güvenlik kontrolü tamamlandı; içerik doğrulaması kapalı.',
       ?operationWarning,
+      ?_skippedNotice(entries, activePlans),
     ].join(' ');
     final result = TransferProgress(
       operation: operation,
