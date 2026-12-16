@@ -216,6 +216,8 @@ class _ScheduledJob {
         state: OperationJobState.queued,
         source: job.source,
         target: job.target,
+        sourceProviderId: job.sourceProviderId,
+        targetProviderId: job.targetProviderId,
       );
 
   final OperationJob job;

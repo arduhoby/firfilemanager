@@ -1170,6 +1170,8 @@ class FileOperationsService extends _$FileOperationsService {
         label: isMove ? 'Taşıma' : 'Kopyalama',
         source: entries.map((entry) => entry.path).join('\n'),
         target: destPath,
+        sourceProviderId: _operationProviderId(sourceProvider),
+        targetProviderId: _operationProviderId(destProvider),
         claims: claims,
         run: (executionContext) async {
           final token = operationCancelToken ?? CancelToken();
@@ -1728,6 +1730,7 @@ class FileOperationsService extends _$FileOperationsService {
               filesTransferred: completedPaths.length,
               totalFiles: totalFiles,
               stage: verificationStageLabel,
+              phase: TransferPhase.verifying,
             ),
           );
         }
@@ -1924,6 +1927,8 @@ class FileOperationsService extends _$FileOperationsService {
         label: 'Taşıma',
         source: entries.map((entry) => entry.path).join('\n'),
         target: destPath,
+        sourceProviderId: _operationProviderId(sourceProvider),
+        targetProviderId: _operationProviderId(destProvider),
         claims: claims,
         run: (context) async {
           final token = operationCancelToken ?? CancelToken();
@@ -2669,6 +2674,8 @@ class FileOperationsService extends _$FileOperationsService {
             : 'Kopyalama',
         source: clipboard.sourcePaths.join('\n'),
         target: destPath,
+        sourceProviderId: _operationProviderId(sourceProvider),
+        targetProviderId: _operationProviderId(destProvider),
         claims: sourceClaims,
         run: (executionContext) async {
           final cancelToken = CancelToken(operationId: operationId);
@@ -3105,6 +3112,8 @@ class FileOperationsService extends _$FileOperationsService {
         label: 'Senkronizasyon',
         source: selectedItems.map((item) => item.sourceEntry.path).join('\n'),
         target: destPath,
+        sourceProviderId: _operationProviderId(sourceProvider),
+        targetProviderId: _operationProviderId(destProvider),
         claims: claims,
         run: (executionContext) async {
           final token = operationCancelToken ?? CancelToken();
@@ -3194,6 +3203,8 @@ class FileOperationsService extends _$FileOperationsService {
     required T Function() cancelledBeforeStart,
     String? source,
     String? target,
+    String? sourceProviderId,
+    String? targetProviderId,
     int totalFiles = 1,
     bool lightweight = false,
   }) async {
@@ -3213,6 +3224,8 @@ class FileOperationsService extends _$FileOperationsService {
         label: label,
         source: source,
         target: target,
+        sourceProviderId: sourceProviderId,
+        targetProviderId: targetProviderId,
         claims: claims,
         lightweight: lightweight,
         run: (executionContext) async {
@@ -3274,6 +3287,13 @@ class FileOperationsService extends _$FileOperationsService {
       totalFiles: entries.length,
       source: entries.map((entry) => entry.path).join('\n'),
       target: destinationPaths.values.join('\n'),
+      sourceProviderId: _operationProviderId(sourceProvider),
+      // One end for the route: the target connection when every panel
+      // writes to the same one, none when they differ.
+      targetProviderId: {
+        for (final destination in destinationProviders.values.nonNulls)
+          _operationProviderId(destination),
+      }.singleOrNull,
       claims: [
         for (final entry in entries)
           ResourceClaim(

@@ -1495,6 +1495,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Size'**
   String get fontSizeLabel;
+
+  /// No description provided for @progressPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}%'**
+  String progressPercent(String value);
+
+  /// No description provided for @progressPhasePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing'**
+  String get progressPhasePreparing;
+
+  /// No description provided for @progressPhaseTransferring.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer'**
+  String get progressPhaseTransferring;
+
+  /// No description provided for @progressPhaseFinishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing'**
+  String get progressPhaseFinishing;
+
+  /// No description provided for @progressPhaseVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying'**
+  String get progressPhaseVerifying;
+
+  /// No description provided for @progressTimeAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'about {time}'**
+  String progressTimeAbout(String time);
+
+  /// No description provided for @progressTimeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'time unknown'**
+  String get progressTimeUnknown;
+
+  /// No description provided for @progressTimeCalculating.
+  ///
+  /// In en, this message translates to:
+  /// **'estimating time…'**
+  String get progressTimeCalculating;
+
+  /// No description provided for @progressDurationHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String progressDurationHours(String hours, String minutes);
+
+  /// No description provided for @progressDurationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min {seconds} s'**
+  String progressDurationMinutes(String minutes, String seconds);
+
+  /// No description provided for @progressDurationSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String progressDurationSeconds(String seconds);
+
+  /// No description provided for @progressPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'paused'**
+  String get progressPaused;
+
+  /// No description provided for @progressFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{done}/{total} files'**
+  String progressFiles(String done, String total);
+
+  /// No description provided for @progressScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning contents'**
+  String get progressScanning;
+
+  /// No description provided for @progressScanned.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} files, {size} found'**
+  String progressScanned(String count, String size);
+
+  /// No description provided for @progressDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get progressDone;
+
+  /// No description provided for @progressFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get progressFailed;
+
+  /// No description provided for @progressCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get progressCancelled;
+
+  /// No description provided for @progressPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get progressPause;
+
+  /// No description provided for @progressResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get progressResume;
+
+  /// No description provided for @progressMinimize.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to background'**
+  String get progressMinimize;
+
+  /// No description provided for @progressRetryAsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry as administrator'**
+  String get progressRetryAsAdmin;
+
+  /// No description provided for @progressInaccessible.
+  ///
+  /// In en, this message translates to:
+  /// **'Inaccessible paths: {paths}'**
+  String progressInaccessible(String paths);
+
+  /// No description provided for @progressZipping.
+  ///
+  /// In en, this message translates to:
+  /// **'Compressing {done}/{total} items…'**
+  String progressZipping(String done, String total);
+
+  /// No description provided for @progressUnzipping.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracting {count} items…'**
+  String progressUnzipping(String count);
+
+  /// No description provided for @progressSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Synchronizing…'**
+  String get progressSyncing;
+
+  /// No description provided for @progressReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading…'**
+  String get progressReading;
+
+  /// No description provided for @progressWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing…'**
+  String get progressWriting;
+
+  /// No description provided for @progressRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the panel'**
+  String get progressRestore;
 }
 
 class _AppLocalizationsDelegate

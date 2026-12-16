@@ -545,5 +545,64 @@
   "fontSearchHint": "Search fonts",
   "fontListUnavailable": "Installed fonts could not be read",
   "fontNoMatch": "No matching font",
-  "fontSizeLabel": "Size"
+  "fontSizeLabel": "Size",
+  "progressPercent": "{value}%",
+  "@progressPercent": {
+    "placeholders": { "value": { "type": "String" } }
+  },
+  "progressPhasePreparing": "Preparing",
+  "progressPhaseTransferring": "Transfer",
+  "progressPhaseFinishing": "Finishing",
+  "progressPhaseVerifying": "Verifying",
+  "progressTimeAbout": "about {time}",
+  "@progressTimeAbout": {
+    "placeholders": { "time": { "type": "String" } }
+  },
+  "progressTimeUnknown": "time unknown",
+  "progressTimeCalculating": "estimating time…",
+  "progressDurationHours": "{hours} h {minutes} min",
+  "@progressDurationHours": {
+    "placeholders": { "hours": { "type": "String" }, "minutes": { "type": "String" } }
+  },
+  "progressDurationMinutes": "{minutes} min {seconds} s",
+  "@progressDurationMinutes": {
+    "placeholders": { "minutes": { "type": "String" }, "seconds": { "type": "String" } }
+  },
+  "progressDurationSeconds": "{seconds} s",
+  "@progressDurationSeconds": {
+    "placeholders": { "seconds": { "type": "String" } }
+  },
+  "progressPaused": "paused",
+  "progressFiles": "{done}/{total} files",
+  "@progressFiles": {
+    "placeholders": { "done": { "type": "String" }, "total": { "type": "String" } }
+  },
+  "progressScanning": "Scanning contents",
+  "progressScanned": "{count} files, {size} found",
+  "@progressScanned": {
+    "placeholders": { "count": { "type": "String" }, "size": { "type": "String" } }
+  },
+  "progressDone": "Done",
+  "progressFailed": "Failed",
+  "progressCancelled": "Cancelled",
+  "progressPause": "Pause",
+  "progressResume": "Resume",
+  "progressMinimize": "Move to background",
+  "progressRetryAsAdmin": "Retry as administrator",
+  "progressInaccessible": "Inaccessible paths: {paths}",
+  "@progressInaccessible": {
+    "placeholders": { "paths": { "type": "String" } }
+  },
+  "progressZipping": "Compressing {done}/{total} items…",
+  "@progressZipping": {
+    "placeholders": { "done": { "type": "String" }, "total": { "type": "String" } }
+  },
+  "progressUnzipping": "Extracting {count} items…",
+  "@progressUnzipping": {
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "progressSyncing": "Synchronizing…",
+  "progressReading": "Reading…",
+  "progressWriting": "Writing…",
+  "progressRestore": "Show the panel"
 }

@@ -37,6 +37,8 @@ class OperationJob {
     required this.run,
     this.source,
     this.target,
+    this.sourceProviderId,
+    this.targetProviderId,
     this.lightweight = false,
   });
 
@@ -47,6 +49,12 @@ class OperationJob {
   final Future<void> Function(OperationExecutionContext context) run;
   final String? source;
   final String? target;
+
+  /// The connections the job reads from and writes to (a profile id, or
+  /// `local`), so the progress display can draw its route. Display only:
+  /// locking goes by [claims].
+  final String? sourceProviderId;
+  final String? targetProviderId;
 
   /// A short metadata-only job (rename, create folder, create file). It does
   /// not take one of the scheduler's concurrent slots and may start before
@@ -112,6 +120,8 @@ class OperationJobSnapshot {
     required this.state,
     this.source,
     this.target,
+    this.sourceProviderId,
+    this.targetProviderId,
     this.transferredBytes = 0,
     this.totalBytes,
     this.waitingForJobId,
@@ -124,6 +134,8 @@ class OperationJobSnapshot {
   final OperationJobState state;
   final String? source;
   final String? target;
+  final String? sourceProviderId;
+  final String? targetProviderId;
   final int transferredBytes;
   final int? totalBytes;
   final String? waitingForJobId;
@@ -167,6 +179,8 @@ class OperationJobSnapshot {
     state: state ?? this.state,
     source: source,
     target: target,
+    sourceProviderId: sourceProviderId,
+    targetProviderId: targetProviderId,
     transferredBytes: transferredBytes ?? this.transferredBytes,
     totalBytes: identical(totalBytes, _unset)
         ? this.totalBytes

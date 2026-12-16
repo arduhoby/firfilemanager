@@ -782,4 +782,111 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get fontSizeLabel => 'Boyut';
+
+  @override
+  String progressPercent(String value) {
+    return '%$value';
+  }
+
+  @override
+  String get progressPhasePreparing => 'Hazırlık';
+
+  @override
+  String get progressPhaseTransferring => 'Aktarım';
+
+  @override
+  String get progressPhaseFinishing => 'Tamamlama';
+
+  @override
+  String get progressPhaseVerifying => 'Doğrulama';
+
+  @override
+  String progressTimeAbout(String time) {
+    return 'yaklaşık $time';
+  }
+
+  @override
+  String get progressTimeUnknown => 'süre bilinmiyor';
+
+  @override
+  String get progressTimeCalculating => 'süre hesaplanıyor…';
+
+  @override
+  String progressDurationHours(String hours, String minutes) {
+    return '$hours sa $minutes dk';
+  }
+
+  @override
+  String progressDurationMinutes(String minutes, String seconds) {
+    return '$minutes dk $seconds sn';
+  }
+
+  @override
+  String progressDurationSeconds(String seconds) {
+    return '$seconds sn';
+  }
+
+  @override
+  String get progressPaused => 'duraklatıldı';
+
+  @override
+  String progressFiles(String done, String total) {
+    return '$done/$total dosya';
+  }
+
+  @override
+  String get progressScanning => 'İçerik taranıyor';
+
+  @override
+  String progressScanned(String count, String size) {
+    return '$count dosya, $size bulundu';
+  }
+
+  @override
+  String get progressDone => 'Tamamlandı';
+
+  @override
+  String get progressFailed => 'Başarısız';
+
+  @override
+  String get progressCancelled => 'İptal edildi';
+
+  @override
+  String get progressPause => 'Duraklat';
+
+  @override
+  String get progressResume => 'Sürdür';
+
+  @override
+  String get progressMinimize => 'Arka plana al';
+
+  @override
+  String get progressRetryAsAdmin => 'Yönetici yetkisiyle yeniden dene';
+
+  @override
+  String progressInaccessible(String paths) {
+    return 'Erişilemeyen yollar: $paths';
+  }
+
+  @override
+  String progressZipping(String done, String total) {
+    return '$done/$total öğe sıkıştırılıyor…';
+  }
+
+  @override
+  String progressUnzipping(String count) {
+    return '$count öğe arşivden çıkarılıyor…';
+  }
+
+  @override
+  String get progressSyncing => 'Eşitleniyor…';
+
+  @override
+  String get progressReading => 'Okunuyor…';
+
+  @override
+  String get progressWriting => 'Yazılıyor…';
+
+  @override
+  String get progressRestore => 'Paneli aç';
 }

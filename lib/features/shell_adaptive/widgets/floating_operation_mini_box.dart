@@ -1,12 +1,12 @@
-import 'package:filesize/filesize.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/storage/models/transfer_progress.dart';
 import '../../../core/theme/fir_colors.dart';
-import 'progress_stage_text.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import 'operation_progress_panel.dart';
 
-/// A floating compact indicator displayed in the bottom-right corner when
-/// an active file operation is minimized to background.
+/// The progress panel folded into the bottom-right corner while the user
+/// works on: the same route line, the current phase and the honest time.
 class FloatingOperationMiniBox extends StatelessWidget {
   const FloatingOperationMiniBox({
     super.key,
@@ -14,9 +14,11 @@ class FloatingOperationMiniBox extends StatelessWidget {
     required this.onRestore,
     required this.onTogglePause,
     required this.onCancel,
+    this.route,
   });
 
   final TransferProgress progress;
+  final OperationRoute? route;
   final VoidCallback onRestore;
   final VoidCallback onTogglePause;
   final VoidCallback onCancel;
@@ -25,230 +27,177 @@ class FloatingOperationMiniBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final fir = FirColors.of(theme);
+    final l10n = AppLocalizations.of(context)!;
+    final accent = progressAccent(theme, progress);
+    final value = progressRouteValue(progress);
+    final running = progress.state == TransferState.inProgress;
+    final stage = progress.stage;
+    final status = progress.isPaused
+        ? l10n.progressPaused
+        : stage != null && stage.isNotEmpty
+        ? stage
+        : running
+        ? phaseLabel(l10n, progress.currentPhase)
+        : progressTitle(l10n, progress);
+    final time = progress.isPaused ? '' : progressTimeLabel(l10n, progress);
+    final source = route?.source;
+    final target = route?.target;
 
-    final overallValue = progress.isPreparing
-        ? null
-        : progress.overallFraction ?? progress.fileFraction;
-    final overallPercent = overallValue == null
-        ? null
-        : (overallValue * 100).round();
-
-    final isPaused = progress.isPaused;
-    // Paused and archive work both use resin: something that is not a plain
-    // transfer, shown apart from the turquoise accent.
-    final accentColor = isPaused ||
-            progress.operation == TransferOperation.zip ||
-            progress.operation == TransferOperation.unzip
-        ? fir.archive
-        : theme.colorScheme.primary;
+    Widget end(IconData icon, Color color) => Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Icon(icon, size: 15, color: color),
+    );
 
     return Positioned(
       bottom: 24,
       right: 24,
       child: Material(
-        color: Colors.transparent,
-        elevation: 12,
-        borderRadius: BorderRadius.circular(16),
+        color: fir.floatingSurface,
+        elevation: 0,
+        borderRadius: BorderRadius.circular(18),
         child: Container(
-          width: 320,
+          width: 340,
+          padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
           decoration: BoxDecoration(
-            color: fir.floatingSurface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: accentColor.withValues(alpha: 0.4),
-              width: 1.5,
-            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: fir.hairline),
             boxShadow: [
               BoxShadow(
                 color: fir.shadow,
-                blurRadius: 18,
-                spreadRadius: 2,
-                offset: const Offset(0, 6),
+                blurRadius: 22,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-              child: Row(
-                children: [
-                    // Circular progress with icon/percent in center
-                    Stack(
-                      alignment: Alignment.center,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        SizedBox(
-                          width: 36,
-                          height: 36,
-                          child: CircularProgressIndicator(
-                            value: isPaused ? overallValue : overallValue,
-                            strokeWidth: 3,
-                            color: accentColor,
-                            backgroundColor: accentColor.withValues(alpha: 0.15),
-                          ),
-                        ),
-                        if (isPaused)
-                          Icon(
-                            Icons.pause,
-                            size: 16,
-                            color: accentColor,
-                          )
-                        else if (overallPercent != null)
-                          Text(
-                            '$overallPercent%',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 10,
-                              color: accentColor,
-                            ),
+                        if (source != null)
+                          Tooltip(
+                            message: source.label,
+                            child: end(source.icon, source.color),
                           )
                         else
                           Icon(
-                            _operationIcon(progress.operation),
-                            size: 16,
-                            color: accentColor,
+                            operationIcon(progress.operation),
+                            size: 18,
+                            color: accent,
                           ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OperationRouteLine(
+                            value: value,
+                            accent: accent,
+                            track: fir.progressTrack,
+                            hasTarget: target != null,
+                            waiting:
+                                running &&
+                                !progress.isPaused &&
+                                (value == null ||
+                                    progress.currentPhase ==
+                                        TransferPhase.finishing ||
+                                    progress.currentPhase ==
+                                        TransferPhase.verifying),
+                          ),
+                        ),
+                        if (target != null) ...[
+                          const SizedBox(width: 8),
+                          Tooltip(
+                            message: target.label,
+                            child: end(target.icon, target.color),
+                          ),
+                        ],
+                        const SizedBox(width: 10),
+                        Text(
+                          value == null
+                              ? ''
+                              : l10n.progressPercent(
+                                  '${(value * 100).round()}',
+                                ),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ],
                     ),
-                    const SizedBox(width: 12),
-                    // Title and subtitle
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  isPaused
-                                      ? 'Duraklatıldı'
-                                      : _operationLabel(progress.operation),
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: isPaused ? accentColor : null,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (isPaused) ...[
-                                const SizedBox(width: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: accentColor.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    'PAUSED',
-                                    style: TextStyle(
-                                      fontSize: 8,
-                                      fontWeight: FontWeight.bold,
-                                      color: accentColor,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            progressFileLine(
-                              progress,
-                              fileName: progress.currentFile?.name ?? '',
-                              fallback: progress.isPreparing
-                                  ? 'Hazırlanıyor...'
-                                  : 'İşleniyor...',
-                            ),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            status,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                          ),
-                          if (progress.speed > 0 &&
-                              !isPaused &&
-                              progress.stage == null) ...[
-                            const SizedBox(height: 1),
-                            Text(
-                              '${filesize(progress.speed.round())}/s',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontSize: 10,
-                                color: theme.colorScheme.primary,
-                              ),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: progress.isPaused
+                                  ? accent
+                                  : theme.colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
                             ),
-                          ],
+                          ),
+                        ),
+                        if (time.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            time,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    // Actions: Restore, Pause/Resume, Cancel
-                    IconButton(
-                      icon: Icon(
-                        isPaused ? Icons.play_arrow : Icons.pause,
-                        size: 20,
-                        color: isPaused
-                            ? fir.success
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                      tooltip: isPaused ? 'Devam Et' : 'Durdur (Geçici)',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: onTogglePause,
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.open_in_full,
-                        size: 18,
-                      ),
-                      tooltip: 'Ön Plana Al',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: onRestore,
-                    ),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.close,
-                        size: 18,
-                      ),
-                      tooltip: 'İptal Et',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: onCancel,
+                      ],
                     ),
                   ],
                 ),
               ),
-            ),
+              const SizedBox(width: 4),
+              if (running)
+                IconButton(
+                  tooltip: progress.isPaused
+                      ? l10n.progressResume
+                      : l10n.progressPause,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onTogglePause,
+                  icon: Icon(
+                    progress.isPaused
+                        ? Icons.play_arrow_rounded
+                        : Icons.pause_rounded,
+                    size: 20,
+                  ),
+                ),
+              IconButton(
+                tooltip: l10n.progressRestore,
+                visualDensity: VisualDensity.compact,
+                onPressed: onRestore,
+                icon: const Icon(Icons.open_in_full_rounded, size: 18),
+              ),
+              if (running)
+                IconButton(
+                  tooltip: l10n.actionCancel,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onCancel,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                ),
+            ],
           ),
         ),
-      );
-    }
-
-  IconData _operationIcon(TransferOperation op) => switch (op) {
-        TransferOperation.copy => Icons.copy,
-        TransferOperation.move => Icons.drive_file_move,
-        TransferOperation.delete => Icons.delete_outline,
-        TransferOperation.zip => Icons.folder_zip_outlined,
-        TransferOperation.unzip => Icons.unarchive_outlined,
-        TransferOperation.sync => Icons.sync,
-        TransferOperation.read => Icons.download,
-        TransferOperation.write => Icons.upload,
-      };
-
-  String _operationLabel(TransferOperation op) => switch (op) {
-        TransferOperation.copy => 'Kopyalanıyor',
-        TransferOperation.move => 'Taşınıyor',
-        TransferOperation.delete => 'Siliniyor',
-        TransferOperation.zip => 'Sıkıştırılıyor',
-        TransferOperation.unzip => 'Arşivden Çıkarılıyor',
-        TransferOperation.sync => 'Senkronize Ediliyor',
-        TransferOperation.read => 'Okunuyor',
-        TransferOperation.write => 'Yazılıyor',
-      };
+      ),
+    );
+  }
 }

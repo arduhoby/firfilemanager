@@ -426,6 +426,7 @@ class OneDriveProvider implements StorageProvider {
       operation: TransferOperation.write,
       state: TransferState.inProgress,
       stage: preparingStageLabel,
+      phase: TransferPhase.preparing,
     );
     Directory? spoolDirectory;
     var size = 0;
@@ -566,6 +567,7 @@ class OneDriveProvider implements StorageProvider {
             bytesTransferred: bytesSent,
             totalBytes: size,
             stage: isLast ? finishingStageLabel : null,
+            phase: isLast ? TransferPhase.finishing : null,
           );
         }
         final http.Response response;

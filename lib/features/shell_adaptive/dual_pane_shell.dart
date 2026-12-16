@@ -4,7 +4,6 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart' as audioplayers;
-import 'package:filesize/filesize.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -33,7 +32,7 @@ import 'panel_layout.dart';
 import 'panel_controller.dart';
 import 'widgets/app_version_label.dart';
 import 'widgets/floating_operation_mini_box.dart';
-import 'widgets/progress_stage_text.dart';
+import 'widgets/operation_progress_panel.dart';
 
 // Panel split ratio provider
 final panelSplitRatioProvider =
@@ -321,6 +320,11 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                   if (progress != null && _isOperationMinimized) {
                     return FloatingOperationMiniBox(
                       progress: progress,
+                      route: watchOperationRoute(
+                        ref,
+                        context,
+                        progress.operation,
+                      ),
                       onRestore: () {
                         setState(() {
                           _isOperationMinimized = false;
@@ -833,467 +837,37 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
       });
     }
 
-    final l10n = gen.AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final fir = FirColors.of(theme);
-    final isTransfer =
-        progress.operation == TransferOperation.copy ||
-        progress.operation == TransferOperation.move ||
-        progress.operation == TransferOperation.delete ||
-        progress.operation == TransferOperation.sync;
-    final overallValue = progress.isPreparing
-        ? null
-        : progress.overallFraction ?? progress.fileFraction;
-    final overallPercent = overallValue == null
-        ? null
-        : (overallValue * 100).round();
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutQuart,
-      margin: const EdgeInsets.only(bottom: 12, left: 24, right: 24),
-      decoration: BoxDecoration(
-        color: fir.floatingSurface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: fir.shadow,
-            blurRadius: 16,
-            spreadRadius: 2,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.3),
-          width: 1,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    if (progress.state == TransferState.inProgress)
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color:
-                                  (progress.operation ==
-                                          TransferOperation.zip ||
-                                      progress.operation ==
-                                          TransferOperation.unzip)
-                                  ? fir.archive
-                                  : theme.colorScheme.primary,
-                            ),
-                          ),
-                          Icon(
-                            progress.operation == TransferOperation.copy
-                                ? Icons.copy
-                                : progress.operation == TransferOperation.move
-                                ? Icons.drive_file_move
-                                : progress.operation == TransferOperation.zip
-                                ? Icons.folder_zip_outlined
-                                : progress.operation == TransferOperation.unzip
-                                ? Icons.unarchive_outlined
-                                : Icons.sync,
-                            size: 12,
-                            color:
-                                (progress.operation == TransferOperation.zip ||
-                                    progress.operation ==
-                                        TransferOperation.unzip)
-                                ? fir.archive
-                                : theme.colorScheme.primary,
-                          ),
-                        ],
-                      )
-                    else if (progress.state == TransferState.completed)
-                      Icon(
-                        Icons.check_circle,
-                        size: 24,
-                        color: fir.success,
-                      )
-                    else if (progress.state == TransferState.failed)
-                      Icon(
-                        Icons.error,
-                        size: 24,
-                        color: theme.colorScheme.error,
-                      )
-                    else if (progress.state == TransferState.cancelled)
-                      Icon(
-                        Icons.cancel,
-                        size: 24,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            switch (progress.operation) {
-                              TransferOperation.copy => l10n.operationCopying(
-                                progress.totalFiles,
-                              ),
-                              TransferOperation.move => l10n.operationMoving(
-                                progress.totalFiles,
-                              ),
-                              TransferOperation.delete =>
-                                l10n.operationDeleting(progress.totalFiles),
-                              TransferOperation.zip =>
-                                '${progress.filesTransferred}/${progress.totalFiles} öğe sıkıştırılıyor...',
-                              TransferOperation.unzip =>
-                                '${progress.filesTransferred} öğe arşivden çıkarılıyor...',
-                              TransferOperation.sync =>
-                                'Senkronize ediliyor...',
-                              TransferOperation.read => 'Okunuyor...',
-                              TransferOperation.write => 'Yazılıyor...',
-                            },
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color:
-                                  (progress.operation ==
-                                          TransferOperation.zip ||
-                                      progress.operation ==
-                                          TransferOperation.unzip)
-                                  ? fir.archive
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Builder(
-                            builder: (context) {
-                              String currentFileName =
-                                  progress.currentFile?.name ?? '';
-                              if (currentFileName.isEmpty &&
-                                  progress.currentFile?.path != null &&
-                                  progress.currentFile!.path.isNotEmpty) {
-                                currentFileName = progress.currentFile!.path
-                                        .split(RegExp(r'[\\/]'))
-                                        .where((s) => s.isNotEmpty)
-                                        .lastOrNull ??
-                                    '';
-                              }
-
-                              return Text(
-                                progress.isPreparing
-                                    ? '${progress.filesTransferred} dosya, '
-                                          '${filesize(progress.overallBytesTransferred)} tarandı'
-                                    : progress.state == TransferState.completed &&
-                                          progress.verification != null
-                                    ? progress.verification!.detail != null &&
-                                              progress
-                                                  .verification!
-                                                  .detail!
-                                                  .isNotEmpty
-                                          ? progress.verification!.detail!
-                                          : '${progress.verification!.displayLabel} '
-                                                '• ${progress.verification!.verifiedFiles}/'
-                                                '${progress.verification!.expectedFiles} dosya'
-                                    : progressFileLine(
-                                        progress,
-                                        fileName: currentFileName,
-                                        filePrefix: 'Dosya: ',
-                                      ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontWeight: currentFileName.isNotEmpty
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (overallPercent != null) ...[
-                      const SizedBox(width: 16),
-                      Text(
-                        '$overallPercent%',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ],
-                    if (progress.state == TransferState.inProgress) ...[
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: Icon(
-                          progress.isPaused ? Icons.play_arrow : Icons.pause,
-                          size: 20,
-                          color: progress.isPaused
-                              ? fir.success
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                        tooltip:
-                            progress.isPaused ? 'Devam Et' : 'Durdur (Geçici)',
-                        onPressed: () {
-                          ref
-                              .read(fileOperationsServiceProvider.notifier)
-                              .togglePauseOperation();
-                        },
-                      ),
-                      IconButton(
-                        icon:
-                            const Icon(Icons.picture_in_picture_alt, size: 20),
-                        tooltip: 'Arka Plana Al',
-                        onPressed: () {
-                          setState(() {
-                            _isOperationMinimized = true;
-                          });
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 20),
-                        tooltip: l10n.actionCancel,
-                        onPressed: () {
-                          ref
-                              .read(fileOperationsServiceProvider.notifier)
-                              .cancelOperation();
-                          ref
-                              .read(operationProgressProvider.notifier)
-                              .setProgress(
-                                TransferProgress(
-                                  operation: progress.operation,
-                                  state: TransferState.cancelled,
-                                  totalBytes: progress.totalBytes,
-                                  bytesTransferred:
-                                      progress.bytesTransferred,
-                                ),
-                              );
-                          Future.delayed(
-                            const Duration(milliseconds: 150),
-                            () {
-                              ref
-                                  .read(operationProgressProvider.notifier)
-                                  .clear();
-                            },
-                          );
-                        },
-                      ),
-                    ],
-                  ],
+    return Consumer(
+      builder: (context, ref, _) => OperationProgressPanel(
+        progress: progress,
+        route: watchOperationRoute(ref, context, progress.operation),
+        onTogglePause: () {
+          ref.read(fileOperationsServiceProvider.notifier).togglePauseOperation();
+        },
+        onMinimize: () {
+          setState(() {
+            _isOperationMinimized = true;
+          });
+        },
+        onCancel: () {
+          ref.read(fileOperationsServiceProvider.notifier).cancelOperation();
+          ref
+              .read(operationProgressProvider.notifier)
+              .setProgress(
+                TransferProgress(
+                  operation: progress.operation,
+                  state: TransferState.cancelled,
+                  totalBytes: progress.totalBytes,
+                  bytesTransferred: progress.bytesTransferred,
                 ),
-                if (progress.state == TransferState.failed &&
-                    progress.permissionRecovery != null) ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Erişilemeyen yollar: '
-                          '${progress.permissionRecovery!.inaccessiblePaths.join(', ')}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      FilledButton.icon(
-                        onPressed: () =>
-                            _runElevatedRecovery(context, progress),
-                        icon: const Icon(Icons.admin_panel_settings_outlined),
-                        label: const Text('Yönetici yetkisiyle yeniden dene'),
-                      ),
-                    ],
-                  ),
-                ],
-                if (isTransfer && !progress.isPreparing) ...[
-                  const SizedBox(height: 14),
-                  _buildProgressStage(
-                    context: context,
-                    title: l10n.progressCurrentFile,
-                    subtitle: progress.currentFile?.name,
-                    details:
-                        '${filesize(progress.bytesTransferred)} / '
-                        '${filesize(progress.totalBytes)} • '
-                        '${l10n.progressRemaining(filesize(progress.currentFileRemainingBytes))}',
-                    value: progress.currentFileFraction,
-                    color: fir.fileProgress,
-                  ),
-                  const SizedBox(height: 12),
-                  _buildProgressStage(
-                    context: context,
-                    title: l10n.progressOverall,
-                    subtitle: progress.totalFiles > 1
-                        ? '${progress.filesTransferred}/${progress.totalFiles} dosya'
-                        : null,
-                    details:
-                        '${filesize(progress.overallBytesTransferred)} / '
-                        '${filesize(progress.overallTotalBytes)} • '
-                        '${l10n.progressRemaining(filesize(progress.overallRemainingBytes))}',
-                    value: overallValue,
-                    color: theme.colorScheme.primary,
-                  ),
-                  if (progress.state == TransferState.inProgress) ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.speed,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          // A named stage moves no bytes; the last speed
-                          // would be stale, so show none.
-                          progress.stage != null
-                              ? '—'
-                              : l10n.progressSpeed(
-                                  filesize(progress.speed.round()),
-                                ),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const Spacer(),
-                        Icon(
-                          Icons.schedule,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          progress.stage != null
-                              ? '—'
-                              : progress.estimatedRemaining == null
-                              ? l10n.progressEtaCalculating
-                              : l10n.progressEta(
-                                  _formatEta(progress.estimatedRemaining!),
-                                ),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ] else if (progress.isPreparing) ...[
-                  const SizedBox(height: 14),
-                  _buildProgressStage(
-                    context: context,
-                    title: 'İçerik taranıyor',
-                    subtitle: progress.currentFile?.name,
-                    details:
-                        '${progress.filesTransferred} dosya • '
-                        '${filesize(progress.overallBytesTransferred)} bulundu',
-                    value: null,
-                    color: theme.colorScheme.primary,
-                  ),
-                ] else if (progress.fraction != null) ...[
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: progress.fraction,
-                      minHeight: 6,
-                      backgroundColor:
-                          theme.colorScheme.surfaceContainerHighest,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-  Widget _buildProgressStage({
-    required BuildContext context,
-    required String title,
-    String? subtitle,
-    required String details,
-    required double? value,
-    required Color color,
-  }) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (subtitle != null && subtitle.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: color,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              details,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.end,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 5),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(5),
-          child: LinearProgressIndicator(
-            value: value,
-            minHeight: 8,
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-          ),
-        ),
-      ],
+              );
+          Future.delayed(const Duration(milliseconds: 150), () {
+            ref.read(operationProgressProvider.notifier).clear();
+          });
+        },
+        onRetryAsAdmin: () => _runElevatedRecovery(context, progress),
+      ),
     );
-  }
-
-  String _formatEta(Duration duration) {
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
-    final seconds = duration.inSeconds.remainder(60);
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:'
-          '${minutes.toString().padLeft(2, '0')}:'
-          '${seconds.toString().padLeft(2, '0')}';
-    }
-    return '${minutes.toString().padLeft(2, '0')}:'
-        '${seconds.toString().padLeft(2, '0')}';
   }
 
   String _shortenPath(String path, int maxLen) {

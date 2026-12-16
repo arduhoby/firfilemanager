@@ -67,6 +67,23 @@ class CancelToken {
 enum TransferOperation { copy, move, delete, read, write, zip, unzip, sync }
 
 /// State of a transfer operation
+/// What an operation is doing, whatever the protocol. Adapters set it only
+/// for work that moves no bytes; a progress without one is [preparing] while
+/// [TransferProgress.isPreparing] and [transferring] otherwise.
+enum TransferPhase {
+  /// Scanning the source or opening an upload session.
+  preparing,
+
+  /// Bytes are moving.
+  transferring,
+
+  /// Every byte is sent; the server is assembling or publishing the file.
+  finishing,
+
+  /// The engine is checking the target.
+  verifying,
+}
+
 enum TransferState {
   /// Operation is queued but not started
   pending,
@@ -167,6 +184,7 @@ class TransferProgress {
     this.isPreparing = false,
     this.isPaused = false,
     this.stage,
+    this.phase,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now();
 
@@ -228,6 +246,15 @@ class TransferProgress {
   /// provider's stream (Local → WebDAV) passes it on unchanged.
   final String? stage;
 
+  /// The phase this update belongs to, set by whoever names a [stage]. Null
+  /// means "derive it": see [currentPhase]. Kept by [copyWith] like [stage].
+  final TransferPhase? phase;
+
+  /// The phase to show: [phase] when set, else preparing or transferring.
+  TransferPhase get currentPhase =>
+      phase ??
+      (isPreparing ? TransferPhase.preparing : TransferPhase.transferring);
+
   /// When this progress update was created
   final DateTime timestamp;
 
@@ -267,9 +294,15 @@ class TransferProgress {
       .toInt();
 
   /// ETA based on the current rolling transfer speed. None during a named
-  /// [stage]: those phases move no bytes, so any figure would be invented.
+  /// [stage] or outside the transfer phase: those move no bytes, so any
+  /// figure would be invented.
   Duration? get estimatedRemaining {
-    if (stage != null || speed <= 0 || overallRemainingBytes <= 0) return null;
+    if (stage != null ||
+        currentPhase != TransferPhase.transferring ||
+        speed <= 0 ||
+        overallRemainingBytes <= 0) {
+      return null;
+    }
     return Duration(seconds: (overallRemainingBytes / speed).ceil());
   }
 
@@ -297,6 +330,7 @@ class TransferProgress {
     bool? isPreparing,
     bool? isPaused,
     String? stage,
+    TransferPhase? phase,
   }) {
     return TransferProgress(
       operation: operation ?? this.operation,
@@ -317,6 +351,7 @@ class TransferProgress {
       isPreparing: isPreparing ?? this.isPreparing,
       isPaused: isPaused ?? this.isPaused,
       stage: stage ?? this.stage,
+      phase: phase ?? this.phase,
     );
   }
 

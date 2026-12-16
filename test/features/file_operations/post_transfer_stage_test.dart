@@ -14,6 +14,7 @@ import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
 import 'package:fir_file_manager/core/storage/providers/webdav_provider.dart';
 import 'package:fir_file_manager/features/file_operations/file_operations_service.dart';
 import 'package:fir_file_manager/features/file_operations/file_operations_state.dart';
+import 'package:fir_file_manager/features/file_operations/operation_manager/operation_job.dart';
 import 'package:fir_file_manager/features/shell_adaptive/widgets/progress_stage_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,6 +113,12 @@ void main() {
     container.listen<TransferProgress?>(operationProgressProvider, (_, next) {
       if (next != null) published.add(next);
     });
+    final jobs = <OperationJobSnapshot>[];
+    final jobSubscription = container
+        .read(fileOperationsServiceProvider.notifier)
+        .operationSnapshots
+        .listen(jobs.addAll);
+    addTearDown(jobSubscription.cancel);
 
     final result = await container
         .read(fileOperationsServiceProvider.notifier)
@@ -148,9 +155,18 @@ void main() {
       reason: 'the stage must not replace the file name',
     );
     expect(
+      stages.map((progress) => progress.phase),
+      containsAllInOrder([TransferPhase.finishing, TransferPhase.verifying]),
+      reason: 'each named stage says which phase it belongs to',
+    );
+    expect(
       published.last.stage,
       isNull,
       reason: 'the final result carries no stale stage',
     );
+    expect(published.last.phase, isNull);
+    final copyJob = jobs.firstWhere((job) => job.type == OperationType.copy);
+    expect(copyJob.sourceProviderId, 'local');
+    expect(copyJob.targetProviderId, webdav.profile.id);
   });
 }

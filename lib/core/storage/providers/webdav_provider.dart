@@ -594,7 +594,9 @@ try {
       // Every byte is on the server; what follows is server-side work the
       // user would otherwise watch as a frozen 100 %.
       TransferProgress serverStage(String label) =>
-          uploadStage(label).copyWith(stage: label);
+          uploadStage(
+            label,
+          ).copyWith(stage: label, phase: TransferPhase.finishing);
 
       Stream<TransferProgress> stagePart() async* {
         stage = WebdavTransferStage.put;

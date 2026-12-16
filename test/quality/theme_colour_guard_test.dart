@@ -10,6 +10,7 @@ const _themedFiles = <String>[
   'lib/features/shell_adaptive/dual_pane_shell.dart',
   'lib/features/shell_adaptive/panel_tabs_bar.dart',
   'lib/features/shell_adaptive/widgets/floating_operation_mini_box.dart',
+  'lib/features/shell_adaptive/widgets/operation_progress_panel.dart',
 ];
 
 final _literalColour = RegExp(r'\bColors\.(?!transparent\b)\w+|Color\(0x');

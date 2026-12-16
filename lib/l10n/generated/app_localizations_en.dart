@@ -782,4 +782,111 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fontSizeLabel => 'Size';
+
+  @override
+  String progressPercent(String value) {
+    return '$value%';
+  }
+
+  @override
+  String get progressPhasePreparing => 'Preparing';
+
+  @override
+  String get progressPhaseTransferring => 'Transfer';
+
+  @override
+  String get progressPhaseFinishing => 'Finishing';
+
+  @override
+  String get progressPhaseVerifying => 'Verifying';
+
+  @override
+  String progressTimeAbout(String time) {
+    return 'about $time';
+  }
+
+  @override
+  String get progressTimeUnknown => 'time unknown';
+
+  @override
+  String get progressTimeCalculating => 'estimating time…';
+
+  @override
+  String progressDurationHours(String hours, String minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String progressDurationMinutes(String minutes, String seconds) {
+    return '$minutes min $seconds s';
+  }
+
+  @override
+  String progressDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get progressPaused => 'paused';
+
+  @override
+  String progressFiles(String done, String total) {
+    return '$done/$total files';
+  }
+
+  @override
+  String get progressScanning => 'Scanning contents';
+
+  @override
+  String progressScanned(String count, String size) {
+    return '$count files, $size found';
+  }
+
+  @override
+  String get progressDone => 'Done';
+
+  @override
+  String get progressFailed => 'Failed';
+
+  @override
+  String get progressCancelled => 'Cancelled';
+
+  @override
+  String get progressPause => 'Pause';
+
+  @override
+  String get progressResume => 'Resume';
+
+  @override
+  String get progressMinimize => 'Move to background';
+
+  @override
+  String get progressRetryAsAdmin => 'Retry as administrator';
+
+  @override
+  String progressInaccessible(String paths) {
+    return 'Inaccessible paths: $paths';
+  }
+
+  @override
+  String progressZipping(String done, String total) {
+    return 'Compressing $done/$total items…';
+  }
+
+  @override
+  String progressUnzipping(String count) {
+    return 'Extracting $count items…';
+  }
+
+  @override
+  String get progressSyncing => 'Synchronizing…';
+
+  @override
+  String get progressReading => 'Reading…';
+
+  @override
+  String get progressWriting => 'Writing…';
+
+  @override
+  String get progressRestore => 'Show the panel';
 }

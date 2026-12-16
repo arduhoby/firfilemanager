@@ -94,12 +94,24 @@ void main() {
           .toList();
 
       expect(events.first.stage, OneDriveProvider.preparingStageLabel);
+      expect(events.first.phase, TransferPhase.preparing);
       expect(events.first.bytesTransferred, 0);
       final finishing = events.where(
         (event) => event.stage == OneDriveProvider.finishingStageLabel,
       );
       expect(finishing, isNotEmpty);
       expect(finishing.first.bytesTransferred, 800000);
+      expect(finishing.map((event) => event.phase).toSet(), {
+        TransferPhase.finishing,
+      });
+      expect(
+        events
+            .where((event) => event.stage == null)
+            .map((event) => event.phase)
+            .toSet(),
+        {null},
+        reason: 'byte progress is the transfer phase, left implicit',
+      );
     },
   );
 

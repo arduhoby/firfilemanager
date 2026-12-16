@@ -305,6 +305,8 @@ void main() {
         label: 'Kopyalama',
         source: '/source/report.pdf',
         target: '/target/report.pdf',
+        sourceProviderId: 'local',
+        targetProviderId: 'onedrive-1',
         claims: const [],
         run: (context) async {
           context.reportProgress(transferredBytes: 25, totalBytes: 100);
@@ -319,6 +321,8 @@ void main() {
     expect(current.type, OperationType.copy);
     expect(current.source, '/source/report.pdf');
     expect(current.target, '/target/report.pdf');
+    expect(current.sourceProviderId, 'local');
+    expect(current.targetProviderId, 'onedrive-1');
     expect(current.state, OperationJobState.running);
     expect(current.transferredBytes, 25);
     expect(current.totalBytes, 100);

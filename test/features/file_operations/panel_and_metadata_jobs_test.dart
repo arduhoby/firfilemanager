@@ -138,6 +138,17 @@ void main() {
       expect(jobTypes, {OperationType.copy});
     });
 
+    test('the job names its source and target connections for the route '
+        'shown in the progress panel', () async {
+      final source = MockStorageProvider()..addEntry(_file, content: [1, 2, 3]);
+
+      await toPanels(TransferOperation.copy, source, {PanelId.b: folder('/t')});
+
+      final job = service.operationSnapshot.single;
+      expect(job.sourceProviderId, 'local');
+      expect(job.targetProviderId, 'local');
+    });
+
     test('move deletes the source once, after every target', () async {
       final source = MockStorageProvider()..addEntry(_file, content: [1, 2, 3]);
       final b = folder('/t');
