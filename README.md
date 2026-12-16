@@ -15,6 +15,9 @@ Fir File Manager is a modern, cross-platform dual-pane file manager built with F
 - **Keyboard Shortcuts & Clean UI**: Fully keyboard navigable for power users (F5 for Copy, F6 for Move, Cmd+C/Cmd+V, etc.) with custom hover-animated buttons built from state-of-the-art design systems.
 - **Multi-Protocol Support**: Built-in abstractions for Local, FTP, SFTP, WebDAV (Nextcloud), SMB, and Cloud Storage (Google Drive, OneDrive, Dropbox) filesystems.
 - **Fast Transfers**: Paged cloud listings, single-request directory scans, small-file parallel copy (Local/WebDAV), and batched post-transfer verification keep large trees responsive (v1.1.1).
+- **Customizable Look**: Material 3 theme in Fir turquoise with light and dark modes; per-drive and per-connection icons and colors shared by the drive bar and the sidebar; separate font family and size for menus and the file list, chosen from the fonts installed on the computer (v1.3.0).
+- **Clear Progress Panel**: Shows the route (source → target), the current phase (preparing, copying, verifying) and the current file, and keeps one steady height during a copy (v1.3.0–v1.3.1).
+- **Reliable Copies**: Folders are created before their files are sent, and a folder that cannot be created stops the copy with its real reason. A WebDAV folder that the server keeps locked for a moment (HTTP 423) is retried instead of stopping the copy. Server errors are shown in plain words (v1.3.1).
 
 ## Getting Started
 
@@ -41,6 +44,9 @@ Fir File Manager, Flutter ile geliştirilmiş modern, çok platformlu ve çift p
 - **Klavye Kısayolları ve Modern Arayüz**: Gelişmiş kullanıcılar için tamamen klavye ile yönetilebilir yapı (F5 Kopyalama, F6 Taşıma, Cmd+C/Cmd+V vb.) ve Uiverse tabanlı modern animasyonlu butonlar.
 - **Çoklu Protokol**: Yerel (Local), FTP, SFTP, WebDAV (Nextcloud), SMB ve Bulut Depolama (Google Drive, OneDrive, Dropbox) dosya sistemleri için esnek altyapı destekleri içerir.
 - **Hızlı Transferler**: Sayfalı bulut listelemeleri, dizin başına tek istekli tarama, küçük dosyalarda paralel kopyalama (Local/WebDAV) ve toplu aktarım-sonrası doğrulama ile büyük ağaçlarda akıcı deneyim (v1.1.1).
+- **Kişiselleştirilebilir Görünüm**: Fir turkuazında açık ve koyu Material 3 teması; sürücü çubuğu ve kenar çubuğunda ortak kullanılan, her sürücü ve bağlantı için ayrı seçilebilen ikon ve renk; menüler ve dosya listesi için bilgisayarda yüklü fontlar arasından ayrı yazı tipi ve punto (v1.3.0).
+- **Anlaşılır İlerleme Paneli**: Rotayı (kaynak → hedef), o anki aşamayı (hazırlık, kopyalama, doğrulama) ve o anki dosyayı gösterir; kopyalama boyunca yüksekliği sabit kalır (v1.3.0–v1.3.1).
+- **Güvenilir Kopyalama**: Klasörler, içindeki dosyalar gönderilmeden önce oluşturulur; oluşturulamayan klasör kopyayı gerçek nedeniyle durdurur. Sunucunun bir anlığına kilitli tuttuğu WebDAV klasörü (HTTP 423) kopyayı durdurmaz, yeniden denenir. Sunucu hataları anlaşılır bir dille gösterilir (v1.3.1).
 
 ## Başlangıç
 
