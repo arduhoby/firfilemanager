@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/fir_colors.dart';
 import '../file_operations/file_operations_state.dart';
 
 class PanelTabsBar extends ConsumerWidget {
@@ -11,7 +12,7 @@ class PanelTabsBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final fir = FirColors.of(theme);
 
     final panelState = ref.watch(panelStateProvider(side));
     final panels = ref.read(panelWorkspaceProvider.notifier);
@@ -27,13 +28,8 @@ class PanelTabsBar extends ConsumerWidget {
       height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0x22FFFFFF) : const Color(0x0A000000),
-        border: Border(
-          bottom: BorderSide(
-            color: isDark ? const Color(0x10FFFFFF) : const Color(0x08000000),
-            width: 1,
-          ),
-        ),
+        color: fir.subtleFill,
+        border: Border(bottom: BorderSide(color: fir.hairline, width: 1)),
       ),
       child: Row(
         children: [
@@ -58,28 +54,19 @@ class PanelTabsBar extends ConsumerWidget {
                         constraints: const BoxConstraints(maxWidth: 160),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
-                          color: isActive
-                              ? (isDark
-                                    ? const Color(0xFF38383A)
-                                    : const Color(0xFFFFFFFF))
-                              : Colors.transparent,
+                          color: isActive ? fir.raisedFill : Colors.transparent,
                           borderRadius: BorderRadius.circular(6),
                           boxShadow: isActive
                               ? [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.1),
+                                    color: fir.shadow,
                                     blurRadius: 2,
                                     offset: const Offset(0, 1),
                                   ),
                                 ]
                               : null,
                           border: isActive
-                              ? Border.all(
-                                  color: isDark
-                                      ? const Color(0x33FFFFFF)
-                                      : const Color(0x11000000),
-                                  width: 0.5,
-                                )
+                              ? Border.all(color: fir.hairline, width: 0.5)
                               : null,
                         ),
                         child: Row(

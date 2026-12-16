@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../../core/icons/item_icons.dart';
 import '../../core/settings/settings_provider.dart';
+import '../../core/theme/fir_colors.dart';
 import '../../core/storage/remote_transfer_failure.dart';
 import '../settings/settings_dialog.dart';
 
@@ -405,8 +406,6 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
   Widget _buildWallpaper(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final bgPath = settings.backgroundImagePath;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     if (bgPath == null) {
       // No wallpaper; use the normal Scaffold background colour.
       return Container(color: Theme.of(context).scaffoldBackgroundColor);
@@ -424,9 +423,9 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
         ),
         // Semi-transparent overlay so UI text stays readable
         Container(
-          color: (isDark ? Colors.black : Colors.white).withValues(
-            alpha: settings.backgroundOpacity,
-          ),
+          color: Theme.of(
+            context,
+          ).colorScheme.surface.withValues(alpha: settings.backgroundOpacity),
         ),
       ],
     );
@@ -509,16 +508,9 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark
-            ? const Color(0x18FFFFFF)
-            : const Color(0x0A000000),
+        color: FirColors.of(theme).subtleFill,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: theme.brightness == Brightness.dark
-              ? const Color(0x10FFFFFF)
-              : const Color(0x08000000),
-          width: 0.5,
-        ),
+        border: Border.all(color: FirColors.of(theme).hairline, width: 0.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -530,9 +522,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
               message: mount.name,
               child: Material(
                 color: isSelected
-                    ? (theme.brightness == Brightness.dark
-                          ? const Color(0x24FFFFFF)
-                          : const Color(0x18000000))
+                    ? theme.colorScheme.primary.withValues(alpha: 0.14)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(6),
                 child: InkWell(
@@ -620,14 +610,12 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: theme.brightness == Brightness.dark
-                  ? const Color(0x991C1C1E)
-                  : const Color(0x99F5F5F7),
+              color: FirColors.of(
+                theme,
+              ).floatingSurface.withValues(alpha: 0.6),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: theme.brightness == Brightness.dark
-                    ? const Color(0x22FFFFFF)
-                    : const Color(0x18000000),
+                color: FirColors.of(theme).hairline,
                 width: 0.5,
               ),
             ),
@@ -683,7 +671,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                           )
                         : null,
                     color: hasSelection
-                        ? Colors.red.withValues(alpha: 0.8)
+                        ? theme.colorScheme.error
                         : null,
                   ),
                   actionButton(
@@ -845,6 +833,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
 
     final l10n = gen.AppLocalizations.of(context)!;
     final theme = Theme.of(context);
+    final fir = FirColors.of(theme);
     final isTransfer =
         progress.operation == TransferOperation.copy ||
         progress.operation == TransferOperation.move ||
@@ -862,13 +851,11 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
       curve: Curves.easeOutQuart,
       margin: const EdgeInsets.only(bottom: 12, left: 24, right: 24),
       decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark
-            ? const Color(0xF41C1C1E)
-            : const Color(0xF4F5F5F7),
+        color: fir.floatingSurface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
+            color: fir.shadow,
             blurRadius: 16,
             spreadRadius: 2,
             offset: const Offset(0, 4),
@@ -902,7 +889,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                                           TransferOperation.zip ||
                                       progress.operation ==
                                           TransferOperation.unzip)
-                                  ? Colors.orange
+                                  ? fir.archive
                                   : theme.colorScheme.primary,
                             ),
                           ),
@@ -921,7 +908,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                                 (progress.operation == TransferOperation.zip ||
                                     progress.operation ==
                                         TransferOperation.unzip)
-                                ? Colors.orange
+                                ? fir.archive
                                 : theme.colorScheme.primary,
                           ),
                         ],
@@ -930,7 +917,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                       Icon(
                         Icons.check_circle,
                         size: 24,
-                        color: Colors.green.shade400,
+                        color: fir.success,
                       )
                     else if (progress.state == TransferState.failed)
                       Icon(
@@ -975,7 +962,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                                           TransferOperation.zip ||
                                       progress.operation ==
                                           TransferOperation.unzip)
-                                  ? Colors.orange
+                                  ? fir.archive
                                   : null,
                             ),
                           ),
@@ -1045,7 +1032,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                           progress.isPaused ? Icons.play_arrow : Icons.pause,
                           size: 20,
                           color: progress.isPaused
-                              ? Colors.green.shade400
+                              ? fir.success
                               : theme.colorScheme.onSurfaceVariant,
                         ),
                         tooltip:
@@ -1134,7 +1121,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                         '${filesize(progress.totalBytes)} • '
                         '${l10n.progressRemaining(filesize(progress.currentFileRemainingBytes))}',
                     value: progress.currentFileFraction,
-                    color: const Color(0xFF22C7C9),
+                    color: fir.fileProgress,
                   ),
                   const SizedBox(height: 12),
                   _buildProgressStage(
@@ -1336,7 +1323,6 @@ class _ResizablePanelsState extends ConsumerState<_ResizablePanels> {
   Widget build(BuildContext context) {
     final ratio = ref.watch(panelSplitRatioProvider);
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final settings = ref.watch(settingsProvider);
     final workspace = ref.watch(panelWorkspaceProvider);
 
@@ -1382,9 +1368,7 @@ class _ResizablePanelsState extends ConsumerState<_ResizablePanels> {
                   decoration: BoxDecoration(
                     color: _isDragging
                         ? theme.colorScheme.primary.withValues(alpha: 0.5)
-                        : (isDark
-                              ? const Color(0x22FFFFFF)
-                              : const Color(0x18000000)),
+                        : FirColors.of(theme).hairline,
                   ),
                   child: Center(
                     child: AnimatedOpacity(
@@ -1451,12 +1435,11 @@ class _ResizablePanelsState extends ConsumerState<_ResizablePanels> {
   }
 
   Widget _gridDivider(ThemeData theme, Axis axis) {
-    final isDark = theme.brightness == Brightness.dark;
     return SizedBox(
       width: axis == Axis.vertical ? _kDividerWidth : null,
       height: axis == Axis.horizontal ? _kDividerWidth : null,
       child: ColoredBox(
-        color: isDark ? const Color(0x22FFFFFF) : const Color(0x18000000),
+        color: FirColors.of(theme).hairline,
       ),
     );
   }
@@ -1493,12 +1476,11 @@ class _FnDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: 0.5,
       height: 16,
       margin: const EdgeInsets.symmetric(horizontal: 6),
-      color: isDark ? const Color(0x33FFFFFF) : const Color(0x25000000),
+      color: FirColors.of(Theme.of(context)).hairline,
     );
   }
 }
@@ -1592,23 +1574,20 @@ class _UiverseActionButtonState extends State<_UiverseActionButton> {
   @override
   Widget build(BuildContext context) {
     final active = widget.onPressed != null;
-    final isDark = widget.theme.brightness == Brightness.dark;
-    final turquoise = isDark
-        ? const Color(0xFF00E5FF)
-        : const Color(0xFF00838F);
-    final btnColor = widget.color ?? turquoise;
+    final scheme = widget.theme.colorScheme;
+    final btnColor = widget.color ?? scheme.primary;
 
-    // Default (not hovered) backgrounds: light mode = white, dark mode = black
-    final defaultBgColor = isDark ? Colors.black : Colors.white;
+    // Resting background: the lowest surface; on hover it fills with btnColor.
+    final defaultBgColor = scheme.surfaceContainerLowest;
 
-    // Hover durumunda doluluk rengi turkuaz, değilse tema rengidir.
+    // Hover durumunda doluluk rengi düğme rengi, değilse yüzey rengidir.
     final bgColor = active
         ? (_isHovered ? btnColor : defaultBgColor)
         : Colors.transparent;
 
-    // Hover durumunda yazı ve ikon zıt renge döner, değilse turkuaz kalır.
+    // Hover durumunda yazı ve ikon zıt renge döner, değilse düğme rengi kalır.
     final contentColor = active
-        ? (_isHovered ? (isDark ? Colors.black : Colors.white) : btnColor)
+        ? (_isHovered ? scheme.onPrimary : btnColor)
         : widget.theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4);
 
     return Tooltip(

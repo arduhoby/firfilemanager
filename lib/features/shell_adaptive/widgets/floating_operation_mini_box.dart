@@ -2,6 +2,7 @@ import 'package:filesize/filesize.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/storage/models/transfer_progress.dart';
+import '../../../core/theme/fir_colors.dart';
 import 'progress_stage_text.dart';
 
 /// A floating compact indicator displayed in the bottom-right corner when
@@ -23,7 +24,7 @@ class FloatingOperationMiniBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final fir = FirColors.of(theme);
 
     final overallValue = progress.isPreparing
         ? null
@@ -33,12 +34,13 @@ class FloatingOperationMiniBox extends StatelessWidget {
         : (overallValue * 100).round();
 
     final isPaused = progress.isPaused;
-    final accentColor = isPaused
-        ? Colors.amber.shade700
-        : (progress.operation == TransferOperation.zip ||
-                progress.operation == TransferOperation.unzip)
-            ? Colors.orange
-            : theme.colorScheme.primary;
+    // Paused and archive work both use resin: something that is not a plain
+    // transfer, shown apart from the fir-green accent.
+    final accentColor = isPaused ||
+            progress.operation == TransferOperation.zip ||
+            progress.operation == TransferOperation.unzip
+        ? fir.archive
+        : theme.colorScheme.primary;
 
     return Positioned(
       bottom: 24,
@@ -50,9 +52,7 @@ class FloatingOperationMiniBox extends StatelessWidget {
         child: Container(
           width: 320,
           decoration: BoxDecoration(
-            color: isDark
-                ? const Color(0xEE1E1E22)
-                : const Color(0xEEF8F8FA),
+            color: fir.floatingSurface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: accentColor.withValues(alpha: 0.4),
@@ -60,7 +60,7 @@ class FloatingOperationMiniBox extends StatelessWidget {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.25),
+                color: fir.shadow,
                 blurRadius: 18,
                 spreadRadius: 2,
                 offset: const Offset(0, 6),
@@ -196,7 +196,7 @@ class FloatingOperationMiniBox extends StatelessWidget {
                         isPaused ? Icons.play_arrow : Icons.pause,
                         size: 20,
                         color: isPaused
-                            ? Colors.green.shade400
+                            ? fir.success
                             : theme.colorScheme.onSurfaceVariant,
                       ),
                       tooltip: isPaused ? 'Devam Et' : 'Durdur (Geçici)',
