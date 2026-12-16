@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -15,7 +16,6 @@ import '../../models/transfer_progress.dart';
 import '../../storage_provider.dart';
 
 class OneDriveProvider implements StorageProvider {
-
   @override
   final ConnectionProfile profile;
   final String? clientId;
@@ -23,11 +23,33 @@ class OneDriveProvider implements StorageProvider {
 
   oauth2.Client? _client;
 
+  /// Client for the pre-authenticated upload-session URL. Graph rejects the
+  /// OAuth header there, so this is a plain client, one per upload so that
+  /// closing it aborts the socket on cancel.
+  final http.Client Function() _uploadClientFactory;
+
   OneDriveProvider(
     this.profile, {
     this.clientId,
     OneDriveAuthorizer? authorize,
-  }) : _authorize = authorize ?? _defaultAuthorize;
+    @visibleForTesting http.Client Function()? uploadClientFactory,
+  }) : _authorize = authorize ?? _defaultAuthorize,
+       _uploadClientFactory = uploadClientFactory ?? http.Client.new;
+
+  /// Files up to this size use one simple PUT; larger ones an upload session.
+  @visibleForTesting
+  static int simpleUploadLimit = 4 * 1024 * 1024;
+
+  /// Upload-session chunk size; Graph requires a multiple of 320 KiB.
+  @visibleForTesting
+  static int uploadChunkSize = 32 * 320 * 1024; // 10 MiB
+
+  static const _uploadSliceSize = 64 * 1024;
+
+  /// Named stages of the upload's silent phases, so the UI shows what is
+  /// happening instead of a frozen percentage and a stale ETA.
+  static const preparingStageLabel = 'OneDrive yüklemesi hazırlanıyor';
+  static const finishingStageLabel = 'OneDrive yüklemeyi tamamlıyor';
 
   @override
   Future<void> connect() async {
@@ -392,49 +414,242 @@ class OneDriveProvider implements StorageProvider {
     CancelToken? cancelToken,
   }) async* {
     if (!isConnected) throw Exception('Not connected to OneDrive');
-    final bytes = <int>[];
+    TransferProgress cancelled(int sent) => TransferProgress(
+      operation: TransferOperation.write,
+      state: TransferState.cancelled,
+      bytesTransferred: sent,
+    );
+    // Progress counts only bytes handed to the network. Spooling the source
+    // to a temporary file (Graph needs the total size up front) is a named
+    // stage with no byte progress, so it cannot inflate speed or ETA.
+    yield TransferProgress(
+      operation: TransferOperation.write,
+      state: TransferState.inProgress,
+      stage: preparingStageLabel,
+    );
+    Directory? spoolDirectory;
+    var size = 0;
     try {
-      await for (final chunk in data) {
-        if (cancelToken?.isCancelled ?? false) {
-          yield TransferProgress(
-            operation: TransferOperation.write,
-            state: TransferState.cancelled,
-            bytesTransferred: bytes.length,
-          );
-          return;
+      spoolDirectory = await Directory.systemTemp.createTemp('fir-onedrive-');
+      final spool = File(p.join(spoolDirectory.path, 'upload'));
+      final sink = spool.openWrite();
+      try {
+        await for (final chunk in data) {
+          if (cancelToken?.isCancelled ?? false) break;
+          sink.add(chunk);
+          size += chunk.length;
         }
-        bytes.addAll(chunk);
-        yield TransferProgress(
-          operation: TransferOperation.write,
-          state: TransferState.inProgress,
-          bytesTransferred: bytes.length,
-        );
+      } finally {
+        await sink.close();
       }
-      final response = await _client!.put(
-        graphUriForPath(path, relationship: 'content'),
-        headers: {'Content-Type': 'application/octet-stream'},
-        body: bytes,
-      );
-      if (response.statusCode != 200 && response.statusCode != 201) {
-        debugPrint(
-          'OneDrive upload failed: status=${response.statusCode}, '
-          'path=$path, bytes=${bytes.length}, body=${response.body}',
+      if (cancelToken?.isCancelled ?? false) {
+        yield cancelled(0);
+        return;
+      }
+
+      if (size <= simpleUploadLimit) {
+        final response = await _client!.put(
+          graphUriForPath(path, relationship: 'content'),
+          headers: {'Content-Type': 'application/octet-stream'},
+          body: await spool.readAsBytes(),
         );
-        throw graphError(response.statusCode, response.body, 'upload');
+        if (response.statusCode != 200 && response.statusCode != 201) {
+          debugPrint(
+            'OneDrive upload failed: status=${response.statusCode}, '
+            'path=$path, bytes=$size, body=${response.body}',
+          );
+          throw graphError(response.statusCode, response.body, 'upload');
+        }
+      } else {
+        await for (final progress in _uploadInSession(
+          path,
+          spool,
+          size,
+          cancelToken,
+        )) {
+          yield progress;
+          if (progress.state == TransferState.cancelled) return;
+        }
       }
       yield TransferProgress(
         operation: TransferOperation.write,
         state: TransferState.completed,
-        bytesTransferred: bytes.length,
-        totalBytes: bytes.length,
+        bytesTransferred: size,
+        totalBytes: size,
       );
     } catch (e) {
       yield TransferProgress(
         operation: TransferOperation.write,
         state: TransferState.failed,
         error: _safeErrorMessage(e),
-        totalBytes: bytes.length,
+        totalBytes: size,
       );
+    } finally {
+      if (spoolDirectory != null && await spoolDirectory.exists()) {
+        await spoolDirectory.delete(recursive: true);
+      }
+    }
+  }
+
+  /// Sends [spool] through a Graph upload session, [uploadChunkSize] bytes per
+  /// request. Yields in-progress and, on cancel, cancelled events; throws a
+  /// [StorageException] on failure. The session is deleted unless it
+  /// completed, so a failed upload leaves nothing behind on OneDrive.
+  Stream<TransferProgress> _uploadInSession(
+    String path,
+    File spool,
+    int size,
+    CancelToken? cancelToken,
+  ) async* {
+    final sessionResponse = await _client!.post(
+      graphUriForPath(path, relationship: 'createUploadSession'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'item': {'@microsoft.graph.conflictBehavior': 'replace'},
+      }),
+    );
+    if (sessionResponse.statusCode != 200) {
+      throw graphError(
+        sessionResponse.statusCode,
+        sessionResponse.body,
+        'upload session',
+      );
+    }
+    final uploadUrl = Uri.parse(
+      (jsonDecode(sessionResponse.body) as Map<String, dynamic>)['uploadUrl']
+          as String,
+    );
+
+    final client = _uploadClientFactory();
+    void abort() => client.close();
+    cancelToken?.onCancel(abort);
+    final file = await spool.open();
+    var completed = false;
+    try {
+      var offset = 0;
+      while (offset < size) {
+        if (cancelToken?.isCancelled ?? false) {
+          yield TransferProgress(
+            operation: TransferOperation.write,
+            state: TransferState.cancelled,
+            bytesTransferred: offset,
+          );
+          return;
+        }
+        final end = offset + uploadChunkSize < size
+            ? offset + uploadChunkSize
+            : size;
+        final sent = StreamController<int>();
+        final request =
+            _UploadChunkRequest(uploadUrl, _readSlices(file, offset, end, sent))
+              ..contentLength = end - offset
+              ..headers['Content-Range'] = 'bytes $offset-${end - 1}/$size';
+        final responseFuture = client.send(request);
+        // Close the progress feed when the request ends without reading the
+        // whole body (network error, early server answer), or the loop below
+        // would wait for slices that never come.
+        void closeSent() {
+          if (!sent.isClosed) unawaited(sent.close());
+        }
+
+        unawaited(
+          responseFuture.then<void>(
+            (_) => closeSent(),
+            onError: (Object _) => closeSent(),
+          ),
+        );
+        await for (final bytesSent in sent.stream) {
+          final isLast = bytesSent == size;
+          yield TransferProgress(
+            operation: TransferOperation.write,
+            state: TransferState.inProgress,
+            bytesTransferred: bytesSent,
+            totalBytes: size,
+            stage: isLast ? finishingStageLabel : null,
+          );
+        }
+        final http.Response response;
+        try {
+          response = await http.Response.fromStream(await responseFuture);
+        } on Object {
+          if (cancelToken?.isCancelled ?? false) {
+            yield TransferProgress(
+              operation: TransferOperation.write,
+              state: TransferState.cancelled,
+              bytesTransferred: offset,
+            );
+            return;
+          }
+          throw StorageException(
+            'OneDrive yüklemesi sırasında bağlantı kesildi.',
+            code: StorageException.networkError,
+            path: path,
+          );
+        }
+        final status = response.statusCode;
+        final isFinal = end == size;
+        final accepted = isFinal
+            ? status == 200 || status == 201
+            : status == 202;
+        if (!accepted) {
+          throw graphError(status, response.body, 'upload');
+        }
+        offset = end;
+      }
+      completed = true;
+    } finally {
+      cancelToken?.removeOnCancel(abort);
+      await file.close();
+      client.close();
+      if (!completed) await _deleteUploadSession(uploadUrl);
+    }
+  }
+
+  /// Reads `[start, end)` of [file] in slices for one chunk request and
+  /// reports each slice to [sent] once the HTTP client asked for the next
+  /// one, i.e. once the previous slice went to the socket.
+  static Stream<List<int>> _readSlices(
+    RandomAccessFile file,
+    int start,
+    int end,
+    StreamController<int> sent,
+  ) async* {
+    try {
+      var position = start;
+      await file.setPosition(position);
+      while (position < end) {
+        final remaining = end - position;
+        final slice = await file.read(
+          remaining < _uploadSliceSize ? remaining : _uploadSliceSize,
+        );
+        if (slice.isEmpty) {
+          throw StateError('OneDrive upload source ended early.');
+        }
+        yield slice;
+        position += slice.length;
+        if (!sent.isClosed) sent.add(position);
+      }
+    } finally {
+      if (!sent.isClosed) unawaited(sent.close());
+    }
+  }
+
+  /// Best effort: an abandoned session expires on its own, so a failed
+  /// delete is only logged (status only, never the URL, which is a secret).
+  Future<void> _deleteUploadSession(Uri uploadUrl) async {
+    final client = _uploadClientFactory();
+    try {
+      final response = await client.delete(uploadUrl);
+      if (response.statusCode != 204 && response.statusCode != 404) {
+        debugPrint(
+          'OneDrive upload session delete failed: '
+          'status=${response.statusCode}',
+        );
+      }
+    } on Object catch (error) {
+      debugPrint('OneDrive upload session delete failed: ${error.runtimeType}');
+    } finally {
+      client.close();
     }
   }
 
@@ -590,8 +805,22 @@ class OneDriveProvider implements StorageProvider {
   }
 }
 
+/// One upload-session chunk whose body is pulled from [_body] as the socket
+/// accepts it, so progress follows the network instead of memory.
+class _UploadChunkRequest extends http.BaseRequest {
+  _UploadChunkRequest(Uri url, this._body) : super('PUT', url);
+
+  final Stream<List<int>> _body;
+
+  @override
+  http.ByteStream finalize() {
+    super.finalize();
+    return http.ByteStream(_body);
+  }
+}
+
 typedef OneDriveAuthorizer =
     Future<oauth2.Client> Function({
       required oauth2.AuthorizationCodeGrant grant,
-    required List<String> scopes,
-  });
+      required List<String> scopes,
+    });

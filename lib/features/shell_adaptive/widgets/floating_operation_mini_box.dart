@@ -174,7 +174,9 @@ class FloatingOperationMiniBox extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          if (progress.speed > 0 && !isPaused) ...[
+                          if (progress.speed > 0 &&
+                              !isPaused &&
+                              progress.stage == null) ...[
                             const SizedBox(height: 1),
                             Text(
                               '${filesize(progress.speed.round())}/s',

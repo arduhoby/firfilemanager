@@ -187,6 +187,53 @@ void main() {
     );
   });
 
+  // A transfer that stops moving bytes (a silent server phase) used to keep
+  // its last speed forever, so the UI showed a confident but false ETA.
+  test('TransferRateTracker drops to zero when no bytes move for a window', () {
+    final tracker = TransferRateTracker(window: const Duration(seconds: 3));
+    final start = DateTime.utc(2026, 1, 1);
+
+    tracker.addSample(0, timestamp: start);
+    expect(
+      tracker.addSample(
+        1_000_000,
+        timestamp: start.add(const Duration(seconds: 1)),
+      ),
+      1_000_000,
+    );
+    expect(
+      tracker.addSample(
+        1_000_000,
+        timestamp: start.add(const Duration(seconds: 2)),
+      ),
+      greaterThan(0),
+    );
+    expect(
+      tracker.addSample(
+        1_000_000,
+        timestamp: start.add(const Duration(seconds: 5)),
+      ),
+      0,
+    );
+  });
+
+  test('a named silent stage has no ETA, whatever the last speed was', () {
+    final moving = TransferProgress(
+      operation: TransferOperation.copy,
+      state: TransferState.inProgress,
+      bytesTransferred: 50,
+      totalBytes: 100,
+      overallBytesTransferred: 50,
+      overallTotalBytes: 100,
+      speed: 10,
+    );
+    expect(moving.estimatedRemaining, const Duration(seconds: 5));
+    expect(
+      moving.copyWith(stage: 'Hedef doğrulanıyor').estimatedRemaining,
+      isNull,
+    );
+  });
+
   test('TransferRateTracker smooths sudden rate changes', () {
     final tracker = TransferRateTracker(
       window: const Duration(seconds: 4),

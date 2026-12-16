@@ -266,9 +266,10 @@ class TransferProgress {
       .clamp(0, overallTotalBytes)
       .toInt();
 
-  /// ETA based on the current rolling transfer speed.
+  /// ETA based on the current rolling transfer speed. None during a named
+  /// [stage]: those phases move no bytes, so any figure would be invented.
   Duration? get estimatedRemaining {
-    if (speed <= 0 || overallRemainingBytes <= 0) return null;
+    if (stage != null || speed <= 0 || overallRemainingBytes <= 0) return null;
     return Duration(seconds: (overallRemainingBytes / speed).ceil());
   }
 
@@ -361,6 +362,12 @@ class TransferRateTracker {
     final first = _samples.first;
     final elapsed = now.difference(first.timestamp);
     final transferred = bytesTransferred - first.bytesTransferred;
+    // No bytes for a whole window: the transfer is not moving, so report no
+    // speed instead of the last one (which would keep a stale ETA alive).
+    if (transferred <= 0 && elapsed >= window) {
+      _smoothedSpeed = 0;
+      return 0;
+    }
     if (elapsed < minimumSampleDuration || transferred <= 0) {
       return _smoothedSpeed;
     }

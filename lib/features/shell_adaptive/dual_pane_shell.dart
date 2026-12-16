@@ -1175,7 +1175,13 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          l10n.progressSpeed(filesize(progress.speed.round())),
+                          // A named stage moves no bytes; the last speed
+                          // would be stale, so show none.
+                          progress.stage != null
+                              ? '—'
+                              : l10n.progressSpeed(
+                                  filesize(progress.speed.round()),
+                                ),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -1188,7 +1194,9 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          progress.estimatedRemaining == null
+                          progress.stage != null
+                              ? '—'
+                              : progress.estimatedRemaining == null
                               ? l10n.progressEtaCalculating
                               : l10n.progressEta(
                                   _formatEta(progress.estimatedRemaining!),
