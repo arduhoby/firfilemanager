@@ -1779,7 +1779,7 @@ class FileOperationsService extends _$FileOperationsService {
         debugPrint(
           'TRANSFER VERIFICATION FINISHED: target=$destEntryPath, '
           'elapsedMs=${verificationWatch.elapsedMilliseconds}, '
-          'verified=${verification?.isVerified ?? true}',
+          'verified=${verification?.isVerified ?? 'not-requested'}',
         );
         if (verification != null && !verification.isVerified) {
           verificationResult = verification.toTransferResult(

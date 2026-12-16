@@ -211,7 +211,11 @@ class SmbProvider implements StorageProvider, ContinuousProgressReporting {
     _isConnected = false;
     try {
       await _client?.close();
-    } catch (_) {}
+    } catch (error) {
+      // Disconnecting is best effort: the connection is dropped either way,
+      // but a failing close must leave a trace.
+      debugPrint('SMB DISCONNECT FAILED: ${_smbErrorMessage(error)}');
+    }
     _client = null;
 
     if (!_connectionController.isClosed) {
