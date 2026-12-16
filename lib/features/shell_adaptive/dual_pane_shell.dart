@@ -31,6 +31,7 @@ import 'file_operations_actions.dart';
 import 'file_panel.dart';
 import 'panel_layout.dart';
 import 'panel_controller.dart';
+import 'widgets/app_version_label.dart';
 import 'widgets/floating_operation_mini_box.dart';
 import 'widgets/progress_stage_text.dart';
 
@@ -313,6 +314,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                   ),
                 ],
               ),
+              const Positioned(right: 10, bottom: 6, child: AppVersionLabel()),
               Consumer(
                 builder: (context, ref, _) {
                   final progress = ref.watch(operationProgressProvider);

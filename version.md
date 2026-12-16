@@ -3,6 +3,27 @@
 > Kural: her oturum sürümün yama numarasını +1 büyütür. Görünür sürüm `pubspec.yaml`
 > içindedir ve **Ayarlar → Sürüm** satırında gösterilir.
 
+## v1.3.0 (2026-12-16) — Arayüz Yenileme
+
+**Sürücü ikonları:**
+- Her sürücü ve bağlantının ikonu ve rengi ayrı ayrı değiştirilebiliyor: sürücü çubuğunda veya kenar çubuğunda sağ tık → "İkonu değiştir". Seçim tek yerde saklanıyor; bir yerde değişince her yerde değişiyor.
+- Beş ayrı ve birbirini tutmayan ikon tanımı tek kaynakta (`lib/core/icons/item_icons.dart`) birleşti; yenisinin eklenmesini bir test engelliyor.
+
+**Tema:**
+- Material 3, Fir'in turkuaz ana rengiyle (açıkta `#00838F`, koyuda `#00E5FF`), Kar (açık) ve Kabuk (koyu) zeminlerle.
+- Arşiv işleri Reçine, başarı yeşil, o anki dosya çubuğu mavi. Kabuk, ilerleme paneli, küçük ilerleme kutusu ve sekme çubuğunda sabit renk kalmadı; bir test bunu koruyor. Renklerin zeminle kontrastı test ediliyor.
+
+**Yazı tipleri:**
+- Ayarlar → Yazı tipleri: menüler ve dosya listesi için ayrı yazı tipi ve 10–20 punto. Seçici, bilgisayarda yüklü fontları aranabilir listede, her adı kendi yazı tipiyle gösteriyor (macOS: NSFontManager; Windows: PowerShell; Linux: fc-list).
+- Varsayılan artık sistem yazı tipi (sabit `'SF Pro'` kaldırıldı). Dosya listesinde rakamlar eşit genişlikte; tarih sütunu bir tarihin sığacağı genişlikten daralmıyor.
+
+**Diğer:**
+- Sürüm numarası ana pencerenin sağ alt köşesinde görünüyor.
+
+**Testler:** ikon kaynağı, ikon ve yazı tipi ayarlarının kalıcılığı, ikon ve font seçicileri, tema kontrastı, renk ve ikon koruma testleri. Tam süit geçti.
+
+**Doğrulanmayan:** Windows ve Linux font listesi gerçek makinede denenmedi (yalnızca çıktı ayrıştırma testli). İlerleme panelinin renkleri gerçek bir işlem sırasında gözle kontrol edilmedi.
+
 ## v1.1.1 (2026-10-24) — Transfer Performansı Seansı
 
 **Hatalar (P0):**
