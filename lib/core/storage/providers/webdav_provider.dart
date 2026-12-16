@@ -42,6 +42,7 @@ class WebdavProvider implements StorageProvider, ParallelTransferCapable {
     required this.password,
     int Function()? chunkSizeBytes,
     bool Function()? splittingEnabled,
+    this.lockedRetryDelays = defaultLockedRetryDelays,
   }) : _chunkSizeBytes = chunkSizeBytes ?? (() => uploadPartSize),
        _splittingEnabled = splittingEnabled ?? (() => false);
 
@@ -52,6 +53,7 @@ class WebdavProvider implements StorageProvider, ParallelTransferCapable {
     required Client client,
     int chunkSize = uploadPartSize,
     bool splittingEnabled = true,
+    this.lockedRetryDelays = defaultLockedRetryDelays,
   }) : assert(chunkSize > 0),
        _chunkSizeBytes = (() => chunkSize),
        _splittingEnabled = (() => splittingEnabled),
@@ -492,7 +494,45 @@ try {
     }
   }
 
+  /// Waits before each retry of an upload the server answered 423 Locked
+  /// (webdav_client sends a MKCOL for the folder before every PUT, and a
+  /// server may hold the folder locked while another upload writes in it).
+  static const defaultLockedRetryDelays = [
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+  ];
+
+  final List<Duration> lockedRetryDelays;
+
   Future<void> _writeRemoteFile(
+    String localPath,
+    String remotePath, {
+    void Function(int count, int total)? onProgress,
+    dio.CancelToken? cancelToken,
+  }) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await _writeRemoteFileOnce(
+          localPath,
+          remotePath,
+          onProgress: onProgress,
+          cancelToken: cancelToken,
+        );
+      } on dio.DioException catch (error) {
+        final locked = error.response?.statusCode == 423;
+        if (!locked ||
+            attempt >= lockedRetryDelays.length ||
+            (cancelToken?.isCancelled ?? false)) {
+          rethrow;
+        }
+        await Future<void>.delayed(lockedRetryDelays[attempt]);
+      }
+    }
+  }
+
+  Future<void> _writeRemoteFileOnce(
     String localPath,
     String remotePath, {
     void Function(int count, int total)? onProgress,

@@ -67,6 +67,11 @@ class WebdavDiagnostic {
 
   String get userMessage {
     final status = httpStatus == null ? '' : ' HTTP $httpStatus.';
+    if (httpStatus == 423) {
+      return 'WebDAV $remoteHost:$remotePort — ${_stageLabel(stage)}: '
+          'sunucu klasörü kilitli tuttu, birkaç denemeden sonra da '
+          'açılmadı.$status';
+    }
     return 'WebDAV $remoteHost:$remotePort — ${_stageLabel(stage)}: '
         '${_failureLabel(failureClass)}.$status';
   }

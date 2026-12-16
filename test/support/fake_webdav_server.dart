@@ -4,14 +4,25 @@ import 'dart:convert';
 import 'dart:io';
 
 class FakeWebdavServer {
-  FakeWebdavServer({this.acceptMove = true, this.mkcolStatus = 201});
+  FakeWebdavServer({
+    this.acceptMove = true,
+    this.mkcolStatus = 201,
+    this.lockedMkcols = 0,
+  });
 
   final bool acceptMove;
 
   /// The answer to every MKCOL (folder creation), e.g. 409 when the parent
   /// folder is missing.
   final int mkcolStatus;
+
+  /// How many MKCOLs are answered 423 Locked first, as a server does while
+  /// another request holds the folder.
+  int lockedMkcols;
   final files = <String, List<int>>{};
+
+  /// Folders made with MKCOL, without a trailing slash.
+  final folders = <String>{};
   final requests = <String>[];
   var putBytes = 0;
   late HttpServer _server;
@@ -44,13 +55,23 @@ class FakeWebdavServer {
             request.response.statusCode = 201;
           }
         case 'MKCOL':
-          request.response.statusCode = mkcolStatus;
+          if (lockedMkcols > 0) {
+            lockedMkcols--;
+            request.response.statusCode = 423;
+          } else {
+            request.response.statusCode = mkcolStatus;
+            if (mkcolStatus == 201) {
+              folders.add(path.replaceAll(RegExp(r'/+$'), ''));
+            }
+          }
         case 'DELETE':
           files.remove(path);
           request.response.statusCode = 204;
         case 'PROPFIND':
           final isRoot = path == '/' || path.isEmpty;
-          if (!isRoot && !files.containsKey(path)) {
+          final folder = path.replaceAll(RegExp(r'/+$'), '');
+          final isFolder = isRoot || folders.contains(folder);
+          if (!isFolder && !files.containsKey(path)) {
             request.response.statusCode = 404;
             break;
           }
@@ -62,15 +83,19 @@ class FakeWebdavServer {
           request.response.write(
             '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">',
           );
-          if (isRoot) {
+          if (isFolder) {
             request.response.write(
-              '<d:response><d:href>/</d:href><d:propstat><d:prop>'
+              '<d:response><d:href>${htmlEscape.convert(isRoot ? '/' : '$folder/')}</d:href><d:propstat><d:prop>'
               '<d:resourcetype><d:collection/></d:resourcetype></d:prop>'
               '<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>',
             );
           }
           for (final item in files.entries) {
-            if (!isRoot && item.key != path) continue;
+            final listed =
+                isRoot ||
+                item.key == path ||
+                (isFolder && item.key.startsWith('$folder/'));
+            if (!listed) continue;
             request.response.write(
               '<d:response><d:href>${htmlEscape.convert(item.key)}</d:href>'
               '<d:propstat><d:prop><d:resourcetype/>'
