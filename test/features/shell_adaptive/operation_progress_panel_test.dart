@@ -124,6 +124,50 @@ void main() {
     );
   });
 
+  testWidgets('the panel keeps one height for the whole copy, so the '
+      'window above it does not jump from file to file', (tester) async {
+    TransferProgress step({
+      TransferPhase? phase,
+      int fileBytes = 50,
+      int fileTotal = 100,
+      double speed = 2048,
+      bool preparing = false,
+    }) => TransferProgress(
+      operation: TransferOperation.copy,
+      state: TransferState.inProgress,
+      bytesTransferred: fileBytes,
+      totalBytes: fileTotal,
+      overallBytesTransferred: 300,
+      overallTotalBytes: 1000,
+      filesTransferred: 3,
+      totalFiles: 12,
+      speed: speed,
+      phase: phase,
+      isPreparing: preparing,
+    );
+
+    final heights = <String, double>{};
+    final steps = {
+      'transfer': step(),
+      'between files (size not known yet)': step(fileBytes: 0, fileTotal: 0),
+      'server finishing': step(phase: TransferPhase.finishing),
+      'verifying': step(phase: TransferPhase.verifying),
+      'no speed yet': step(speed: 0),
+      'paused': step().copyWith(isPaused: true),
+    };
+    for (final entry in steps.entries) {
+      await show(tester, entry.value, route: route);
+      heights[entry.key] = tester
+          .getSize(find.byType(OperationProgressPanel))
+          .height;
+    }
+    expect(
+      heights.values.toSet(),
+      hasLength(1),
+      reason: 'heights per step: $heights',
+    );
+  });
+
   testWidgets('during the transfer the estimate is shown', (tester) async {
     await show(tester, copying(), route: route);
     expect(find.text('yaklaşık 1 dk 5 sn'), findsOneWidget);

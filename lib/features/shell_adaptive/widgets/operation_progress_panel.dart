@@ -455,17 +455,22 @@ class OperationProgressPanel extends StatelessWidget {
               ],
             ),
           ),
-          if (running &&
-              progress.totalFiles > 1 &&
-              progress.currentFileFraction != null &&
-              progress.currentPhase == TransferPhase.transferring) ...[
+          // The current file's bar keeps its place for the whole batch: it
+          // used to come and go between files, and every change of the
+          // panel's height made the file lists above it jump.
+          if (running && progress.totalFiles > 1) ...[
             const SizedBox(height: 6),
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(2),
                 child: LinearProgressIndicator(
-                  value: progress.currentFileFraction,
+                  // Full once the file's bytes are sent (the server or the
+                  // check takes over), empty before its size is known.
+                  value: switch (progress.currentPhase) {
+                    TransferPhase.finishing || TransferPhase.verifying => 1,
+                    _ => progress.currentFileFraction ?? 0,
+                  },
                   minHeight: 3,
                   color: fir.fileProgress,
                   backgroundColor: fir.progressTrack,
