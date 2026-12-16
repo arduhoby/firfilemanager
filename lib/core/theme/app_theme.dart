@@ -76,7 +76,6 @@ class AppTheme {
       splashFactory: NoSplash.splashFactory,
       highlightColor: Colors.transparent,
       visualDensity: VisualDensity.adaptivePlatformDensity,
-      fontFamily: 'SF Pro',
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,

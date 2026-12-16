@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../icons/item_icons.dart';
+import '../theme/app_fonts.dart';
 import '../theme/app_theme.dart';
 import '../database/app_database.dart';
 import '../persistence/app_preferences.dart';
@@ -29,6 +30,10 @@ const _kShowHiddenByDefaultKey = 'settings_show_hidden_by_default';
 const _kDefaultSortFieldKey = 'settings_default_sort_field';
 const _kDefaultSortAscendingKey = 'settings_default_sort_ascending';
 const _kItemIconsKey = 'settings_item_icons';
+const _kMenuFontFamilyKey = 'settings_menu_font_family';
+const _kMenuFontSizeKey = 'settings_menu_font_size';
+const _kPanelFontFamilyKey = 'settings_panel_font_family';
+const _kPanelFontSizeKey = 'settings_panel_font_size';
 
 /// Ensures every drive shortcut always has one visible representation.
 enum DriveDisplayMode { iconOnly, iconAndLabel, labelOnly }
@@ -189,6 +194,14 @@ class Settings extends _$Settings {
         }
       }
 
+      // Fonts: a null family means the system font (menu) or the menu font
+      // (panel). Sizes are body text points, clamped to the supported range.
+      final menuFontFamily = value(_kMenuFontFamilyKey, null) as String?;
+      final panelFontFamily = value(_kPanelFontFamilyKey, null) as String?;
+      double fontSize(String key) => AppFonts.clampSize(
+        (value(key, null) as num?)?.toDouble() ?? AppFonts.defaultSize,
+      );
+
       state = state.copyWith(
         themeMode: themeMode,
         locale: locale,
@@ -203,6 +216,10 @@ class Settings extends _$Settings {
         playAnimationSounds: playAnimationSounds,
         filePartSizeMb: filePartSizeMb,
         verifyCopies: verifyCopies,
+        menuFontFamily: menuFontFamily,
+        menuFontSize: fontSize(_kMenuFontSizeKey),
+        panelFontFamily: panelFontFamily,
+        panelFontSize: fontSize(_kPanelFontSizeKey),
         showHiddenByDefault: showHiddenByDefault,
         defaultSortFieldName: defaultSortFieldStr,
         defaultSortAscending: defaultSortAscending,
@@ -300,6 +317,37 @@ class Settings extends _$Settings {
     await _saveToDatabase(_kFilePartSizeMbKey, sizeMb);
   }
 
+  /// Font for menus, dialogs and the rest of the app; a null [family] is
+  /// the system font.
+  Future<void> setMenuFont({
+    required String? family,
+    required double size,
+  }) async {
+    final clamped = AppFonts.clampSize(size);
+    state = state.copyWith(
+      menuFontFamily: family,
+      clearMenuFontFamily: family == null,
+      menuFontSize: clamped,
+    );
+    await _saveToDatabase(_kMenuFontFamilyKey, family);
+    await _saveToDatabase(_kMenuFontSizeKey, clamped);
+  }
+
+  /// Font for the file lists; a null [family] follows the menu font.
+  Future<void> setPanelFont({
+    required String? family,
+    required double size,
+  }) async {
+    final clamped = AppFonts.clampSize(size);
+    state = state.copyWith(
+      panelFontFamily: family,
+      clearPanelFontFamily: family == null,
+      panelFontSize: clamped,
+    );
+    await _saveToDatabase(_kPanelFontFamilyKey, family);
+    await _saveToDatabase(_kPanelFontSizeKey, clamped);
+  }
+
   Future<void> setVerifyCopies(bool value) async {
     state = state.copyWith(verifyCopies: value);
     await _saveToDatabase(_kVerifyCopiesKey, value);
@@ -342,6 +390,10 @@ class SettingsState {
     this.playAnimationSounds = true,
     this.filePartSizeMb = 95,
     this.verifyCopies = false,
+    this.menuFontFamily,
+    this.menuFontSize = AppFonts.defaultSize,
+    this.panelFontFamily,
+    this.panelFontSize = AppFonts.defaultSize,
     this.showHiddenByDefault = false,
     this.defaultSortFieldName = 'name',
     this.defaultSortAscending = true,
@@ -363,6 +415,14 @@ class SettingsState {
   final bool playAnimationSounds;
   final int filePartSizeMb;
   final bool verifyCopies;
+
+  /// Menu font family; null is the system font.
+  final String? menuFontFamily;
+  final double menuFontSize;
+
+  /// File-list font family; null follows [menuFontFamily].
+  final String? panelFontFamily;
+  final double panelFontSize;
   final bool showHiddenByDefault;
   final String defaultSortFieldName;
   final bool defaultSortAscending;
@@ -390,6 +450,12 @@ class SettingsState {
     bool? playAnimationSounds,
     int? filePartSizeMb,
     bool? verifyCopies,
+    String? menuFontFamily,
+    bool clearMenuFontFamily = false,
+    double? menuFontSize,
+    String? panelFontFamily,
+    bool clearPanelFontFamily = false,
+    double? panelFontSize,
     bool? showHiddenByDefault,
     String? defaultSortFieldName,
     bool? defaultSortAscending,
@@ -412,6 +478,14 @@ class SettingsState {
       playAnimationSounds: playAnimationSounds ?? this.playAnimationSounds,
       filePartSizeMb: filePartSizeMb ?? this.filePartSizeMb,
       verifyCopies: verifyCopies ?? this.verifyCopies,
+      menuFontFamily: clearMenuFontFamily
+          ? null
+          : menuFontFamily ?? this.menuFontFamily,
+      menuFontSize: menuFontSize ?? this.menuFontSize,
+      panelFontFamily: clearPanelFontFamily
+          ? null
+          : panelFontFamily ?? this.panelFontFamily,
+      panelFontSize: panelFontSize ?? this.panelFontSize,
       showHiddenByDefault: showHiddenByDefault ?? this.showHiddenByDefault,
       defaultSortFieldName:
           defaultSortFieldName ?? this.defaultSortFieldName,

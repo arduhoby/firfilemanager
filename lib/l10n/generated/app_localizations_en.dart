@@ -749,4 +749,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get itemIconDefaultColor => 'Default colour';
+
+  @override
+  String get fontsSectionTitle => 'Fonts';
+
+  @override
+  String get fontMenuLabel => 'Menus';
+
+  @override
+  String get fontPanelLabel => 'File lists';
+
+  @override
+  String get fontMenuPickerTitle => 'Menu font';
+
+  @override
+  String get fontPanelPickerTitle => 'File list font';
+
+  @override
+  String get fontSystemDefault => 'System font';
+
+  @override
+  String get fontSameAsMenu => 'Same as menus';
+
+  @override
+  String get fontSearchHint => 'Search fonts';
+
+  @override
+  String get fontListUnavailable => 'Installed fonts could not be read';
+
+  @override
+  String get fontNoMatch => 'No matching font';
+
+  @override
+  String get fontSizeLabel => 'Size';
 }

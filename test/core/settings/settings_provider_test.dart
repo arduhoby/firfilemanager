@@ -164,4 +164,35 @@ void main() {
       'connection:a': const ItemIconChoice(iconId: 'dns'),
     });
   });
+
+  test('menu and panel fonts persist, and null restores the default', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final settings = container.read(settingsProvider.notifier);
+    await settings.loaded;
+
+    expect(container.read(settingsProvider).menuFontFamily, isNull);
+    expect(container.read(settingsProvider).menuFontSize, 14);
+    expect(container.read(settingsProvider).panelFontFamily, isNull);
+    expect(container.read(settingsProvider).panelFontSize, 14);
+
+    await settings.setMenuFont(family: 'Avenir', size: 15);
+    await settings.setPanelFont(family: 'Menlo', size: 30);
+
+    final reloaded = ProviderContainer();
+    addTearDown(reloaded.dispose);
+    await reloaded.read(settingsProvider.notifier).loaded;
+    final state = reloaded.read(settingsProvider);
+    expect(state.menuFontFamily, 'Avenir');
+    expect(state.menuFontSize, 15);
+    expect(state.panelFontFamily, 'Menlo');
+    expect(state.panelFontSize, 20, reason: 'sizes are clamped to 10-20');
+
+    await settings.setMenuFont(family: null, size: 14);
+    final again = ProviderContainer();
+    addTearDown(again.dispose);
+    await again.read(settingsProvider.notifier).loaded;
+    expect(again.read(settingsProvider).menuFontFamily, isNull);
+    expect(again.read(settingsProvider).panelFontFamily, 'Menlo');
+  });
 }

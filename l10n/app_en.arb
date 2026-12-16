@@ -534,5 +534,16 @@
   "itemIconNoMatch": "No matching icon",
   "itemIconReset": "Restore default",
   "itemIconColor": "Colour",
-  "itemIconDefaultColor": "Default colour"
+  "itemIconDefaultColor": "Default colour",
+  "fontsSectionTitle": "Fonts",
+  "fontMenuLabel": "Menus",
+  "fontPanelLabel": "File lists",
+  "fontMenuPickerTitle": "Menu font",
+  "fontPanelPickerTitle": "File list font",
+  "fontSystemDefault": "System font",
+  "fontSameAsMenu": "Same as menus",
+  "fontSearchHint": "Search fonts",
+  "fontListUnavailable": "Installed fonts could not be read",
+  "fontNoMatch": "No matching font",
+  "fontSizeLabel": "Size"
 }

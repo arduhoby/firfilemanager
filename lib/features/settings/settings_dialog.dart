@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'api_keys_dialog.dart';
 import 'connection_transfer_policy_section.dart';
+import 'font_settings_section.dart';
 
 final packageInfoProvider = FutureProvider<PackageInfo>(
   (ref) => PackageInfo.fromPlatform(),
@@ -178,6 +179,13 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                                         .setSinglePanelMode(val);
                                   },
                                 ),
+                                const Divider(),
+
+                                _CompactSectionTitle(
+                                  icon: Icons.text_fields_rounded,
+                                  label: l10n.fontsSectionTitle,
+                                ),
+                                const FontSettingsSection(),
                                 const Divider(),
 
                                 const _CompactSectionTitle(

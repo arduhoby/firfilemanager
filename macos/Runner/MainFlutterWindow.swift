@@ -88,6 +88,18 @@ class MainFlutterWindow: NSWindow {
       }
     }
 
+    let fontsChannel = FlutterMethodChannel(
+      name: "fir_file_manager/fonts",
+      binaryMessenger: flutterViewController.engine.binaryMessenger
+    )
+    fontsChannel.setMethodCallHandler { call, result in
+      guard call.method == "families" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(NSFontManager.shared.availableFontFamilies)
+    }
+
     super.awakeFromNib()
   }
 

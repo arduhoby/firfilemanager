@@ -6,6 +6,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'core/router/app_router.dart';
 import 'core/platform/startup_storage_permissions.dart';
 import 'core/settings/settings_provider.dart';
+import 'core/theme/app_fonts.dart';
 import 'core/theme/app_theme.dart';
 import 'features/file_operations/sync_job_models.dart';
 import 'features/file_operations/sync_job_runner.dart';
@@ -124,8 +125,16 @@ class FirFileManagerApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
 
       // Theme
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
+      theme: AppFonts.applyMenu(
+        AppTheme.light,
+        family: settings.menuFontFamily,
+        size: settings.menuFontSize,
+      ),
+      darkTheme: AppFonts.applyMenu(
+        AppTheme.dark,
+        family: settings.menuFontFamily,
+        size: settings.menuFontSize,
+      ),
       themeMode: settings.flutterThemeMode,
 
       // Localization

@@ -349,5 +349,16 @@
   "itemIconNoMatch": "Eşleşen ikon yok",
   "itemIconReset": "Varsayılana dön",
   "itemIconColor": "Renk",
-  "itemIconDefaultColor": "Varsayılan renk"
+  "itemIconDefaultColor": "Varsayılan renk",
+  "fontsSectionTitle": "Yazı tipleri",
+  "fontMenuLabel": "Menü",
+  "fontPanelLabel": "Panel içi",
+  "fontMenuPickerTitle": "Menü yazı tipi",
+  "fontPanelPickerTitle": "Panel yazı tipi",
+  "fontSystemDefault": "Sistem yazı tipi",
+  "fontSameAsMenu": "Menü yazı tipiyle aynı",
+  "fontSearchHint": "Yazı tipi ara",
+  "fontListUnavailable": "Yüklü yazı tipleri okunamadı",
+  "fontNoMatch": "Eşleşen yazı tipi yok",
+  "fontSizeLabel": "Boyut"
 }

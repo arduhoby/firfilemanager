@@ -1429,6 +1429,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Default colour'**
   String get itemIconDefaultColor;
+
+  /// No description provided for @fontsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fonts'**
+  String get fontsSectionTitle;
+
+  /// No description provided for @fontMenuLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Menus'**
+  String get fontMenuLabel;
+
+  /// No description provided for @fontPanelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'File lists'**
+  String get fontPanelLabel;
+
+  /// No description provided for @fontMenuPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Menu font'**
+  String get fontMenuPickerTitle;
+
+  /// No description provided for @fontPanelPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'File list font'**
+  String get fontPanelPickerTitle;
+
+  /// No description provided for @fontSystemDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'System font'**
+  String get fontSystemDefault;
+
+  /// No description provided for @fontSameAsMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as menus'**
+  String get fontSameAsMenu;
+
+  /// No description provided for @fontSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search fonts'**
+  String get fontSearchHint;
+
+  /// No description provided for @fontListUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed fonts could not be read'**
+  String get fontListUnavailable;
+
+  /// No description provided for @fontNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching font'**
+  String get fontNoMatch;
+
+  /// No description provided for @fontSizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get fontSizeLabel;
 }
 
 class _AppLocalizationsDelegate

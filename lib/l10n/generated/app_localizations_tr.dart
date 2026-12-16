@@ -749,4 +749,37 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get itemIconDefaultColor => 'Varsayılan renk';
+
+  @override
+  String get fontsSectionTitle => 'Yazı tipleri';
+
+  @override
+  String get fontMenuLabel => 'Menü';
+
+  @override
+  String get fontPanelLabel => 'Panel içi';
+
+  @override
+  String get fontMenuPickerTitle => 'Menü yazı tipi';
+
+  @override
+  String get fontPanelPickerTitle => 'Panel yazı tipi';
+
+  @override
+  String get fontSystemDefault => 'Sistem yazı tipi';
+
+  @override
+  String get fontSameAsMenu => 'Menü yazı tipiyle aynı';
+
+  @override
+  String get fontSearchHint => 'Yazı tipi ara';
+
+  @override
+  String get fontListUnavailable => 'Yüklü yazı tipleri okunamadı';
+
+  @override
+  String get fontNoMatch => 'Eşleşen yazı tipi yok';
+
+  @override
+  String get fontSizeLabel => 'Boyut';
 }

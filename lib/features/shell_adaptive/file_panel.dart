@@ -16,6 +16,7 @@ import '../../core/storage/inventory/folder_properties_service.dart';
 import '../../core/storage/permissions/permission_recovery.dart';
 import '../../core/storage/storage_provider.dart';
 import '../../core/platform/native_file_info_service.dart';
+import '../../core/theme/app_fonts.dart';
 import '../../core/theme/glass_container.dart';
 import '../../widgets/cascade_menu/cascade_menu.dart';
 import '../../core/storage/models/transfer_progress.dart';
@@ -41,6 +42,23 @@ import 'panel_storage_provider.dart';
 import 'panel_tabs_bar.dart';
 
 /// Data class for drag-and-drop between panels
+/// The narrowest the date column may be: one full date in [style], plus a
+/// little room. The user can widen the column, but not shrink it below this,
+/// so a larger panel font or a wider system font never wraps the date.
+@visibleForTesting
+double fileDateColumnMinWidth(TextStyle? style, TextScaler textScaler) {
+  final painter = TextPainter(
+    // Digits are tabular in the panel font, so zeros measure every date.
+    text: TextSpan(text: '00.00.0000 00:00', style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: textScaler,
+    maxLines: 1,
+  )..layout();
+  final width = painter.width.ceilToDouble() + 4;
+  painter.dispose();
+  return width;
+}
+
 class PanelDragData {
   final PanelId sourceSide;
   final List<FileEntry> entries;
@@ -66,6 +84,22 @@ class _FilePanelState extends ConsumerState<FilePanel> {
   late TextEditingController _addressController;
   double _sizeColWidth = 72;
   double _dateColWidth = 110;
+
+  /// [_dateColWidth], widened when the panel font needs more room.
+  double _effectiveDateColWidth(BuildContext context) {
+    final settings = ref.watch(settingsProvider);
+    final panelTheme = AppFonts.applyPanel(
+      Theme.of(context),
+      family: settings.panelFontFamily,
+      size: settings.panelFontSize,
+    );
+    final minWidth = fileDateColumnMinWidth(
+      panelTheme.textTheme.bodySmall,
+      MediaQuery.textScalerOf(context),
+    );
+    return _dateColWidth < minWidth ? minWidth : _dateColWidth;
+  }
+
   late TextEditingController _searchController;
 
   String? _lastPath;
@@ -1375,7 +1409,7 @@ class _FilePanelState extends ConsumerState<FilePanel> {
               // Date column - only when wide enough
               if (showDate)
                 SizedBox(
-                  width: _dateColWidth,
+                  width: _effectiveDateColWidth(context),
                   child: headerCell(
                     l10n.sortByDate,
                     SortField.date,
@@ -1452,6 +1486,8 @@ class _FilePanelState extends ConsumerState<FilePanel> {
     gen.AppLocalizations l10n,
     PanelState state,
   ) {
+    final panelFonts = ref.watch(settingsProvider);
+    final dateColWidth = _effectiveDateColWidth(context);
     return DragTarget<PanelDragData>(
       onWillAcceptWithDetails: (details) {
         return PanelDragPolicy.resolveTarget(
@@ -1477,49 +1513,61 @@ class _FilePanelState extends ConsumerState<FilePanel> {
           color: isDropTarget
               ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
               : null,
-          child: Scrollbar(
-            controller: _scrollController,
-            thumbVisibility: true,
-            interactive: true,
-            child: ListView.builder(
+          // The file list draws in the user's panel font; everything around
+          // it keeps the menu font.
+          child: Theme(
+            data: AppFonts.applyPanel(
+              Theme.of(context),
+              family: panelFonts.panelFontFamily,
+              size: panelFonts.panelFontSize,
+            ),
+            child: Scrollbar(
               controller: _scrollController,
-              physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: state.activeTab.entries.length,
-              itemBuilder: (context, index) {
-                final entry = state.activeTab.entries[index];
-                final isSelected = state.activeTab.selectedPaths.contains(
-                  entry.path,
-                );
+              thumbVisibility: true,
+              interactive: true,
+              child: ListView.builder(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                itemCount: state.activeTab.entries.length,
+                itemBuilder: (context, index) {
+                  final entry = state.activeTab.entries[index];
+                  final isSelected = state.activeTab.selectedPaths.contains(
+                    entry.path,
+                  );
 
-                final isEditing = entry.path == _editingEntryPath;
+                  final isEditing = entry.path == _editingEntryPath;
 
-                final calculatedSize = _calculatedSizes[entry.path];
-                final isCalculating = _sizeScanTokens.containsKey(entry.path);
+                  final calculatedSize = _calculatedSizes[entry.path];
+                  final isCalculating = _sizeScanTokens.containsKey(entry.path);
 
-                return _FileListTile(
-                  entry: entry,
-                  isSelected: isSelected,
-                  isActivePanel: _isActive,
-                  side: widget.side,
-                  panelState: state,
-                  sizeColWidth: _sizeColWidth,
-                  dateColWidth: _dateColWidth,
-                  calculatedSize: calculatedSize,
-                  isCalculating: isCalculating,
-                  isEditing: isEditing,
-                  renameController: isEditing ? _renameController : null,
-                  renameFocusNode: isEditing ? _renameFocusNode : null,
-                  onRenameSubmitted: isEditing ? (_) => _commitRename() : null,
-                  onTap: ({isControl = false, isShift = false}) => _onEntryTap(
-                    entry,
-                    isControlPressed: isControl,
-                    isShiftPressed: isShift,
-                  ),
-                  onDoubleTap: () => _onEntryDoubleTap(entry),
-                  onSecondaryTap: (position) =>
-                      _onEntrySecondaryTap(entry, position),
-                );
-              },
+                  return _FileListTile(
+                    entry: entry,
+                    isSelected: isSelected,
+                    isActivePanel: _isActive,
+                    side: widget.side,
+                    panelState: state,
+                    sizeColWidth: _sizeColWidth,
+                    dateColWidth: dateColWidth,
+                    calculatedSize: calculatedSize,
+                    isCalculating: isCalculating,
+                    isEditing: isEditing,
+                    renameController: isEditing ? _renameController : null,
+                    renameFocusNode: isEditing ? _renameFocusNode : null,
+                    onRenameSubmitted: isEditing
+                        ? (_) => _commitRename()
+                        : null,
+                    onTap: ({isControl = false, isShift = false}) =>
+                        _onEntryTap(
+                          entry,
+                          isControlPressed: isControl,
+                          isShiftPressed: isShift,
+                        ),
+                    onDoubleTap: () => _onEntryDoubleTap(entry),
+                    onSecondaryTap: (position) =>
+                        _onEntrySecondaryTap(entry, position),
+                  );
+                },
+              ),
             ),
           ),
         );
