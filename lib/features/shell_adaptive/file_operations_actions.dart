@@ -36,6 +36,7 @@ import '../../core/settings/settings_provider.dart';
 import '../file_operations/file_chunk_service.dart';
 import '../file_operations/mac_app_picker_dialog.dart';
 import 'flying_file_animation.dart';
+import 'widgets/transfer_destination_dialog.dart';
 
 part 'file_operations_actions.g.dart';
 
@@ -990,83 +991,12 @@ class FileOperationsActions extends _$FileOperationsActions {
     String title,
     String buttonLabel,
     String initialDestPath,
-  ) async {
-    final l10n = gen.AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: initialDestPath);
-    final theme = Theme.of(context);
-
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(
-              Icons.drive_file_move_outline,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            Text(title),
-          ],
-        ),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Destination Path:',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                style: theme.textTheme.bodyMedium,
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.5),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
-                  prefixIcon: const Icon(Icons.folder_open, size: 20),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Please review the destination path before proceeding.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            icon: const Icon(Icons.check, size: 18),
-            label: Text(buttonLabel),
-          ),
-        ],
-      ),
-    );
-
-    controller.dispose();
-    return result;
-  }
+  ) => showTransferDestinationDialog(
+    context,
+    title: title,
+    buttonLabel: buttonLabel,
+    initialDestPath: initialDestPath,
+  );
 
   /// Synchronize one source panel to every selected target panel.
   Future<void> syncPanels(BuildContext context, PanelId sourceSide) async {
