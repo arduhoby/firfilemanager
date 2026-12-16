@@ -1459,13 +1459,35 @@ try {
     try {
       await _client!.mkdir(path);
     } catch (e) {
-      throw StorageException(
-        'WebDAV mkdir failed: $e',
-        code: StorageException.networkError,
-        path: path,
-        cause: e,
-      );
+      throw _mkdirFailure(e, path);
     }
+  }
+
+  /// What a failed MKCOL means, in the user's words. The raw transport text
+  /// stays in [StorageException.cause]; it never reaches the message.
+  static StorageException _mkdirFailure(Object error, String path) {
+    final status = error is dio.DioException
+        ? error.response?.statusCode
+        : null;
+    final (code, message) = switch (status) {
+      409 => (StorageException.notFound, 'Üst klasör sunucuda yok'),
+      401 || 403 => (
+        StorageException.accessDenied,
+        'Sunucu klasör oluşturmaya izin vermedi (HTTP $status)',
+      ),
+      final int status => (
+        StorageException.networkError,
+        'Sunucu klasörü oluşturamadı (HTTP $status)',
+      ),
+      null => switch (_classifyWebdavError(error)) {
+        StorageException.timeout => (
+          StorageException.timeout,
+          'Sunucu zamanında yanıt vermedi',
+        ),
+        final other => (other, 'Sunucuya ulaşılamadı'),
+      },
+    };
+    return StorageException(message, code: code, path: path, cause: error);
   }
 
   @override

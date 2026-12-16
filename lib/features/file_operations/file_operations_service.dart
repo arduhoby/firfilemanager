@@ -669,20 +669,26 @@ class FileOperationsService extends _$FileOperationsService {
     TransferProgress? terminalUpdate;
     Object? walkError;
     var feedDone = false;
-    // Directory creation is serialized (a nested file must never be copied
-    // before its parent exists) but runs alongside leaf copies.
+    // Directory creation is serialized and runs alongside the copies, but a
+    // leaf starts only after every directory queued before it exists (a
+    // remote target refuses a file whose folder is missing). A directory that
+    // cannot be created stops the copy with its own reason: leaves under it
+    // would only fail with a misleading "not found".
     var directoryWork = Future<void>.value();
+    Object? directoryError;
     void ensureDirectory(String relativePath) {
       if (relativePath.isEmpty) return;
-      directoryWork = directoryWork
-          .then((_) async {
-            if (cancelToken.isCancelled) return;
-            final target = destProvider.joinPath(destRoot, relativePath);
-            if (!await destProvider.exists(target)) {
-              await destProvider.mkdir(target);
-            }
-          })
-          .catchError((Object _) {});
+      directoryWork = directoryWork.then((_) async {
+        if (cancelToken.isCancelled || directoryError != null) return;
+        final target = destProvider.joinPath(destRoot, relativePath);
+        try {
+          if (!await destProvider.exists(target)) {
+            await destProvider.mkdir(target);
+          }
+        } catch (error) {
+          directoryError = error;
+        }
+      });
     }
 
     void drainNewDirectories(int from) {
@@ -730,6 +736,8 @@ class FileOperationsService extends _$FileOperationsService {
               continue;
             }
             final file = pending.removeFirst();
+            await directoryWork;
+            if (directoryError != null) return;
             final terminal = await _copyStreamedLeaf(
               sourceProvider: sourceProvider,
               destProvider: destProvider,
@@ -750,6 +758,17 @@ class FileOperationsService extends _$FileOperationsService {
           for (var index = 0; index < workerCount; index++) worker(),
         ]);
         await directoryWork;
+        final failedDirectory = directoryError;
+        if (terminalUpdate == null && failedDirectory != null) {
+          terminalUpdate = TransferProgress(
+            operation: TransferOperation.copy,
+            state: TransferState.failed,
+            error: failedDirectory is StorageException
+                ? 'Klasör oluşturulamadı: ${failedDirectory.message}'
+                      '${failedDirectory.path == null ? '' : ' (${failedDirectory.path})'}'
+                : 'Klasör oluşturulamadı: $failedDirectory',
+          );
+        }
         if (terminalUpdate == null && walkError != null) {
           terminalUpdate = TransferProgress(
             operation: TransferOperation.copy,

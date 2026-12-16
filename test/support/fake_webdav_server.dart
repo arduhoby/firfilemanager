@@ -4,9 +4,13 @@ import 'dart:convert';
 import 'dart:io';
 
 class FakeWebdavServer {
-  FakeWebdavServer({this.acceptMove = true});
+  FakeWebdavServer({this.acceptMove = true, this.mkcolStatus = 201});
 
   final bool acceptMove;
+
+  /// The answer to every MKCOL (folder creation), e.g. 409 when the parent
+  /// folder is missing.
+  final int mkcolStatus;
   final files = <String, List<int>>{};
   final requests = <String>[];
   var putBytes = 0;
@@ -39,6 +43,8 @@ class FakeWebdavServer {
             files[destination] = files.remove(path)!;
             request.response.statusCode = 201;
           }
+        case 'MKCOL':
+          request.response.statusCode = mkcolStatus;
         case 'DELETE':
           files.remove(path);
           request.response.statusCode = 204;
