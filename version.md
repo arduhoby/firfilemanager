@@ -3,6 +3,19 @@
 > Kural: her oturum sürümün yama numarasını +1 büyütür. Görünür sürüm `pubspec.yaml`
 > içindedir ve **Ayarlar → Sürüm** satırında gösterilir.
 
+## v1.3.1 (2026-12-16) — Kopyalama Hataları
+
+**Hatalar:**
+- Klasör kopyasında dosyalar, klasörleri oluşmadan gönderilmeye başlıyordu; artık önce klasörler hazırlanıyor. Klasör oluşturulamazsa kopya gerçek nedenle duruyor ("Klasör oluşturulamadı: …").
+- WebDAV klasör hataları ham sunucu metni yerine anlaşılır mesajla gösteriliyor (üst klasör yok, yetki yok, sunucu hatası, zaman aşımı, sunucuya ulaşılamadı).
+- WebDAV sunucusu klasörü bir anlığına kilitli tutunca (HTTP 423) kopya duruyordu; artık 0,5–1–2–4 saniye arayla yeniden deneniyor. Kilit açılmazsa "sunucu klasörü kilitli tuttu" mesajıyla duruyor.
+- Kopyalama sırasında ilerleme panelinin yüksekliği değişip alt kısım titriyordu; panel artık sabit yükseklikte.
+- Doğrulama kapalıyken log "verified=true" yazıyordu; artık "verified=not-requested". SMB bağlantısı kapanırken çıkan hata sessizce yutulmuyor, loga yazılıyor.
+
+**Testler:** klasör hazırlama sırası, WebDAV klasör hataları, 423 yeniden denemesi, panel yüksekliği, doğrulama logu ve SMB kapanış hatası. Tam süit geçti.
+
+**Doğrulanmayan:** 423 yeniden denemesi ve klasör hataları yalnızca sahte sunucuyla test edildi, gerçek sunucuyla değil.
+
 ## v1.3.0 (2026-12-16) — Arayüz Yenileme
 
 **Sürücü ikonları:**
