@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/icons/item_icons.dart';
 import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/storage_provider.dart';
 import '../../core/storage/storage_provider_service.dart';
@@ -48,17 +49,6 @@ class _ConnectionDialogState extends ConsumerState<ConnectionDialog> {
     ConnectionType.dropbox => 'Dropbox',
     ConnectionType.nextcloud => 'Nextcloud',
     ConnectionType.local => 'Yerel',
-  };
-
-  IconData _typeIcon(ConnectionType type) => switch (type) {
-    ConnectionType.sftp => Icons.terminal_rounded,
-    ConnectionType.ftp || ConnectionType.ftps => Icons.folder_shared_rounded,
-    ConnectionType.webdav || ConnectionType.nextcloud => Icons.cloud_outlined,
-    ConnectionType.smb => Icons.dns_rounded,
-    ConnectionType.gdrive => Icons.add_to_drive_rounded,
-    ConnectionType.onedrive => Icons.cloud_circle_rounded,
-    ConnectionType.dropbox => Icons.inventory_2_outlined,
-    ConnectionType.local => Icons.computer_outlined,
   };
 
   @override
@@ -360,7 +350,7 @@ class _ConnectionDialogState extends ConsumerState<ConnectionDialog> {
                 children: types
                     .map(
                       (type) => _ConnectionTypeChoice(
-                        icon: _typeIcon(type),
+                        icon: ItemIconDefaults.connection(type).icon,
                         label: _typeLabel(type),
                         selected: type == _selectedType,
                         onTap: () => _selectType(type),

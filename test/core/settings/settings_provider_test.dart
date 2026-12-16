@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fir_file_manager/core/database/app_database.dart';
+import 'package:fir_file_manager/core/icons/item_icons.dart';
 import 'package:fir_file_manager/core/persistence/app_preferences.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:flutter/services.dart';
@@ -118,5 +119,49 @@ void main() {
       (await db.getSetting('settings_folder_colors_map'))?.valueJson,
       '[]',
     );
+  });
+
+  // One stored icon per item: the drive bar and the sidebar both read it,
+  // so changing it in one place changes it in the other.
+  test('item icons persist per item and reset to the default', () async {
+    const choice = ItemIconChoice(iconId: 'router', colorValue: 0xFF2E6B57);
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final settings = container.read(settingsProvider.notifier);
+    await settings.loaded;
+    await settings.setItemIcon('connection:raspi', choice);
+    await settings.setItemIcon('local:/', const ItemIconChoice(iconId: 'home'));
+
+    final reloaded = ProviderContainer();
+    addTearDown(reloaded.dispose);
+    await reloaded.read(settingsProvider.notifier).loaded;
+    expect(reloaded.read(settingsProvider).itemIcons, {
+      'connection:raspi': choice,
+      'local:/': const ItemIconChoice(iconId: 'home'),
+    });
+
+    await settings.setItemIcon('connection:raspi', null);
+    expect(container.read(settingsProvider).itemIcons.keys, ['local:/']);
+
+    final again = ProviderContainer();
+    addTearDown(again.dispose);
+    await again.read(settingsProvider.notifier).loaded;
+    expect(again.read(settingsProvider).itemIcons.keys, ['local:/']);
+  });
+
+  test('a malformed stored icon entry is skipped, the rest load', () async {
+    final db = await AppDatabase.getInstance();
+    await db.setSetting(
+      'settings_item_icons',
+      '{"connection:a":{"icon":"dns"},"connection:b":"bozuk","local:/":{}}',
+    );
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await container.read(settingsProvider.notifier).loaded;
+    expect(container.read(settingsProvider).itemIcons, {
+      'connection:a': const ItemIconChoice(iconId: 'dns'),
+    });
   });
 }

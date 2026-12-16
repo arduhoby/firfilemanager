@@ -1393,6 +1393,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not started'**
   String get multiSyncSkipped;
+
+  /// No description provided for @itemIconChangeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change icon'**
+  String get itemIconChangeAction;
+
+  /// No description provided for @itemIconSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search icons'**
+  String get itemIconSearchHint;
+
+  /// No description provided for @itemIconNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching icon'**
+  String get itemIconNoMatch;
+
+  /// No description provided for @itemIconReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default'**
+  String get itemIconReset;
+
+  /// No description provided for @itemIconColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get itemIconColor;
+
+  /// No description provided for @itemIconDefaultColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Default colour'**
+  String get itemIconDefaultColor;
 }
 
 class _AppLocalizationsDelegate

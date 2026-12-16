@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/storage/models/connection_profile.dart';
+import '../../core/icons/item_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../core/storage/storage_provider.dart';
 import '../../core/storage/storage_provider_service.dart';
 import '../../core/platform/volume_service.dart';
@@ -14,6 +15,7 @@ import '../connections/connection_repository.dart';
 import '../connections/connection_dialog.dart';
 import '../file_operations/file_operations_state.dart';
 import '../file_operations/file_open_service.dart';
+import '../settings/item_icon_picker_dialog.dart';
 import 'panel_controller.dart';
 import '../../widgets/cascade_menu/cascade_menu.dart';
 
@@ -83,7 +85,7 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
         id: 'local',
         path: homePath,
         name: 'Home',
-        icon: Icons.home_filled,
+        icon: ItemIconDefaults.home,
         isLocal: true,
       ),
     );
@@ -130,7 +132,7 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
                 id: 'local',
                 path: entity.path,
                 name: displayName,
-                icon: Icons.storage,
+                icon: ItemIconDefaults.volume,
                 isLocal: true,
               ),
             );
@@ -148,7 +150,7 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
                       id: 'local',
                       path: mount.path,
                       name: mount.path.split('/').last,
-                      icon: Icons.storage,
+                      icon: ItemIconDefaults.volume,
                       isLocal: true,
                     ),
                   );
@@ -159,7 +161,7 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
                     id: 'local',
                     path: userDir.path,
                     name: userDir.path.split('/').last,
-                    icon: Icons.storage,
+                    icon: ItemIconDefaults.volume,
                     isLocal: true,
                   ),
                 );
@@ -169,11 +171,11 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
         }
         // Root
         drives.add(
-          const _DriveItem(
+          _DriveItem(
             id: 'local',
             path: '/',
             name: 'Root',
-            icon: Icons.computer,
+            icon: ItemIconDefaults.computer,
             isLocal: true,
           ),
         );
@@ -188,7 +190,7 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
                 id: 'local',
                 path: path,
                 name: '$letter:',
-                icon: Icons.storage,
+                icon: ItemIconDefaults.volume,
                 isLocal: true,
               ),
             );
@@ -233,10 +235,12 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
           id: profile.id,
           path: '/',
           name: profile.name,
-          icon: _getIconForType(profile.type),
-          color: isConn
-              ? _getColorForType(profile.type, theme)
-              : theme.disabledColor,
+          icon: ItemIconDefaults.connection(profile.type),
+          color: ItemIconDefaults.connectionColor(
+            profile.type,
+            theme.colorScheme,
+          ),
+          disabled: !isConn,
           isLocal: false,
         ),
       );
@@ -271,9 +275,20 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
                   DriveDisplayMode.iconAndLabel => 68.0,
                   DriveDisplayMode.labelOnly => 56.0,
                 };
+                final resolvedIcon = resolveItemIcon(
+                  settings.itemIcons,
+                  item.isLocal
+                      ? ItemIconKeys.local(item.path)
+                      : ItemIconKeys.connection(item.id),
+                  fallback: item.icon,
+                  fallbackColor:
+                      item.color ?? theme.colorScheme.onSurfaceVariant,
+                );
                 final foregroundColor = isSelected
                     ? theme.colorScheme.onPrimaryContainer
-                    : (item.color ?? theme.colorScheme.onSurfaceVariant);
+                    : (item.disabled
+                          ? theme.disabledColor
+                          : resolvedIcon.color);
 
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 1.5),
@@ -402,7 +417,7 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
-                                        item.icon,
+                                        resolvedIcon.icon,
                                         size: 15,
                                         color: foregroundColor,
                                       ),
@@ -426,7 +441,7 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
                                   )
                                 : showIcon
                                 ? Icon(
-                                    item.icon,
+                                    resolvedIcon.icon,
                                     size: 16,
                                     color: foregroundColor,
                                   )
@@ -533,6 +548,16 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
               ],
             ),
           ),
+          PopupMenuItem(
+            value: 'icon',
+            child: Row(
+              children: [
+                const Icon(Icons.palette_outlined, size: 18),
+                const SizedBox(width: 8),
+                Text(AppLocalizations.of(context)!.itemIconChangeAction),
+              ],
+            ),
+          ),
           const PopupMenuItem(
             value: 'delete',
             child: Row(
@@ -561,6 +586,18 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
           await showDialog(
             context: context,
             builder: (_) => ConnectionDialog(existingProfile: profile),
+          );
+        } else if (value == 'icon') {
+          await changeItemIcon(
+            context,
+            ref,
+            key: ItemIconKeys.connection(profile.id),
+            itemName: profile.name,
+            defaultIcon: ItemIconDefaults.connection(profile.type),
+            defaultColor: ItemIconDefaults.connectionColor(
+              profile.type,
+              Theme.of(context).colorScheme,
+            ),
           );
         } else if (value == 'delete') {
           if (!context.mounted) return;
@@ -613,7 +650,7 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
     Offset globalPosition,
     _DriveItem item,
   ) {
-    if (!VolumeService.canEject(item.path)) return;
+    final canEject = VolumeService.canEject(item.path);
 
     unawaited(
       showMenu<String>(
@@ -624,19 +661,41 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
           globalPosition.dx + 1,
           globalPosition.dy + 1,
         ),
-        items: const [
+        items: [
           PopupMenuItem(
-            value: 'eject',
+            value: 'icon',
             child: Row(
               children: [
-                Icon(Icons.eject, size: 18),
-                SizedBox(width: 8),
-                Text('Eject / Unmount'),
+                const Icon(Icons.palette_outlined, size: 18),
+                const SizedBox(width: 8),
+                Text(AppLocalizations.of(context)!.itemIconChangeAction),
               ],
             ),
           ),
+          if (canEject)
+            const PopupMenuItem(
+              value: 'eject',
+              child: Row(
+                children: [
+                  Icon(Icons.eject, size: 18),
+                  SizedBox(width: 8),
+                  Text('Eject / Unmount'),
+                ],
+              ),
+            ),
         ],
       ).then((value) async {
+        if (value == 'icon' && context.mounted) {
+          await changeItemIcon(
+            context,
+            ref,
+            key: ItemIconKeys.local(item.path),
+            itemName: item.name,
+            defaultIcon: item.icon,
+            defaultColor: Theme.of(context).colorScheme.onSurfaceVariant,
+          );
+          return;
+        }
         if (value != 'eject' || !context.mounted) return;
         final result = await VolumeService.eject(item.path);
         if (!context.mounted) return;
@@ -711,44 +770,15 @@ class _PanelDriveBarState extends ConsumerState<PanelDriveBar> {
       }
     });
   }
-
-  IconData _getIconForType(ConnectionType type) {
-    return switch (type) {
-      ConnectionType.sftp => Icons.dns,
-      ConnectionType.ftp => Icons.dns,
-      ConnectionType.ftps => Icons.dns,
-      ConnectionType.webdav => Icons.cloud,
-      ConnectionType.smb => Icons.router,
-      ConnectionType.gdrive => Icons.add_to_drive,
-      ConnectionType.dropbox => Icons.cloud_queue,
-      ConnectionType.onedrive => Icons.cloud_circle,
-      ConnectionType.nextcloud => Icons.cloud_sync,
-      ConnectionType.local => Icons.storage,
-    };
-  }
-
-  Color _getColorForType(ConnectionType type, ThemeData theme) {
-    return switch (type) {
-      ConnectionType.sftp => Colors.green,
-      ConnectionType.ftp => Colors.orange,
-      ConnectionType.ftps => Colors.deepOrange,
-      ConnectionType.webdav => Colors.blue,
-      ConnectionType.smb => Colors.purple,
-      ConnectionType.gdrive => Colors.red,
-      ConnectionType.dropbox => Colors.indigo,
-      ConnectionType.onedrive => Colors.blueAccent,
-      ConnectionType.nextcloud => Colors.lightBlue,
-      ConnectionType.local => theme.colorScheme.primary,
-    };
-  }
 }
 
 class _DriveItem {
   final String id;
   final String path;
   final String name;
-  final IconData icon;
+  final ItemIconOption icon;
   final Color? color;
+  final bool disabled;
   final bool isLocal;
 
   const _DriveItem({
@@ -757,6 +787,7 @@ class _DriveItem {
     required this.name,
     required this.icon,
     this.color,
+    this.disabled = false,
     required this.isLocal,
   });
 }

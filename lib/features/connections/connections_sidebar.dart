@@ -10,6 +10,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/persistence/app_preferences.dart';
 
 import '../../l10n/generated/app_localizations.dart' as gen;
+import '../../core/icons/item_icons.dart';
+import '../../core/settings/settings_provider.dart';
+import '../settings/item_icon_picker_dialog.dart';
 import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/storage_provider.dart';
 import '../../core/storage/storage_provider_service.dart';
@@ -252,17 +255,34 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
     List<DiscoveredService> discoveredServices,
     bool collapsed,
   ) {
+    final itemIcons = ref.watch(settingsProvider).itemIcons;
+    final localIcon = resolveItemIcon(
+      itemIcons,
+      ItemIconKeys.local('/'),
+      fallback: ItemIconDefaults.computer,
+      fallbackColor: theme.colorScheme.primary,
+    );
     return CustomScrollView(
       slivers: [
         // Local
         SliverToBoxAdapter(
           child: _SidebarTile(
-            icon: Icons.computer_outlined,
+            icon: localIcon.icon,
             name: l10n.navLocal,
             subtitle: 'Local filesystem',
-            color: theme.colorScheme.primary,
+            color: localIcon.color,
             isConnected: true,
             collapsed: collapsed,
+            onContextMenu: () => unawaited(
+              changeItemIcon(
+                context,
+                ref,
+                key: ItemIconKeys.local('/'),
+                itemName: l10n.navLocal,
+                defaultIcon: ItemIconDefaults.computer,
+                defaultColor: theme.colorScheme.primary,
+              ),
+            ),
             onTap: () {
               final activeSide = ref.read(activePanelProvider);
               ref
@@ -358,15 +378,24 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
                   final isConnected =
                       registry[profile.id]?.isConnected ?? false;
                   final isConnecting = _connectingIds.contains(profile.id);
+                  final profileIcon = resolveItemIcon(
+                    itemIcons,
+                    ItemIconKeys.connection(profile.id),
+                    fallback: ItemIconDefaults.connection(profile.type),
+                    fallbackColor: ItemIconDefaults.connectionColor(
+                      profile.type,
+                      theme.colorScheme,
+                    ),
+                  );
                   return Padding(
                     padding: const EdgeInsets.only(left: 24),
                     child: _SidebarTile(
-                      icon: _getIconForType(profile.type),
+                      icon: profileIcon.icon,
                       name: profile.name,
                       subtitle: profile.host == null
                           ? profile.type.name.toUpperCase()
                           : '${profile.host}:${profile.effectivePort}',
-                      color: _getColorForType(profile.type, theme),
+                      color: profileIcon.color,
                       isConnected: isConnected,
                       isConnecting: isConnecting,
                       collapsed: false,
@@ -660,6 +689,16 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
               ],
             ),
           ),
+          PopupMenuItem(
+            value: 'icon',
+            child: Row(
+              children: [
+                const Icon(Icons.palette_outlined, size: 16),
+                const SizedBox(width: 8),
+                Text(gen.AppLocalizations.of(context)!.itemIconChangeAction),
+              ],
+            ),
+          ),
         ],
       ).then((value) {
         if (!context.mounted || value == null) return;
@@ -674,6 +713,20 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
             _showEditDialog(context, profile);
           case 'properties':
             _showConnectionProperties(context, profile);
+          case 'icon':
+            unawaited(
+              changeItemIcon(
+                context,
+                ref,
+                key: ItemIconKeys.connection(profile.id),
+                itemName: profile.name,
+                defaultIcon: ItemIconDefaults.connection(profile.type),
+                defaultColor: ItemIconDefaults.connectionColor(
+                  profile.type,
+                  Theme.of(context).colorScheme,
+                ),
+              ),
+            );
         }
       }),
     );
@@ -744,33 +797,6 @@ class _ConnectionsSidebarState extends ConsumerState<ConnectionsSidebar>
       builder: (_) => ConnectionDialog(existingProfile: profile),
     );
   }
-
-  IconData _getIconForType(ConnectionType type) => switch (type) {
-    ConnectionType.sftp => Icons.terminal,
-    ConnectionType.ftp => Icons.folder_shared,
-    ConnectionType.ftps => Icons.folder_shared,
-    ConnectionType.webdav => Icons.cloud,
-    ConnectionType.smb => Icons.computer,
-    ConnectionType.gdrive => Icons.cloud_upload,
-    ConnectionType.dropbox => Icons.cloud_queue,
-    ConnectionType.onedrive => Icons.cloud_circle,
-    ConnectionType.nextcloud => Icons.cloud_sync,
-    ConnectionType.local => Icons.computer_outlined,
-  };
-
-  Color _getColorForType(ConnectionType type, ThemeData theme) =>
-      switch (type) {
-        ConnectionType.sftp => Colors.green,
-        ConnectionType.ftp => Colors.orange,
-        ConnectionType.ftps => Colors.deepOrange,
-        ConnectionType.webdav => Colors.blue,
-        ConnectionType.smb => Colors.purple,
-        ConnectionType.gdrive => Colors.red,
-        ConnectionType.dropbox => Colors.indigo,
-        ConnectionType.onedrive => Colors.blueAccent,
-        ConnectionType.nextcloud => Colors.lightBlue,
-        ConnectionType.local => theme.colorScheme.primary,
-      };
 }
 
 // ─── Sidebar tile ───────────────────────────────────────────────────────────

@@ -528,5 +528,11 @@
   "multiSyncNoChanges": "Already up to date",
   "multiSyncFailed": "Synchronization failed",
   "multiSyncCancelled": "Synchronization cancelled",
-  "multiSyncSkipped": "Not started"
+  "multiSyncSkipped": "Not started",
+  "itemIconChangeAction": "Change icon",
+  "itemIconSearchHint": "Search icons",
+  "itemIconNoMatch": "No matching icon",
+  "itemIconReset": "Restore default",
+  "itemIconColor": "Colour",
+  "itemIconDefaultColor": "Default colour"
 }

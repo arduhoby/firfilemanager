@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/database_models.dart';
+import '../../core/icons/item_icons.dart';
 import '../../core/storage/connection_transfer_policy_runtime.dart';
 import '../../core/storage/models/connection_profile.dart';
 import '../../core/settings/settings_provider.dart';
@@ -162,6 +163,15 @@ class _ConnectionTransferPolicySectionState
     );
     final saveError = _saveErrors[profile.id];
     final theme = Theme.of(context);
+    final profileIcon = resolveItemIcon(
+      ref.watch(settingsProvider).itemIcons,
+      ItemIconKeys.connection(profile.id),
+      fallback: ItemIconDefaults.connection(profile.type),
+      fallbackColor: ItemIconDefaults.connectionColor(
+        profile.type,
+        theme.colorScheme,
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.only(top: 6),
@@ -177,7 +187,7 @@ class _ConnectionTransferPolicySectionState
             children: [
               Row(
                 children: [
-                  Icon(_iconFor(profile.type), size: 18),
+                  Icon(profileIcon.icon, size: 18, color: profileIcon.color),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
@@ -271,17 +281,6 @@ class _ConnectionTransferPolicySectionState
       ),
     );
   }
-
-  IconData _iconFor(ConnectionType type) => switch (type) {
-    ConnectionType.sftp => Icons.lock_outline,
-    ConnectionType.ftp || ConnectionType.ftps => Icons.language_outlined,
-    ConnectionType.webdav || ConnectionType.nextcloud => Icons.cloud_outlined,
-    ConnectionType.smb => Icons.lan_outlined,
-    ConnectionType.gdrive => Icons.add_to_drive_outlined,
-    ConnectionType.dropbox => Icons.inventory_2_outlined,
-    ConnectionType.onedrive => Icons.cloud_queue_outlined,
-    ConnectionType.local => Icons.folder_outlined,
-  };
 
   String _labelFor(ConnectionType type) => switch (type) {
     ConnectionType.sftp => 'SFTP',

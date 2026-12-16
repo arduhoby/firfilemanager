@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../icons/item_icons.dart';
 import '../theme/app_theme.dart';
 import '../database/app_database.dart';
 import '../persistence/app_preferences.dart';
@@ -27,6 +28,7 @@ const _kVerifyCopiesKey = 'settings_verify_copies';
 const _kShowHiddenByDefaultKey = 'settings_show_hidden_by_default';
 const _kDefaultSortFieldKey = 'settings_default_sort_field';
 const _kDefaultSortAscendingKey = 'settings_default_sort_ascending';
+const _kItemIconsKey = 'settings_item_icons';
 
 /// Ensures every drive shortcut always has one visible representation.
 enum DriveDisplayMode { iconOnly, iconAndLabel, labelOnly }
@@ -176,6 +178,17 @@ class Settings extends _$Settings {
         }
       }
 
+      // Custom drive/connection icons: a JSON map of item key to choice. A
+      // malformed entry is skipped so the others still load.
+      final itemIcons = <String, ItemIconChoice>{};
+      final storedIcons = value(_kItemIconsKey, null);
+      if (storedIcons is Map) {
+        for (final entry in storedIcons.entries) {
+          final choice = ItemIconChoice.fromJson(entry.value);
+          if (choice != null) itemIcons[entry.key.toString()] = choice;
+        }
+      }
+
       state = state.copyWith(
         themeMode: themeMode,
         locale: locale,
@@ -186,6 +199,7 @@ class Settings extends _$Settings {
         activePanelOpacity: activePanelOpacity,
         driveDisplayMode: driveDisplayMode,
         folderColors: folderColors,
+        itemIcons: itemIcons,
         playAnimationSounds: playAnimationSounds,
         filePartSizeMb: filePartSizeMb,
         verifyCopies: verifyCopies,
@@ -260,6 +274,21 @@ class Settings extends _$Settings {
     await _saveToDatabase(_kFolderColorsKey, colorsList);
   }
 
+  /// Sets the icon of the item at [key] (see [ItemIconKeys]); null restores
+  /// the item's default icon.
+  Future<void> setItemIcon(String key, ItemIconChoice? choice) async {
+    final updated = Map<String, ItemIconChoice>.from(state.itemIcons);
+    if (choice == null) {
+      updated.remove(key);
+    } else {
+      updated[key] = choice;
+    }
+    state = state.copyWith(itemIcons: updated);
+    await _saveToDatabase(_kItemIconsKey, {
+      for (final entry in updated.entries) entry.key: entry.value.toJson(),
+    });
+  }
+
   Future<void> setPlayAnimationSounds(bool playSounds) async {
     state = state.copyWith(playAnimationSounds: playSounds);
     await _saveToDatabase(_kPlayAnimationSoundsKey, playSounds);
@@ -309,6 +338,7 @@ class SettingsState {
     this.activePanelOpacity = 0.16,
     this.driveDisplayMode = DriveDisplayMode.iconOnly,
     this.folderColors = const {},
+    this.itemIcons = const {},
     this.playAnimationSounds = true,
     this.filePartSizeMb = 95,
     this.verifyCopies = false,
@@ -327,6 +357,9 @@ class SettingsState {
   final double activePanelOpacity;
   final DriveDisplayMode driveDisplayMode;
   final Map<String, int> folderColors;
+
+  /// The user's drive and connection icons, by [ItemIconKeys] key.
+  final Map<String, ItemIconChoice> itemIcons;
   final bool playAnimationSounds;
   final int filePartSizeMb;
   final bool verifyCopies;
@@ -353,6 +386,7 @@ class SettingsState {
     double? activePanelOpacity,
     DriveDisplayMode? driveDisplayMode,
     Map<String, int>? folderColors,
+    Map<String, ItemIconChoice>? itemIcons,
     bool? playAnimationSounds,
     int? filePartSizeMb,
     bool? verifyCopies,
@@ -374,6 +408,7 @@ class SettingsState {
       activePanelOpacity: activePanelOpacity ?? this.activePanelOpacity,
       driveDisplayMode: driveDisplayMode ?? this.driveDisplayMode,
       folderColors: folderColors ?? this.folderColors,
+      itemIcons: itemIcons ?? this.itemIcons,
       playAnimationSounds: playAnimationSounds ?? this.playAnimationSounds,
       filePartSizeMb: filePartSizeMb ?? this.filePartSizeMb,
       verifyCopies: verifyCopies ?? this.verifyCopies,

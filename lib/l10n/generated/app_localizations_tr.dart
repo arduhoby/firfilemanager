@@ -731,4 +731,22 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get multiSyncSkipped => 'Başlatılmadı';
+
+  @override
+  String get itemIconChangeAction => 'İkonu değiştir';
+
+  @override
+  String get itemIconSearchHint => 'İkon ara';
+
+  @override
+  String get itemIconNoMatch => 'Eşleşen ikon yok';
+
+  @override
+  String get itemIconReset => 'Varsayılana dön';
+
+  @override
+  String get itemIconColor => 'Renk';
+
+  @override
+  String get itemIconDefaultColor => 'Varsayılan renk';
 }

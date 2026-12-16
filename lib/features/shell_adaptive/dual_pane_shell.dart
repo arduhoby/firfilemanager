@@ -8,6 +8,7 @@ import 'package:filesize/filesize.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import '../../core/icons/item_icons.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../core/storage/remote_transfer_failure.dart';
 import '../settings/settings_dialog.dart';
@@ -18,7 +19,6 @@ import '../../core/persistence/app_preferences.dart';
 import '../../l10n/generated/app_localizations.dart' as gen;
 import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/models/transfer_progress.dart';
-import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/storage_provider_service.dart';
 import '../connections/connections_sidebar.dart';
 import '../connections/connection_repository.dart';
@@ -439,15 +439,22 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
   ) {
     final registry = ref.watch(storageProviderRegistryProvider);
     final connections = ref.watch(connectionRepositoryProvider);
+    final itemIcons = ref.watch(settingsProvider).itemIcons;
 
     final activeMounts = <_MountItem>[];
 
+    final localIcon = resolveItemIcon(
+      itemIcons,
+      ItemIconKeys.local('/'),
+      fallback: ItemIconDefaults.computer,
+      fallbackColor: theme.colorScheme.primary,
+    );
     activeMounts.add(
       _MountItem(
         id: 'local',
         name: 'Local',
-        icon: Icons.computer_outlined,
-        color: theme.colorScheme.primary,
+        icon: localIcon.icon,
+        color: localIcon.color,
         onTap: () {
           ref
               .read(panelControllerProvider.notifier)
@@ -459,12 +466,21 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
     for (final profile in connections) {
       final provider = registry[profile.id];
       if (provider != null && provider.isConnected) {
+        final profileIcon = resolveItemIcon(
+          itemIcons,
+          ItemIconKeys.connection(profile.id),
+          fallback: ItemIconDefaults.connection(profile.type),
+          fallbackColor: ItemIconDefaults.connectionColor(
+            profile.type,
+            theme.colorScheme,
+          ),
+        );
         activeMounts.add(
           _MountItem(
             id: profile.id,
             name: profile.name,
-            icon: _getIconForType(profile.type),
-            color: _getColorForType(profile.type, theme),
+            icon: profileIcon.icon,
+            color: profileIcon.color,
             onTap: () async {
               try {
                 final homePath = await provider.homePath;
@@ -562,36 +578,6 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
         }).toList(),
       ),
     );
-  }
-
-  IconData _getIconForType(ConnectionType type) {
-    return switch (type) {
-      ConnectionType.sftp => Icons.terminal,
-      ConnectionType.ftp => Icons.folder_shared,
-      ConnectionType.ftps => Icons.folder_shared,
-      ConnectionType.webdav => Icons.cloud,
-      ConnectionType.smb => Icons.computer,
-      ConnectionType.gdrive => Icons.cloud_upload,
-      ConnectionType.dropbox => Icons.cloud_queue,
-      ConnectionType.onedrive => Icons.cloud_circle,
-      ConnectionType.nextcloud => Icons.cloud_sync,
-      ConnectionType.local => Icons.computer_outlined,
-    };
-  }
-
-  Color _getColorForType(ConnectionType type, ThemeData theme) {
-    return switch (type) {
-      ConnectionType.sftp => Colors.green,
-      ConnectionType.ftp => Colors.orange,
-      ConnectionType.ftps => Colors.deepOrange,
-      ConnectionType.webdav => Colors.blue,
-      ConnectionType.smb => Colors.purple,
-      ConnectionType.gdrive => Colors.red,
-      ConnectionType.dropbox => Colors.indigo,
-      ConnectionType.onedrive => Colors.blueAccent,
-      ConnectionType.nextcloud => Colors.lightBlue,
-      ConnectionType.local => theme.colorScheme.primary,
-    };
   }
 
   Widget _buildFunctionBar(

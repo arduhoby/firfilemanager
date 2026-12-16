@@ -731,4 +731,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get multiSyncSkipped => 'Not started';
+
+  @override
+  String get itemIconChangeAction => 'Change icon';
+
+  @override
+  String get itemIconSearchHint => 'Search icons';
+
+  @override
+  String get itemIconNoMatch => 'No matching icon';
+
+  @override
+  String get itemIconReset => 'Restore default';
+
+  @override
+  String get itemIconColor => 'Colour';
+
+  @override
+  String get itemIconDefaultColor => 'Default colour';
 }

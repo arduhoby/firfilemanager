@@ -343,5 +343,11 @@
   "multiSyncNoChanges": "Zaten güncel",
   "multiSyncFailed": "Senkron başarısız",
   "multiSyncCancelled": "Senkron iptal edildi",
-  "multiSyncSkipped": "Başlatılmadı"
+  "multiSyncSkipped": "Başlatılmadı",
+  "itemIconChangeAction": "İkonu değiştir",
+  "itemIconSearchHint": "İkon ara",
+  "itemIconNoMatch": "Eşleşen ikon yok",
+  "itemIconReset": "Varsayılana dön",
+  "itemIconColor": "Renk",
+  "itemIconDefaultColor": "Varsayılan renk"
 }
