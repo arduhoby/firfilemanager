@@ -43,7 +43,8 @@ class WebdavProvider implements StorageProvider, ParallelTransferCapable {
     int Function()? chunkSizeBytes,
     bool Function()? splittingEnabled,
     this.lockedRetryDelays = defaultLockedRetryDelays,
-  }) : _chunkSizeBytes = chunkSizeBytes ?? (() => uploadPartSize),
+  }) : directUploads = true,
+       _chunkSizeBytes = chunkSizeBytes ?? (() => uploadPartSize),
        _splittingEnabled = splittingEnabled ?? (() => false);
 
   /// Creates an already-connected provider for tests.
@@ -54,6 +55,7 @@ class WebdavProvider implements StorageProvider, ParallelTransferCapable {
     int chunkSize = uploadPartSize,
     bool splittingEnabled = true,
     this.lockedRetryDelays = defaultLockedRetryDelays,
+    this.directUploads = true,
   }) : assert(chunkSize > 0),
        _chunkSizeBytes = (() => chunkSize),
        _splittingEnabled = (() => splittingEnabled),
@@ -532,7 +534,84 @@ try {
     }
   }
 
+  /// Whether a file is uploaded with a single PUT ([_putDirectly]) before
+  /// webdav_client's own write is tried. Off only for tests whose mocked
+  /// client implements the client's write alone.
+  final bool directUploads;
+
+  /// Set once the server has answered one OPTIONS request, which settles the
+  /// authentication scheme before a streamed PUT (whose body cannot be sent
+  /// twice) needs it.
+  bool _authenticationSettled = false;
+
   Future<void> _writeRemoteFileOnce(
+    String localPath,
+    String remotePath, {
+    void Function(int count, int total)? onProgress,
+    dio.CancelToken? cancelToken,
+  }) async {
+    if (directUploads &&
+        await _putDirectly(
+      localPath,
+      remotePath,
+      onProgress: onProgress,
+      cancelToken: cancelToken,
+    )) {
+      return;
+    }
+    await _writeThroughClient(
+      localPath,
+      remotePath,
+      onProgress: onProgress,
+      cancelToken: cancelToken,
+    );
+  }
+
+  /// Uploads with a single PUT. webdav_client sends an OPTIONS and a MKCOL
+  /// for the parent before every PUT: seven requests per file made a folder
+  /// of many small files slow. The engine already creates the folders, so a
+  /// file normally needs the PUT alone. Returns false when the server wants
+  /// what the client's own write does (a missing parent folder, a new login),
+  /// and the caller then uses it.
+  Future<bool> _putDirectly(
+    String localPath,
+    String remotePath, {
+    void Function(int count, int total)? onProgress,
+    dio.CancelToken? cancelToken,
+  }) async {
+    final client = _client!;
+    if (!_authenticationSettled) {
+      final options = await client.c.wdOptions(
+        client,
+        '/',
+        cancelToken: cancelToken,
+      );
+      if (options.statusCode != 200) return false;
+      _authenticationSettled = true;
+    }
+    final file = io.File(localPath);
+    final length = file.lengthSync();
+    final response = await client.c.req<dynamic>(
+      client,
+      'PUT',
+      remotePath,
+      data: file.openRead(),
+      optionsHandler: (options) =>
+          options.headers?['content-length'] = length,
+      onSendProgress: onProgress,
+      cancelToken: cancelToken,
+    );
+    final status = response.statusCode ?? 0;
+    if (status == 200 || status == 201 || status == 204) return true;
+    if (status == 401 || status == 409) return false;
+    throw dio.DioException(
+      requestOptions: response.requestOptions,
+      response: response,
+      type: dio.DioExceptionType.badResponse,
+    );
+  }
+
+  Future<void> _writeThroughClient(
     String localPath,
     String remotePath, {
     void Function(int count, int total)? onProgress,
@@ -1248,7 +1327,10 @@ try {
     // case without listing the folder; only an earlier split upload, or a
     // server that does not answer HEAD, needs the listing.
     final whole = await _probeRemoteFile(path, cancelToken);
-    final firstPart = await _probeRemoteFile('$path.part0001', cancelToken);
+    // Split parts exist only where splitting is switched on.
+    final firstPart = _splittingEnabled()
+        ? await _probeRemoteFile('$path.part0001', cancelToken)
+        : const _RemoteProbe(exists: false);
     if (whole != null && firstPart != null && !firstPart.exists) {
       return [if (whole.exists) path];
     }

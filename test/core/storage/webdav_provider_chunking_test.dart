@@ -36,6 +36,8 @@ WebdavProvider _provider(_MockWebdavClient client, {int chunkSize = 4}) =>
       password: null,
       client: client,
       chunkSize: chunkSize,
+      // The mocked client implements webdav_client's own write only.
+      directUploads: false,
     );
 
 webdav.File _remoteFile(String path, int size) =>

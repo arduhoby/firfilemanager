@@ -64,4 +64,36 @@ void main() {
     expect(result.state, TransferState.completed, reason: result.error);
     expect(server.files['/a.txt'], [2, 2]);
   });
+
+  test('a small upload into an existing folder needs four requests', () async {
+    final server = FakeWebdavServer();
+    final client = dav.newClient(await server.start());
+    addTearDown(() async {
+      client.c.close(force: true);
+      await server.stop();
+    });
+    final provider = WebdavProvider.withClient(
+      profile: ConnectionProfile(type: ConnectionType.webdav, name: 'wire'),
+      password: null,
+      client: client,
+      splittingEnabled: false,
+    );
+    await provider.mkdir('/k');
+    await provider.write('/k/ilk.txt', Stream.value([1])).last;
+    final before = server.requests.length;
+
+    final result = await provider
+        .write('/k/son.txt', Stream.value([1, 2, 3]))
+        .last;
+
+    expect(result.state, TransferState.completed, reason: result.error);
+    expect(server.files['/k/son.txt'], [1, 2, 3]);
+    final requests = server.requests.sublist(before);
+    expect(requests.map((request) => request.split(' ').first), [
+      'PUT',
+      'HEAD',
+      'MOVE',
+      'HEAD',
+    ], reason: '$requests');
+  });
 }

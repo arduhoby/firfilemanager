@@ -42,11 +42,11 @@ void main() {
   });
 
   test('a server that refuses the upload is not transient', () async {
-    final server = FakeWebdavServer(mkcolStatus: 403);
+    final server = FakeWebdavServer(lockedPuts: 100);
     final url = await server.start();
     addTearDown(server.stop);
 
-    final result = await _upload(_provider(url), path: '/klasor/a.bin');
+    final result = await _upload(_provider(url));
 
     expect(result.state, TransferState.failed);
     expect(result.transient, isFalse);

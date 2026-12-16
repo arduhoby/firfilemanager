@@ -1,6 +1,5 @@
-// A folder copy to WebDAV stopped with "HTTP 423": webdav_client sends a
-// MKCOL for the file's folder before every PUT, and the server answered
-// 423 Locked while another upload held that folder. A lock is temporary, so
+// A folder copy to WebDAV stopped with "HTTP 423": the server answered
+// 423 Locked while another upload held the file's folder. A lock is temporary, so
 // the upload waits briefly and tries again; it fails only when the folder
 // stays locked, and then says so plainly.
 import 'package:fir_file_manager/core/storage/models/connection_profile.dart';
@@ -12,8 +11,8 @@ import 'package:webdav_client/webdav_client.dart' as dav;
 import '../../support/fake_webdav_server.dart';
 
 void main() {
-  Future<(FakeWebdavServer, WebdavProvider)> start(int lockedMkcols) async {
-    final server = FakeWebdavServer(lockedMkcols: lockedMkcols);
+  Future<(FakeWebdavServer, WebdavProvider)> start(int lockedPuts) async {
+    final server = FakeWebdavServer(lockedPuts: lockedPuts);
     final client = dav.newClient(await server.start());
     addTearDown(() async {
       client.c.close(force: true);
@@ -54,7 +53,7 @@ void main() {
     expect(result.state, TransferState.failed);
     expect(result.error, contains('kilitli'));
     expect(
-      server.count('MKCOL'),
+      server.count('PUT'),
       4,
       reason: 'the first try and three retries, then it gives up',
     );

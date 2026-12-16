@@ -8,6 +8,7 @@ class FakeWebdavServer {
     this.acceptMove = true,
     this.mkcolStatus = 201,
     this.lockedMkcols = 0,
+    this.lockedPuts = 0,
   });
 
   final bool acceptMove;
@@ -19,6 +20,9 @@ class FakeWebdavServer {
   /// How many MKCOLs are answered 423 Locked first, as a server does while
   /// another request holds the folder.
   int lockedMkcols;
+
+  /// How many PUTs are answered 423 Locked first.
+  int lockedPuts;
   final files = <String, List<int>>{};
 
   /// Folders made with MKCOL, without a trailing slash.
@@ -40,6 +44,11 @@ class FakeWebdavServer {
           final body = <int>[];
           await for (final bytes in request) {
             body.addAll(bytes);
+          }
+          if (lockedPuts > 0) {
+            lockedPuts--;
+            request.response.statusCode = 423;
+            break;
           }
           putBytes += body.length;
           files[path] = body;
