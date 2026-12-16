@@ -35,7 +35,7 @@ class FloatingOperationMiniBox extends StatelessWidget {
 
     final isPaused = progress.isPaused;
     // Paused and archive work both use resin: something that is not a plain
-    // transfer, shown apart from the fir-green accent.
+    // transfer, shown apart from the turquoise accent.
     final accentColor = isPaused ||
             progress.operation == TransferOperation.zip ||
             progress.operation == TransferOperation.unzip

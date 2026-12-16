@@ -7,21 +7,21 @@ import 'fir_colors.dart';
 /// Theme mode preference
 enum AppThemeMode { light, dark, system }
 
-/// Material 3 theme built on the fir palette ([FirPalette]).
+/// Material 3 theme built on the Fir palette ([FirPalette]).
 ///
-/// Light mode sits on snow (Kar) with fir green (Köknar) as the accent; dark
-/// mode sits on bark (Kabuk). Archive work uses resin (Reçine), progress
-/// tracks use needle green (İğne). Colours with a meaning ColorScheme has no
-/// slot for live in [FirColors].
+/// Fir's brand colour is turquoise (Turkuaz): deep turquoise on snow (Kar) in
+/// light mode, bright turquoise on bark (Kabuk) in dark mode. Archive work
+/// uses resin (Reçine), progress tracks soft turquoise (Köpük). Colours with
+/// a meaning ColorScheme has no slot for live in [FirColors].
 class AppTheme {
   AppTheme._();
 
   // ─── Colour schemes ─────────────────────────────────────────────
 
   static final ColorScheme _lightScheme = ColorScheme.fromSeed(
-    seedColor: FirPalette.fir,
+    seedColor: FirPalette.turquoise,
     brightness: Brightness.light,
-    primary: FirPalette.fir,
+    primary: FirPalette.turquoise,
     onPrimary: Colors.white,
     tertiary: FirPalette.resinDeep,
     surface: FirPalette.snow,
@@ -34,9 +34,11 @@ class AppTheme {
   );
 
   static final ColorScheme _darkScheme = ColorScheme.fromSeed(
-    seedColor: FirPalette.fir,
+    seedColor: FirPalette.turquoise,
     brightness: Brightness.dark,
-    secondary: FirPalette.needle,
+    primary: FirPalette.turquoiseBright,
+    onPrimary: const Color(0xFF00363D),
+    secondary: FirPalette.foam,
     tertiary: FirPalette.resin,
     surface: FirPalette.bark,
     onSurface: const Color(0xFFF1F0EA),

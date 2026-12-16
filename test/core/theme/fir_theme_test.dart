@@ -54,13 +54,16 @@ void main() {
         expect(fir!.archive, isNot(scheme.primary));
         expect(fir.success, isNot(scheme.primary));
         expect(fir.archive, isNot(fir.success));
+        // The current-file bar sits next to the overall bar in primary.
+        expect(fir.fileProgress, isNot(scheme.primary));
       });
     });
   }
 
+  // Fir's brand colour is turquoise: deep in light mode, bright in dark.
   test('light theme is built on the fir palette', () {
     final scheme = AppTheme.light.colorScheme;
-    expect(scheme.primary, FirPalette.fir);
+    expect(scheme.primary, FirPalette.turquoise);
     expect(scheme.surface, FirPalette.snow);
     // Resin itself is too light for icons on a light panel (2.9:1), so light
     // mode draws archive work one step deeper.
@@ -73,6 +76,7 @@ void main() {
 
   test('dark theme sits on the bark surface', () {
     expect(AppTheme.dark.colorScheme.surface, FirPalette.bark);
+    expect(AppTheme.dark.colorScheme.primary, FirPalette.turquoiseBright);
     expect(AppTheme.dark.colorScheme.brightness, Brightness.dark);
   });
 

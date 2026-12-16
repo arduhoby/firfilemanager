@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
-/// The fir palette the theme is built from.
+/// The Fir palette the theme is built from: turquoise on snow and bark.
 abstract final class FirPalette {
-  /// Köknar: the brand colour, primary in light mode.
-  static const fir = Color(0xFF2E6B57);
+  /// Turkuaz: Fir's brand colour, primary in light mode.
+  static const turquoise = Color(0xFF00838F);
 
-  /// İğne: fir needles; the soft secondary and progress track.
-  static const needle = Color(0xFF8DB8A0);
+  /// Bright turquoise, primary on dark surfaces.
+  static const turquoiseBright = Color(0xFF00E5FF);
+
+  /// Köpük: soft turquoise foam; the dark secondary and progress track.
+  static const foam = Color(0xFF8FD3D8);
 
   /// Reçine: archive work (zip/unzip) and warnings on dark surfaces.
   static const resin = Color(0xFFC98A2B);
@@ -70,8 +73,8 @@ class FirColors extends ThemeExtension<FirColors> {
   static const light = FirColors(
     archive: FirPalette.resinDeep,
     success: Color(0xFF2F7D46),
-    fileProgress: Color(0xFF2F7A8A),
-    progressTrack: Color(0x408DB8A0),
+    fileProgress: Color(0xFF2F6FB0),
+    progressTrack: Color(0x408FD3D8),
     floatingSurface: Color(0xF4FBFCFA),
     hairline: Color(0x1F1B1D1A),
     subtleFill: Color(0x0D1B1D1A),
@@ -82,8 +85,8 @@ class FirColors extends ThemeExtension<FirColors> {
   static const dark = FirColors(
     archive: FirPalette.resin,
     success: Color(0xFF7CC79A),
-    fileProgress: Color(0xFF7FC4CF),
-    progressTrack: Color(0x4D8DB8A0),
+    fileProgress: Color(0xFF8AB4F8),
+    progressTrack: Color(0x4D8FD3D8),
     floatingSurface: Color(0xF42C2B28),
     hairline: Color(0x2EF1F0EA),
     subtleFill: Color(0x1AF1F0EA),
