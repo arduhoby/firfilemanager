@@ -860,6 +860,8 @@ try {
         operation: TransferOperation.write,
         state: TransferState.failed,
         error: failure.userMessage,
+        transient: failure.failureClass == WebdavFailureClass.disconnected ||
+            failure.failureClass == WebdavFailureClass.timeout,
       );
     } finally {
       try {

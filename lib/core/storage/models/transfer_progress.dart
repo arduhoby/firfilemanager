@@ -185,6 +185,7 @@ class TransferProgress {
     this.isPaused = false,
     this.stage,
     this.phase,
+    this.transient = false,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now();
 
@@ -249,6 +250,11 @@ class TransferProgress {
   /// The phase this update belongs to, set by whoever names a [stage]. Null
   /// means "derive it": see [currentPhase]. Kept by [copyWith] like [stage].
   final TransferPhase? phase;
+
+  /// A failure that may pass if the same file is tried again, such as a
+  /// dropped connection or a timeout. Set by the provider that saw the
+  /// failure; the engine retries such a file a few times before it stops.
+  final bool transient;
 
   /// The phase to show: [phase] when set, else preparing or transferring.
   TransferPhase get currentPhase =>
@@ -331,6 +337,7 @@ class TransferProgress {
     bool? isPaused,
     String? stage,
     TransferPhase? phase,
+    bool? transient,
   }) {
     return TransferProgress(
       operation: operation ?? this.operation,
@@ -352,6 +359,7 @@ class TransferProgress {
       isPaused: isPaused ?? this.isPaused,
       stage: stage ?? this.stage,
       phase: phase ?? this.phase,
+      transient: transient ?? this.transient,
     );
   }
 

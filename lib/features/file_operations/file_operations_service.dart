@@ -883,22 +883,58 @@ class FileOperationsService extends _$FileOperationsService {
           options: options,
           cancelToken: token,
         );
-    final providerStream =
-        sourceProvider is ContinuousProgressReporting &&
-            destProvider is ContinuousProgressReporting
-        ? _stallGuarded(
-            source: source,
-            cancelToken: cancelToken,
-            start: startCopy,
-          )
-        : startCopy(cancelToken);
-    await for (final update in providerStream) {
-      yield update.currentFile == null
-          ? update.copyWith(currentFile: source)
-          : update;
-      if (update.state == TransferState.failed ||
-          update.state == TransferState.cancelled) {
-        stopped = true;
+    // A transient failure (dropped connection, timeout) is tried again after
+    // each delay in [leafRetryDelays]; any other failure stops at once.
+    for (var attempt = 0; ; attempt++) {
+      final providerStream =
+          sourceProvider is ContinuousProgressReporting &&
+              destProvider is ContinuousProgressReporting
+          ? _stallGuarded(
+              source: source,
+              cancelToken: cancelToken,
+              start: startCopy,
+            )
+          : startCopy(cancelToken);
+      TransferProgress? retrying;
+      await for (final update in providerStream) {
+        if (update.state == TransferState.failed &&
+            update.transient &&
+            attempt < leafRetryDelays.length &&
+            !cancelToken.isCancelled) {
+          retrying = update;
+          continue;
+        }
+        yield update.currentFile == null
+            ? update.copyWith(currentFile: source)
+            : update;
+        if (update.state == TransferState.failed ||
+            update.state == TransferState.cancelled) {
+          stopped = true;
+        }
+      }
+      if (retrying == null) break;
+      debugPrint(
+        'TRANSFER RETRY: file=${source.path}, attempt=${attempt + 1}, '
+        'error=${retrying.error}',
+      );
+      yield TransferProgress(
+        operation: TransferOperation.copy,
+        state: TransferState.inProgress,
+        currentFile: source,
+        totalBytes: source.size,
+        stage:
+            'Bağlantı koptu, yeniden deneniyor '
+            '(${attempt + 1}/${leafRetryDelays.length})',
+      );
+      await Future<void>.delayed(leafRetryDelays[attempt]);
+      if (cancelToken.isCancelled) {
+        yield TransferProgress(
+          operation: TransferOperation.copy,
+          state: TransferState.cancelled,
+          currentFile: source,
+          totalBytes: source.size,
+        );
+        return;
       }
     }
     final modified = source.modified;
@@ -912,6 +948,16 @@ class FileOperationsService extends _$FileOperationsService {
       await File(targetPath).setLastModified(modified);
     }
   }
+
+  /// Waits before each retry of a file that failed transiently (a dropped
+  /// connection or a timeout). Three retries over about 17 seconds ride out
+  /// a short network drop without hiding a server that is really gone.
+  @visibleForTesting
+  static List<Duration> leafRetryDelays = const [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+  ];
 
   /// Stage shown while the engine checks the copied target.
   static const String verificationStageLabel = 'Hedef doğrulanıyor';
