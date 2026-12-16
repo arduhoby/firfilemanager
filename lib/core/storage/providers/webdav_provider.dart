@@ -1103,11 +1103,63 @@ try {
     );
   }
 
+  /// Asks the server about one file with a HEAD request instead of listing
+  /// its whole folder: listing the parent for every uploaded file made a copy
+  /// into a crowded folder grow with the square of its size (hours instead of
+  /// minutes). Returns null when the server gives no usable answer, so the
+  /// caller can fall back to a listing.
+  Future<_RemoteProbe?> _probeRemoteFile(
+    String path,
+    CancelToken? cancelToken,
+  ) async {
+    final int status;
+    final String? length;
+    try {
+      final response = await _client!.c.req<dynamic>(
+        _client!,
+        'HEAD',
+        path,
+        cancelToken: _requestCancelToken(cancelToken),
+      );
+      status = response.statusCode ?? 0;
+      length = response.headers.value('content-length');
+    } catch (error) {
+      // The folder listing below is the slower but proven way; it reports
+      // its own failure if the server is really unreachable.
+      debugPrint('WEBDAV HEAD FAILED: ${error.runtimeType}; listing instead');
+      return null;
+    }
+    if (status == 404) return const _RemoteProbe(exists: false);
+    if (status < 200 || status >= 300) return null;
+    return _RemoteProbe(
+      exists: true,
+      size: int.tryParse(length ?? ''),
+    );
+  }
+
   Future<void> _verifyPublishedUpload(
     List<_WebdavTransactionFile> files, {
     CancelToken? cancelToken,
   }) async {
     if (files.isEmpty) return;
+    var probed = true;
+    for (final file in files) {
+      final probe = await _probeRemoteFile(file.originalPath, cancelToken);
+      if (probe == null) {
+        probed = false;
+        break;
+      }
+      final size = probe.size;
+      if (!probe.exists || (size != null && size != file.size)) {
+        throw StorageException(
+          'WebDAV part upload could not be verified: '
+          '${p.posix.basename(file.originalPath)}',
+          code: StorageException.networkError,
+          path: file.originalPath,
+        );
+      }
+    }
+    if (probed) return;
     final parent = p.posix.dirname(files.first.originalPath);
     final entries = await _readDirWithCancellation(parent, cancelToken);
     for (final file in files) {
@@ -1192,6 +1244,14 @@ try {
     String path, {
     CancelToken? cancelToken,
   }) async {
+    // One HEAD for the file and one for a first split part answer the common
+    // case without listing the folder; only an earlier split upload, or a
+    // server that does not answer HEAD, needs the listing.
+    final whole = await _probeRemoteFile(path, cancelToken);
+    final firstPart = await _probeRemoteFile('$path.part0001', cancelToken);
+    if (whole != null && firstPart != null && !firstPart.exists) {
+      return [if (whole.exists) path];
+    }
     final parent = p.posix.dirname(path);
     final name = p.posix.basename(path);
     final pattern = RegExp(
@@ -1641,4 +1701,12 @@ class _WebdavTransactionFile {
   final String localPath;
   final int size;
   final bool publishedDirectly;
+}
+
+/// What one HEAD request said about a remote file.
+class _RemoteProbe {
+  const _RemoteProbe({required this.exists, this.size});
+
+  final bool exists;
+  final int? size;
 }

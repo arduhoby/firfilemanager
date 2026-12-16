@@ -64,6 +64,14 @@ class FakeWebdavServer {
               folders.add(path.replaceAll(RegExp(r'/+$'), ''));
             }
           }
+        case 'HEAD':
+          final body = files[path];
+          if (body == null) {
+            request.response.statusCode = 404;
+          } else {
+            request.response.statusCode = 200;
+            request.response.contentLength = body.length;
+          }
         case 'DELETE':
           files.remove(path);
           request.response.statusCode = 204;
