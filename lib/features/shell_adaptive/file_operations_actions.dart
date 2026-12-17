@@ -42,6 +42,32 @@ import 'widgets/transfer_destination_dialog.dart';
 
 part 'file_operations_actions.g.dart';
 
+/// The red bar for a failed operation. With [onAsk] it carries an "Ask the
+/// assistant" button and stays a little longer, but it still goes away on its
+/// own and can be closed: a bar with a button would otherwise stay put.
+SnackBar errorSnackBar(
+  BuildContext context,
+  String message, {
+  VoidCallback? onAsk,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  return SnackBar(
+    content: Text(message),
+    backgroundColor: scheme.error,
+    duration: Duration(seconds: onAsk != null ? 8 : 4),
+    persist: false,
+    showCloseIcon: true,
+    closeIconColor: scheme.onError,
+    action: onAsk != null
+        ? SnackBarAction(
+            label: gen.AppLocalizations.of(context)!.assistantAsk,
+            textColor: scheme.onError,
+            onPressed: onAsk,
+          )
+        : null,
+  );
+}
+
 class _OverwriteDialogResult {
   const _OverwriteDialogResult(this.decision, this.applyToAll);
 
@@ -1859,20 +1885,14 @@ class FileOperationsActions extends _$FileOperationsActions {
   void _showErrorSnackBar(BuildContext context, String message) {
     final explainable = ref.read(settingsProvider).assistantEnabled;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Theme.of(context).colorScheme.error,
-        // Longer with the button, so there is time to press it.
-        duration: Duration(seconds: explainable ? 8 : 4),
-        action: explainable
-            ? SnackBarAction(
-                label: gen.AppLocalizations.of(context)!.assistantAsk,
-                textColor: Theme.of(context).colorScheme.onError,
-                onPressed: () => unawaited(
-                  ref
-                      .read(assistantControllerProvider.notifier)
-                      .explain(AssistantErrorReport(message: message)),
-                ),
+      errorSnackBar(
+        context,
+        message,
+        onAsk: explainable
+            ? () => unawaited(
+                ref
+                    .read(assistantControllerProvider.notifier)
+                    .explain(AssistantErrorReport(message: message)),
               )
             : null,
       ),

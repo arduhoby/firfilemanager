@@ -2434,7 +2434,17 @@ class FileOperationsService extends _$FileOperationsService {
         if (wipe && !entry.isDirectory) {
           await _wipeFile(provider, entry.path);
         }
-        await provider.delete(entry.path);
+        try {
+          await provider.delete(entry.path);
+        } on StorageException catch (error) {
+          // Something else removed it after the plan was made, e.g. macOS
+          // takes an AppleDouble `._name` file away with `name` on exFAT/FAT
+          // disks. It is gone, which is what was asked.
+          if (error.code != StorageException.notFound ||
+              await provider.exists(entry.path)) {
+            rethrow;
+          }
+        }
         overallBytesDeleted += entry.size;
         itemsDeleted++;
         speed = rateTracker.addSample(overallBytesDeleted);
