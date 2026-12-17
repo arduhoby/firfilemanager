@@ -675,5 +675,8 @@
   "assistantOfferBody": "Fir File Manager can include an assistant that carries out file tasks you describe in your own words. It runs on this computer only while the app is open, and your file names are not sent anywhere. It needs a {size} model download.\n\nIf you skip it, the app works as before without the assistant. You can turn it on later under Settings → Assistant.",
   "@assistantOfferBody": {"placeholders": {"size": {"type": "String"}}},
   "assistantOfferDownload": "Download and turn on",
-  "assistantOfferSkip": "Not now"
+  "assistantOfferSkip": "Not now",
+  "assistantSettingsModelFolder": "Download folder",
+  "assistantSettingsAppFolder": "The app's own folder",
+  "assistantSettingsFolderNote": "A model already downloaded stays where it is; move it into the new folder or download it again."
 }

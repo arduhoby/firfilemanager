@@ -83,8 +83,8 @@ void main() {
         modelSetupEnvironmentProvider.overrideWithValue(
           ModelSetupEnvironment(
             source: defaultModelSource,
-            folder: () async => home,
-            resolveModel: (_) async => '${home.path}/Desktop/rapor.pdf',
+            folder: (_) async => home,
+            resolveModel: (_, _) async => '${home.path}/Desktop/rapor.pdf',
             downloader: ModelDownloader(),
           ),
         ),

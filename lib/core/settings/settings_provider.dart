@@ -34,6 +34,7 @@ const _kMenuFontFamilyKey = 'settings_menu_font_family';
 const _kAssistantEnabledKey = 'settings_assistant_enabled';
 const _kAiModelPathKey = 'settings_ai_model_path';
 const _kAiOfferAnsweredKey = 'settings_ai_offer_answered';
+const _kAiModelFolderKey = 'settings_ai_model_folder';
 const _kAiServerPathKey = 'settings_ai_server_path';
 const _kMenuFontSizeKey = 'settings_menu_font_size';
 const _kPanelFontFamilyKey = 'settings_panel_font_family';
@@ -204,6 +205,7 @@ class Settings extends _$Settings {
       final assistantEnabled =
           value(_kAssistantEnabledKey, null) as bool? ?? false;
       final aiModelPath = value(_kAiModelPathKey, null) as String?;
+      final aiModelFolder = value(_kAiModelFolderKey, null) as String?;
       final aiOfferAnswered =
           value(_kAiOfferAnsweredKey, null) as bool? ?? false;
       final aiServerPath = value(_kAiServerPathKey, null) as String?;
@@ -237,6 +239,7 @@ class Settings extends _$Settings {
         aiModelPath: aiModelPath,
         aiServerPath: aiServerPath,
         aiOfferAnswered: aiOfferAnswered,
+        aiModelFolder: aiModelFolder,
         loaded: true,
       );
     } catch (_) {
@@ -372,6 +375,14 @@ class Settings extends _$Settings {
     await _saveToDatabase(_kAssistantEnabledKey, value);
   }
 
+  /// Where the model is downloaded; null uses the app's own folder.
+  Future<void> setAiModelFolder(String? path) async {
+    state = path == null
+        ? state.copyWith(clearAiModelFolder: true)
+        : state.copyWith(aiModelFolder: path);
+    await _saveToDatabase(_kAiModelFolderKey, path);
+  }
+
   /// The one-time question about downloading the assistant's model was
   /// answered, either way.
   Future<void> setAiOfferAnswered() async {
@@ -439,6 +450,7 @@ class SettingsState {
     this.aiModelPath,
     this.aiServerPath,
     this.aiOfferAnswered = false,
+    this.aiModelFolder,
   });
 
   final AppThemeMode themeMode;
@@ -477,6 +489,9 @@ class SettingsState {
 
   /// Whether the user has answered the first-start model question.
   final bool aiOfferAnswered;
+
+  /// Where the model is downloaded; null uses the app's own folder.
+  final String? aiModelFolder;
 
   /// The llama-server program; null finds it automatically.
   final String? aiServerPath;
@@ -517,6 +532,8 @@ class SettingsState {
     String? aiModelPath,
     bool clearAiModelPath = false,
     bool? aiOfferAnswered,
+    String? aiModelFolder,
+    bool clearAiModelFolder = false,
     String? aiServerPath,
     bool clearAiServerPath = false,
   }) {
@@ -553,6 +570,9 @@ class SettingsState {
       assistantEnabled: assistantEnabled ?? this.assistantEnabled,
       aiModelPath: clearAiModelPath ? null : aiModelPath ?? this.aiModelPath,
       aiOfferAnswered: aiOfferAnswered ?? this.aiOfferAnswered,
+      aiModelFolder: clearAiModelFolder
+          ? null
+          : aiModelFolder ?? this.aiModelFolder,
       aiServerPath: clearAiServerPath
           ? null
           : aiServerPath ?? this.aiServerPath,

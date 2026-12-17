@@ -1101,4 +1101,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantOfferSkip => 'Not now';
+
+  @override
+  String get assistantSettingsModelFolder => 'Download folder';
+
+  @override
+  String get assistantSettingsAppFolder => 'The app\'s own folder';
+
+  @override
+  String get assistantSettingsFolderNote =>
+      'A model already downloaded stays where it is; move it into the new folder or download it again.';
 }

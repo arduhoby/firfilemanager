@@ -120,10 +120,11 @@ Future<Directory> aiSupportDirectory() async =>
 /// stand in for unset settings during development.
 Future<LlamaServerConfig> defaultLocalModelConfig({
   String? modelPath,
+  String? modelFolder,
   String? serverPath,
 }) async {
   final environment = Platform.environment;
-  final model = await resolveModelPath(modelPath);
+  final model = await resolveModelPath(modelPath, folder: modelFolder);
   final server = LlamaServerLocator().locate(
     configuredPath: _nonEmpty(serverPath) ?? environment['FIR_AI_SERVER'],
   );
@@ -136,16 +137,21 @@ Future<LlamaServerConfig> defaultLocalModelConfig({
   return LlamaServerConfig(serverPath: server, modelPath: model);
 }
 
-/// Where a downloaded model goes.
-Future<Directory> defaultModelsDirectory() async =>
-    Directory(p.join((await aiSupportDirectory()).path, 'models'));
+/// Where a downloaded model goes: the folder the settings name, or the
+/// app's own folder.
+Future<Directory> modelsDirectory(String? folder) async {
+  final chosen = _nonEmpty(folder);
+  return chosen != null
+      ? Directory(chosen)
+      : Directory(p.join((await aiSupportDirectory()).path, 'models'));
+}
 
 /// The model file in use: the one the settings name, FIR_AI_MODEL during
 /// development, or the downloaded one.
-Future<String> resolveModelPath(String? configured) async =>
+Future<String> resolveModelPath(String? configured, {String? folder}) async =>
     _nonEmpty(configured) ??
     _nonEmpty(Platform.environment['FIR_AI_MODEL']) ??
-    p.join((await defaultModelsDirectory()).path, defaultModelFileName);
+    p.join((await modelsDirectory(folder)).path, defaultModelFileName);
 
 String? _nonEmpty(String? value) =>
     value == null || value.trim().isEmpty ? null : value.trim();
@@ -157,6 +163,7 @@ LocalModelService localModelService(Ref ref) {
       final settings = ref.read(settingsProvider);
       return defaultLocalModelConfig(
         modelPath: settings.aiModelPath,
+        modelFolder: settings.aiModelFolder,
         serverPath: settings.aiServerPath,
       );
     },
@@ -167,7 +174,8 @@ LocalModelService localModelService(Ref ref) {
   // assistant off frees the memory now.
   ref.listen(
     settingsProvider.select(
-      (s) => (s.aiModelPath, s.aiServerPath, s.assistantEnabled),
+      (s) =>
+          (s.aiModelPath, s.aiModelFolder, s.aiServerPath, s.assistantEnabled),
     ),
     (_, _) => unawaited(service.stop()),
   );

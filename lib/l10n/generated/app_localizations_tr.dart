@@ -1100,4 +1100,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantOfferSkip => 'Şimdi değil';
+
+  @override
+  String get assistantSettingsModelFolder => 'İndirme klasörü';
+
+  @override
+  String get assistantSettingsAppFolder => 'Uygulamanın kendi klasörü';
+
+  @override
+  String get assistantSettingsFolderNote =>
+      'Önceden indirilen model yerinde kalır; yeni klasöre taşı ya da yeniden indir.';
 }

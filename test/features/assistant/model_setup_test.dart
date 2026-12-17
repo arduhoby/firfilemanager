@@ -32,6 +32,11 @@ class _MemorySettings extends Settings {
       state = state.copyWith(aiOfferAnswered: true);
 
   @override
+  Future<void> setAiModelFolder(String? path) async => state = path == null
+      ? state.copyWith(clearAiModelFolder: true)
+      : state.copyWith(aiModelFolder: path);
+
+  @override
   Future<void> setAiModelPath(String? path) async => state = path == null
       ? state.copyWith(clearAiModelPath: true)
       : state.copyWith(aiModelPath: path);
@@ -95,9 +100,9 @@ void main() {
     modelSetupEnvironmentProvider.overrideWithValue(
       ModelSetupEnvironment(
         source: source,
-        folder: () async => folder,
-        resolveModel: (configured) async =>
-            configured ?? '${folder.path}/${source.fileName}',
+        folder: (chosen) async => chosen == null ? folder : Directory(chosen),
+        resolveModel: (configured, chosen) async =>
+            configured ?? '${chosen ?? folder.path}/${source.fileName}',
         downloader: downloader,
       ),
     ),
@@ -142,6 +147,29 @@ void main() {
       expect(container.read(settingsProvider).aiModelPath, isNull);
       expect(container.read(modelSetupProvider).phase, ModelSetupPhase.ready);
     });
+
+    test(
+      'the model goes to the chosen folder and is looked for there',
+      () async {
+        final chosen = Directory('${folder.path}/arsiv')..createSync();
+        final container = await containerWith(
+          SettingsState(loaded: true, aiModelFolder: chosen.path),
+        );
+
+        await container.read(modelSetupProvider.notifier).download();
+
+        expect(File('${chosen.path}/model.gguf').existsSync(), isTrue);
+        expect(File('${folder.path}/model.gguf').existsSync(), isFalse);
+
+        // Back to the app's folder, where there is no model.
+        await container.read(settingsProvider.notifier).setAiModelFolder(null);
+        await pumpEventQueue();
+        expect(
+          container.read(modelSetupProvider).phase,
+          ModelSetupPhase.missing,
+        );
+      },
+    );
 
     test('stopping a download leaves the model missing', () async {
       downloader.hold = Completer<void>();

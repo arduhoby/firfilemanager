@@ -449,5 +449,8 @@
   "assistantOfferTitle": "Yerel asistan",
   "assistantOfferBody": "Fir File Manager, dosya işlerini kendi cümlelerinle istediğinde yapan bir asistan içerebilir. Asistan yalnızca uygulama açıkken bu bilgisayarda çalışır; dosya adların hiçbir yere gönderilmez. Bunun için {size} boyutunda bir model indirilir.\n\nİstemezsen uygulama asistansız, eskisi gibi çalışır. Sonradan Ayarlar → Asistan bölümünden açabilirsin.",
   "assistantOfferDownload": "İndir ve aç",
-  "assistantOfferSkip": "Şimdi değil"
+  "assistantOfferSkip": "Şimdi değil",
+  "assistantSettingsModelFolder": "İndirme klasörü",
+  "assistantSettingsAppFolder": "Uygulamanın kendi klasörü",
+  "assistantSettingsFolderNote": "Önceden indirilen model yerinde kalır; yeni klasöre taşı ya da yeniden indir."
 }

@@ -39,16 +39,22 @@ class ModelSetupEnvironment {
   });
 
   final ModelSource source;
-  final Future<Directory> Function() folder;
-  final Future<String> Function(String? configured) resolveModel;
+
+  /// The download folder for the folder setting.
+  final Future<Directory> Function(String? chosen) folder;
+
+  /// The model file for the model and folder settings.
+  final Future<String> Function(String? configured, String? folder)
+  resolveModel;
   final ModelDownloader downloader;
 }
 
 final modelSetupEnvironmentProvider = Provider<ModelSetupEnvironment>(
   (ref) => ModelSetupEnvironment(
     source: defaultModelSource,
-    folder: defaultModelsDirectory,
-    resolveModel: resolveModelPath,
+    folder: modelsDirectory,
+    resolveModel: (configured, folder) =>
+        resolveModelPath(configured, folder: folder),
     downloader: ModelDownloader(),
   ),
 );
@@ -60,16 +66,18 @@ class ModelSetupController extends Notifier<ModelSetupState> {
 
   @override
   ModelSetupState build() {
-    final configured = ref.watch(settingsProvider.select((s) => s.aiModelPath));
-    unawaited(_check(configured));
+    final (configured, folder) = ref.watch(
+      settingsProvider.select((s) => (s.aiModelPath, s.aiModelFolder)),
+    );
+    unawaited(_check(configured, folder));
     ref.onDispose(() => _cancel?.cancel());
     return const ModelSetupState();
   }
 
-  Future<void> _check(String? configured) async {
+  Future<void> _check(String? configured, String? folder) async {
     final path = await ref
         .read(modelSetupEnvironmentProvider)
-        .resolveModel(configured);
+        .resolveModel(configured, folder);
     if (state.phase == ModelSetupPhase.downloading) return;
     state = ModelSetupState(
       phase: File(path).existsSync()
@@ -91,7 +99,7 @@ class ModelSetupController extends Notifier<ModelSetupState> {
     try {
       await environment.downloader.download(
         environment.source,
-        await environment.folder(),
+        await environment.folder(ref.read(settingsProvider).aiModelFolder),
         cancel: cancel,
         onProgress: (received, total) {
           if (!cancel.isCancelled) {

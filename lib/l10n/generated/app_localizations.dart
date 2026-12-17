@@ -2023,6 +2023,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not now'**
   String get assistantOfferSkip;
+
+  /// No description provided for @assistantSettingsModelFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Download folder'**
+  String get assistantSettingsModelFolder;
+
+  /// No description provided for @assistantSettingsAppFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'The app\'s own folder'**
+  String get assistantSettingsAppFolder;
+
+  /// No description provided for @assistantSettingsFolderNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A model already downloaded stays where it is; move it into the new folder or download it again.'**
+  String get assistantSettingsFolderNote;
 }
 
 class _AppLocalizationsDelegate

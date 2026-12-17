@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/settings/settings_provider.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../assistant/model_setup_controller.dart';
 import '../assistant/model_setup_tile.dart';
 
 /// Settings for the assistant: whether it is shown, which model file it
@@ -18,6 +19,9 @@ class AssistantSettingsSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    final phase = ref.watch(modelSetupProvider.select((s) => s.phase));
+    final downloading = phase == ModelSetupPhase.downloading;
+    final missing = phase == ModelSetupPhase.missing;
 
     Future<String?> pickFile({List<String>? extensions}) async {
       final result = await FilePicker.platform.pickFiles(
@@ -42,6 +46,26 @@ class AssistantSettingsSection extends ConsumerWidget {
         ),
         if (settings.assistantEnabled) ...[
           const ModelSetupTile(),
+          _PathRow(
+            key: const ValueKey('assistant-model-folder'),
+            label: l10n.assistantSettingsModelFolder,
+            path: settings.aiModelFolder,
+            emptyLabel: l10n.assistantSettingsAppFolder,
+            chooseLabel: l10n.assistantSettingsChoose,
+            resetLabel: l10n.assistantSettingsReset,
+            // A download in progress keeps its folder.
+            enabled: !downloading,
+            onChoose: () async {
+              final path = await FilePicker.platform.getDirectoryPath();
+              if (path != null) await notifier.setAiModelFolder(path);
+            },
+            onReset: () => unawaited(notifier.setAiModelFolder(null)),
+          ),
+          if (settings.aiModelFolder != null && missing)
+            Text(
+              l10n.assistantSettingsFolderNote,
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
           _PathRow(
             key: const ValueKey('assistant-model'),
             label: l10n.assistantSettingsModel,
@@ -84,6 +108,7 @@ class _PathRow extends StatelessWidget {
     required this.resetLabel,
     required this.onChoose,
     required this.onReset,
+    this.enabled = true,
   });
 
   final String label;
@@ -93,6 +118,7 @@ class _PathRow extends StatelessWidget {
   final String resetLabel;
   final Future<void> Function() onChoose;
   final VoidCallback onReset;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -116,10 +142,10 @@ class _PathRow extends StatelessWidget {
             IconButton(
               tooltip: resetLabel,
               icon: const Icon(Icons.restart_alt, size: 18),
-              onPressed: onReset,
+              onPressed: enabled ? onReset : null,
             ),
           TextButton(
-            onPressed: () => unawaited(onChoose()),
+            onPressed: enabled ? () => unawaited(onChoose()) : null,
             child: Text(chooseLabel),
           ),
         ],
