@@ -162,7 +162,13 @@ class _Conversation extends ConsumerWidget {
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: switch (item) {
-            AssistantUserItem(:final text) => _Bubble(text: text, mine: true),
+            AssistantUserItem(:final text, :final kind) => _Bubble(
+              text: text,
+              mine: true,
+              caption: kind == AssistantUserKind.explain
+                  ? l10n.assistantExplainCaption
+                  : null,
+            ),
             AssistantReplyItem(:final text) => _Bubble(text: text),
             AssistantRefusalItem(:final refusal) => _Notice(
               icon: Icons.info_outline,
@@ -236,10 +242,13 @@ String errorText(gen.AppLocalizations l10n, AiErrorCode code) => switch (code) {
 };
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.text, this.mine = false});
+  const _Bubble({required this.text, this.mine = false, this.caption});
 
   final String text;
   final bool mine;
+
+  /// A line above the text, such as for an error to explain.
+  final String? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -258,11 +267,36 @@ class _Bubble extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: SelectableText(
-              text,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: mine ? scheme.onPrimaryContainer : scheme.onSurface,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (caption != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      caption!,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: mine
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                SelectableText(
+                  text,
+                  style:
+                      (caption != null
+                              ? theme.textTheme.bodySmall
+                              : theme.textTheme.bodyMedium)
+                          ?.copyWith(
+                            color: mine
+                                ? scheme.onPrimaryContainer
+                                : scheme.onSurface,
+                          ),
+                ),
+              ],
             ),
           ),
         ),

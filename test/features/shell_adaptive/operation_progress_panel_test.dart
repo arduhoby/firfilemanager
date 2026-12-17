@@ -46,6 +46,8 @@ void main() {
     WidgetTester tester,
     TransferProgress progress, {
     OperationRoute? route,
+    VoidCallback? onExplain,
+    VoidCallback? onDismiss,
   }) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;
@@ -65,6 +67,8 @@ void main() {
               onTogglePause: () {},
               onMinimize: () {},
               onCancel: () {},
+              onExplain: onExplain,
+              onDismiss: onDismiss,
             ),
           ),
         ),
@@ -224,5 +228,44 @@ void main() {
     expect(ids?.source, 'local');
     expect(ids?.target, 'onedrive-1');
     expect(activeRouteIds(jobs, TransferOperation.move), isNull);
+  });
+
+  testWidgets('a failure can be taken to the assistant and closed', (
+    tester,
+  ) async {
+    var explained = 0;
+    var dismissed = 0;
+    await show(
+      tester,
+      TransferProgress(
+        operation: TransferOperation.copy,
+        state: TransferState.failed,
+        error: 'HTTP 423 Locked',
+      ),
+      onExplain: () => explained++,
+      onDismiss: () => dismissed++,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('progress-explain')));
+    await tester.tap(find.byKey(const ValueKey('progress-dismiss')));
+
+    expect(find.text('Asistana sor'), findsOneWidget);
+    expect((explained, dismissed), (1, 1));
+  });
+
+  testWidgets('without the assistant a failure has no such buttons', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      TransferProgress(
+        operation: TransferOperation.copy,
+        state: TransferState.failed,
+        error: 'HTTP 423 Locked',
+      ),
+    );
+
+    expect(find.byKey(const ValueKey('progress-explain')), findsNothing);
+    expect(find.byKey(const ValueKey('progress-dismiss')), findsNothing);
   });
 }

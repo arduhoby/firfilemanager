@@ -68,6 +68,17 @@ abstract final class AssistantTools {
     ),
   ];
 
+  /// For explaining a failed operation; no tools are offered with it.
+  static const explainPrompt =
+      'Sen Fir File Manager dosya yöneticisinin asistanısın. Kullanıcı bir '
+      'dosya işleminde çıkan hatayı soruyor. Türkçe, sade ve kısa cevap ver: '
+      'önce ne olduğunu bir cümleyle söyle, sonra olası nedeni, sonra '
+      'kullanıcının deneyebileceği adımları kısa maddelerle yaz. Bilmediğin '
+      'şeyi uydurma; emin değilsen söyle. "Bilinen bilgi" satırları '
+      'verilmişse cevabını onlara dayandır. Parola veya anahtar isteme; '
+      'güvenlik duvarını veya virüs korumasını kapatmayı önerme. '
+      'En fazla 120 kelime yaz, başlık ve kalın yazı kullanma.';
+
   static const systemPrompt =
       'Sen Fir File Manager dosya yöneticisinin asistanısın. Kullanıcıya '
       'Türkçe cevap ver. Bir dosya işlemi istenirse hemen uygun aracı çağır; '

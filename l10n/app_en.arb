@@ -678,5 +678,7 @@
   "assistantOfferSkip": "Not now",
   "assistantSettingsModelFolder": "Download folder",
   "assistantSettingsAppFolder": "The app's own folder",
-  "assistantSettingsFolderNote": "A model already downloaded stays where it is; move it into the new folder or download it again."
+  "assistantSettingsFolderNote": "A model already downloaded stays where it is; move it into the new folder or download it again.",
+  "assistantAsk": "Ask the assistant",
+  "assistantExplainCaption": "What does this error mean?"
 }

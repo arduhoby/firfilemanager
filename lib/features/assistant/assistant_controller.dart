@@ -12,6 +12,7 @@ import '../file_operations/file_operations_state.dart';
 import '../shell_adaptive/panel_controller.dart';
 import '../shell_adaptive/panel_storage_provider.dart';
 import 'assistant_context.dart';
+import 'assistant_error_report.dart';
 import 'assistant_executor.dart';
 import 'assistant_planner.dart';
 import 'assistant_tools.dart';
@@ -23,10 +24,19 @@ sealed class AssistantItem {
   final int id;
 }
 
+enum AssistantUserKind { question, explain }
+
 class AssistantUserItem extends AssistantItem {
-  const AssistantUserItem(super.id, this.text);
+  const AssistantUserItem(
+    super.id,
+    this.text, {
+    this.kind = AssistantUserKind.question,
+  });
 
   final String text;
+
+  /// An explanation request shows the error rather than a question.
+  final AssistantUserKind kind;
 }
 
 class AssistantReplyItem extends AssistantItem {
@@ -142,6 +152,18 @@ final assistantRefreshPanelsProvider = Provider<Future<void> Function()>((ref) {
   };
 });
 
+/// The model's answer as plain text: markdown emphasis and headings are
+/// dropped, list markers become bullets.
+String plainModelText(String text) => text
+    .replaceAll('**', '')
+    .replaceAll('__', '')
+    .replaceAllMapped(RegExp(r'^#{1,6}\s+', multiLine: true), (_) => '')
+    .replaceAllMapped(
+      RegExp(r'^(\s*)[*-]\s+', multiLine: true),
+      (m) => '${m[1]}• ',
+    )
+    .trim();
+
 /// The assistant conversation: questions go to the local model, tool calls
 /// become proposals, and approved proposals run through the operation
 /// engine. Nothing runs without the user's approval.
@@ -161,28 +183,58 @@ class AssistantController extends Notifier<AssistantState> {
   void clear() => state = state.copyWith(items: const []);
 
   Future<void> send(String text) async {
-    final question = text.trim();
+    final question = redactSecrets(text.trim());
     if (question.isEmpty || state.busy) return;
+    await _ask(
+      shown: question,
+      question: question,
+      system: AssistantTools.systemPrompt,
+      tools: AssistantTools.all,
+    );
+  }
+
+  /// Opens the panel and asks the model what went wrong in [report]. The
+  /// model gets no tools here: an explanation never starts an operation.
+  Future<void> explain(AssistantErrorReport report) async {
+    if (!state.open) state = state.copyWith(open: true);
+    if (state.busy) return;
+    await _ask(
+      shown: redactSecrets(report.message),
+      question: report.toPrompt(),
+      system: AssistantTools.explainPrompt,
+      tools: const [],
+      kind: AssistantUserKind.explain,
+    );
+  }
+
+  Future<void> _ask({
+    required String shown,
+    required String question,
+    required String system,
+    required List<AiToolSpec> tools,
+    AssistantUserKind kind = AssistantUserKind.question,
+  }) async {
     final history = _history();
-    _add(AssistantUserItem(_nextId++, question));
+    _add(AssistantUserItem(_nextId++, shown, kind: kind));
     state = state.copyWith(busy: true);
     try {
       final reply = await ref.read(localModelServiceProvider).chat([
-        const AiMessage.system(AssistantTools.systemPrompt),
+        AiMessage.system(system),
         ...history,
         AiMessage.user(question),
-      ], tools: AssistantTools.all);
+      ], tools: tools);
       final planner = AssistantPlanner(ref.read(assistantContextProvider)());
-      for (final call in reply.toolCalls) {
+      // Without tools offered (an explanation) no call becomes a proposal.
+      final calls = tools.isEmpty ? const <AiToolCall>[] : reply.toolCalls;
+      for (final call in calls) {
         final plan = await planner.plan(call);
         _add(switch (plan) {
           AssistantProposal() => AssistantProposalItem(_nextId++, plan),
           AssistantRefusal() => AssistantRefusalItem(_nextId++, plan),
         });
       }
-      if (reply.text.trim().isNotEmpty) {
-        _add(AssistantReplyItem(_nextId++, reply.text.trim()));
-      }
+      final answer = plainModelText(reply.text);
+      if (answer.isNotEmpty) _add(AssistantReplyItem(_nextId++, answer));
     } on AiException catch (error) {
       debugPrint('ASSISTANT FAILED: ${error.code.name}: ${error.message}');
       _add(AssistantErrorItem(_nextId++, error.code));

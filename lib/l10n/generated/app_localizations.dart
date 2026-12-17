@@ -2041,6 +2041,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A model already downloaded stays where it is; move it into the new folder or download it again.'**
   String get assistantSettingsFolderNote;
+
+  /// No description provided for @assistantAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the assistant'**
+  String get assistantAsk;
+
+  /// No description provided for @assistantExplainCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'What does this error mean?'**
+  String get assistantExplainCaption;
 }
 
 class _AppLocalizationsDelegate

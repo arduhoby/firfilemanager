@@ -8,6 +8,8 @@ import 'package:fir_file_manager/core/ai/local_model_service.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
 import 'package:fir_file_manager/features/assistant/assistant_context.dart';
+import 'package:fir_file_manager/features/assistant/assistant_controller.dart';
+import 'package:fir_file_manager/features/assistant/assistant_error_report.dart';
 import 'package:fir_file_manager/features/assistant/assistant_executor.dart';
 import 'package:fir_file_manager/features/assistant/assistant_planner.dart';
 import 'package:fir_file_manager/features/assistant/assistant_tools.dart';
@@ -85,6 +87,59 @@ void main() {
         (missing as AssistantRefusal).reason,
         AssistantRefusalReason.notFound,
       );
+    },
+    skip: Platform.environment['FIR_AI_MODEL'] == null
+        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
+        : false,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'errors are explained in Turkish without starting operations',
+    () async {
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
+      addTearDown(service.stop);
+      const reports = [
+        AssistantErrorReport(
+          message: 'HTTP 423 Locked: /dav/Belgeler/rapor.docx',
+          operation: 'copy',
+          source: 'Yerel',
+          target: 'WebDAV nas',
+        ),
+        AssistantErrorReport(
+          message:
+              'SocketException: Connection timed out (OS Error: Operation '
+              'timed out, errno = 60), address = 192.168.1.20, port = 445',
+          operation: 'copy',
+          source: 'SMB ofis',
+          target: 'Yerel',
+        ),
+        AssistantErrorReport(
+          message: 'Permission denied: /Volumes/arsiv/yedek',
+          operation: 'move',
+        ),
+        AssistantErrorReport(
+          message: 'No space left on device (errno = 28)',
+          operation: 'unzip',
+        ),
+      ];
+      for (final report in reports) {
+        final watch = Stopwatch()..start();
+        final reply = await service.chat([
+          const AiMessage.system(AssistantTools.explainPrompt),
+          AiMessage.user(report.toPrompt()),
+        ]);
+        final answer = plainModelText(reply.text);
+        // ignore: avoid_print
+        print(
+          'LIVE ${watch.elapsedMilliseconds} ms "${report.message}"\n$answer\n',
+        );
+        expect(reply.toolCalls, isEmpty);
+        expect(answer, isNotEmpty);
+        expect(answer.split(RegExp(r'\s+')).length, lessThan(200));
+      }
     },
     skip: Platform.environment['FIR_AI_MODEL'] == null
         ? 'FIR_AI_MODEL is not set; the live model test is opt-in'

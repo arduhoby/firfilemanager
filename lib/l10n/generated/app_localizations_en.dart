@@ -1111,4 +1111,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantSettingsFolderNote =>
       'A model already downloaded stays where it is; move it into the new folder or download it again.';
+
+  @override
+  String get assistantAsk => 'Ask the assistant';
+
+  @override
+  String get assistantExplainCaption => 'What does this error mean?';
 }

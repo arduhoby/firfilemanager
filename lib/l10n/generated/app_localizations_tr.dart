@@ -1110,4 +1110,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get assistantSettingsFolderNote =>
       'Önceden indirilen model yerinde kalır; yeni klasöre taşı ya da yeniden indir.';
+
+  @override
+  String get assistantAsk => 'Asistana sor';
+
+  @override
+  String get assistantExplainCaption => 'Bu hata ne anlama geliyor?';
 }

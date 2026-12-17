@@ -292,6 +292,8 @@ class OperationProgressPanel extends StatelessWidget {
     required this.onCancel,
     this.route,
     this.onRetryAsAdmin,
+    this.onExplain,
+    this.onDismiss,
   });
 
   final TransferProgress progress;
@@ -300,6 +302,12 @@ class OperationProgressPanel extends StatelessWidget {
   final VoidCallback onMinimize;
   final VoidCallback onCancel;
   final VoidCallback? onRetryAsAdmin;
+
+  /// Asks the assistant about a failure; null hides the button.
+  final VoidCallback? onExplain;
+
+  /// Closes a finished panel that does not close by itself.
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -399,7 +407,14 @@ class OperationProgressPanel extends StatelessWidget {
                   onPressed: onCancel,
                   icon: const Icon(Icons.close_rounded),
                 ),
-              ] else
+              ] else ...[
+                if (onExplain != null && progress.state == TransferState.failed)
+                  TextButton.icon(
+                    key: const ValueKey('progress-explain'),
+                    onPressed: onExplain,
+                    icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                    label: Text(l10n.assistantAsk),
+                  ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Icon(switch (progress.state) {
@@ -408,6 +423,14 @@ class OperationProgressPanel extends StatelessWidget {
                     _ => Icons.cancel_rounded,
                   }, color: accent),
                 ),
+                if (onDismiss != null)
+                  IconButton(
+                    key: const ValueKey('progress-dismiss'),
+                    tooltip: l10n.actionClose,
+                    onPressed: onDismiss,
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+              ],
             ],
           ),
           const SizedBox(height: 10),

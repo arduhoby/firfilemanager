@@ -21,6 +21,7 @@ import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/models/transfer_progress.dart';
 import '../../core/storage/storage_provider_service.dart';
 import '../assistant/assistant_controller.dart';
+import '../assistant/assistant_error_report.dart';
 import '../assistant/assistant_panel.dart';
 import '../connections/connections_sidebar.dart';
 import '../connections/connection_repository.dart';
@@ -842,7 +843,15 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
   }
 
   Widget _buildProgressBar(BuildContext context, TransferProgress progress) {
-    if (progress.isFinished && progress.permissionRecovery == null) {
+    // With the assistant on, a failure stays until the user closes it, so
+    // there is time to ask about it.
+    final explainable =
+        progress.state == TransferState.failed &&
+        (progress.error?.isNotEmpty ?? false) &&
+        ref.watch(settingsProvider.select((s) => s.assistantEnabled));
+    if (progress.isFinished &&
+        progress.permissionRecovery == null &&
+        !explainable) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         Future.delayed(const Duration(seconds: 2), () {
           ref.read(operationProgressProvider.notifier).clear();
@@ -851,9 +860,11 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
     }
 
     return Consumer(
-      builder: (context, ref, _) => OperationProgressPanel(
+      builder: (context, ref, _) {
+        final route = watchOperationRoute(ref, context, progress.operation);
+        return OperationProgressPanel(
         progress: progress,
-        route: watchOperationRoute(ref, context, progress.operation),
+        route: route,
         onTogglePause: () {
           ref.read(fileOperationsServiceProvider.notifier).togglePauseOperation();
         },
@@ -879,7 +890,27 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
           });
         },
         onRetryAsAdmin: () => _runElevatedRecovery(context, progress),
-      ),
+        onExplain: explainable
+            ? () {
+                unawaited(
+                  ref
+                      .read(assistantControllerProvider.notifier)
+                      .explain(
+                        AssistantErrorReport(
+                          message: progress.error!,
+                          operation: progress.operation.name,
+                          source: route?.source.label,
+                          target: route?.target?.label,
+                        ),
+                      ),
+                );
+              }
+            : null,
+        onDismiss: explainable
+            ? () => ref.read(operationProgressProvider.notifier).clear()
+            : null,
+      );
+      },
     );
   }
 

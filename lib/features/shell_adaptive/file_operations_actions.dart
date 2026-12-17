@@ -11,6 +11,8 @@ import '../../core/storage/storage_provider.dart';
 import '../../core/storage/providers/webdav_provider.dart';
 import '../../core/platform/native_file_info_service.dart';
 import '../../core/storage/storage_provider_service.dart';
+import '../assistant/assistant_controller.dart';
+import '../assistant/assistant_error_report.dart';
 import '../file_operations/archive_service.dart';
 import '../file_operations/file_open_service.dart';
 import '../file_operations/file_operations_service.dart';
@@ -1855,10 +1857,24 @@ class FileOperationsActions extends _$FileOperationsActions {
   }
 
   void _showErrorSnackBar(BuildContext context, String message) {
+    final explainable = ref.read(settingsProvider).assistantEnabled;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
         backgroundColor: Theme.of(context).colorScheme.error,
+        // Longer with the button, so there is time to press it.
+        duration: Duration(seconds: explainable ? 8 : 4),
+        action: explainable
+            ? SnackBarAction(
+                label: gen.AppLocalizations.of(context)!.assistantAsk,
+                textColor: Theme.of(context).colorScheme.onError,
+                onPressed: () => unawaited(
+                  ref
+                      .read(assistantControllerProvider.notifier)
+                      .explain(AssistantErrorReport(message: message)),
+                ),
+              )
+            : null,
       ),
     );
   }

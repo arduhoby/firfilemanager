@@ -8,6 +8,8 @@ import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
 import 'package:fir_file_manager/features/assistant/assistant_context.dart';
 import 'package:fir_file_manager/features/assistant/assistant_controller.dart';
+import 'package:fir_file_manager/features/assistant/assistant_error_report.dart';
+import 'package:fir_file_manager/features/assistant/assistant_tools.dart';
 import 'package:fir_file_manager/features/assistant/assistant_planner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +30,7 @@ class _ScriptedModel extends LocalModelService {
 
   final List<Object> replies = [];
   final List<List<AiMessage>> asked = [];
+  final List<List<AiToolSpec>> toolsOffered = [];
 
   @override
   Future<AiReply> chat(
@@ -36,6 +39,7 @@ class _ScriptedModel extends LocalModelService {
     bool thinking = false,
   }) async {
     asked.add(messages);
+    toolsOffered.add(tools);
     final next = replies.removeAt(0);
     if (next is AiException) throw next;
     return next as AiReply;
@@ -191,5 +195,100 @@ void main() {
 
     expect(state().items, isEmpty);
     expect(model.asked, isEmpty);
+  });
+
+  group('explaining an error', () {
+    test('opens the panel and asks without tools, secrets removed', () async {
+      model.replies.add(
+        const AiReply(
+          text: '**Ne oldu:** Sunucu dosyayı kilitledi.\n* Biraz bekleyin.',
+          toolCalls: [],
+        ),
+      );
+
+      await controller().explain(
+        const AssistantErrorReport(
+          message: 'HTTP 423 Locked at https://melih:gizli123@nas.local/dav',
+          operation: 'copy',
+          source: 'Yerel',
+          target: 'WebDAV nas',
+        ),
+      );
+
+      expect(state().open, isTrue);
+      expect(model.toolsOffered.single, isEmpty);
+      final messages = model.asked.single;
+      expect(messages.first.content, AssistantTools.explainPrompt);
+      final prompt = messages.last.content;
+      expect(prompt, contains('İşlem: copy'));
+      expect(prompt, contains('Hedef: WebDAV nas'));
+      expect(prompt, contains('https://***@nas.local/dav'));
+      expect(prompt, isNot(contains('gizli123')));
+
+      final shown = state().items.first as AssistantUserItem;
+      expect(shown.kind, AssistantUserKind.explain);
+      expect(shown.text, isNot(contains('gizli123')));
+      expect(
+        (state().items.last as AssistantReplyItem).text,
+        'Ne oldu: Sunucu dosyayı kilitledi.\n• Biraz bekleyin.',
+      );
+    });
+
+    test('a tool call in an explanation never becomes a proposal', () async {
+      model.replies.add(copyReport);
+
+      await controller().explain(
+        const AssistantErrorReport(message: 'Permission denied'),
+      );
+
+      expect(state().items.whereType<AssistantProposalItem>(), isEmpty);
+    });
+  });
+
+  group('redactSecrets', () {
+    for (final (input, secret) in [
+      ('ftp://user:pa55@host/x failed', 'pa55'),
+      ('Authorization: Basic dXNlcjpwYXNz', 'dXNlcjpwYXNz'),
+      ('header Bearer abc.def.ghi rejected', 'abc.def.ghi'),
+      ('password=hunter2 wrong', 'hunter2'),
+      ('parola: "çok gizli" hatalı', 'çok gizli'),
+      ('api_key=sk-123 invalid', 'sk-123'),
+    ]) {
+      test(input, () {
+        final redacted = redactSecrets(input);
+        expect(redacted, isNot(contains(secret)));
+        expect(redacted, contains('***'));
+      });
+    }
+
+    test('ordinary errors stay as they are', () {
+      const text = 'SocketException: Connection refused (192.168.1.5:445)';
+      expect(redactSecrets(text), text);
+    });
+  });
+
+  group('errorHints', () {
+    for (final (message, expected) in [
+      ('HTTP 423 Locked', 'HTTP 423'),
+      ('SocketException: Connection timed out, errno = 60', 'Zaman aşımı'),
+      ('Connection refused (OS Error, errno = 61)', 'Bağlantı reddedildi'),
+      ('Permission denied: /Volumes/x', 'İzin hatası'),
+      ('No space left on device (errno = 28)', 'Disk dolu'),
+      ('Failed host lookup: nas.local', 'Sunucu adı çözülemedi'),
+      ('Connection Reset by peer', 'yarıda kesildi'),
+    ]) {
+      test(message, () {
+        expect(errorHints(message).join(' '), contains(expected));
+      });
+    }
+
+    test('an unknown message gets no hints', () {
+      expect(errorHints('Something odd happened'), isEmpty);
+    });
+
+    test('the hints reach the model', () {
+      const report = AssistantErrorReport(message: 'HTTP 423 Locked');
+      expect(report.toPrompt(), contains('Bilinen bilgi: HTTP 423'));
+    });
   });
 }
