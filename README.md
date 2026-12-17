@@ -2,6 +2,8 @@
 
 🇹🇷 [Türkçe için aşağıya kaydırın](#türkçe)
 
+![Fir File Manager on macOS: two panels, the action bar and the progress panel](docs/images/screenshot.png)
+
 Fir File Manager is a modern, cross-platform dual-pane file manager built with Flutter. It aims to provide an aesthetic, seamless, and productive file management experience with robust functionality.
 
 ## Features
@@ -19,6 +21,7 @@ Fir File Manager is a modern, cross-platform dual-pane file manager built with F
 - **Clear Progress Panel**: Shows the route (source → target), the current phase (preparing, copying, verifying) and the current file, and keeps one steady height during a copy (v1.3.0–v1.3.1).
 - **Reliable Copies**: Folders are created before their files are sent, and a folder that cannot be created stops the copy with its real reason. A WebDAV folder that the server keeps locked for a moment (HTTP 423) is retried instead of stopping the copy. Server errors are shown in plain words (v1.3.1).
 - **Large Folder Copies**: Symbolic links and special files are skipped and listed instead of stopping the copy. A dropped WebDAV connection is retried. WebDAV uploads folders of many small files much faster (v1.3.2).
+- **Local Assistant (optional)**: An AI assistant that runs inside the app (Qwen3.5 4B with llama.cpp) and sends nothing to the internet. It turns a Turkish request into a file operation (copy, move, rename, zip/unzip with exclusions), shown on a card to confirm first. When it cannot do something, it says why and what to do instead. The model is downloaded only when the assistant is turned on (v1.4.0–v1.4.2).
 
 ## Getting Started
 
@@ -49,6 +52,7 @@ Fir File Manager, Flutter ile geliştirilmiş modern, çok platformlu ve çift p
 - **Anlaşılır İlerleme Paneli**: Rotayı (kaynak → hedef), o anki aşamayı (hazırlık, kopyalama, doğrulama) ve o anki dosyayı gösterir; kopyalama boyunca yüksekliği sabit kalır (v1.3.0–v1.3.1).
 - **Güvenilir Kopyalama**: Klasörler, içindeki dosyalar gönderilmeden önce oluşturulur; oluşturulamayan klasör kopyayı gerçek nedeniyle durdurur. Sunucunun bir anlığına kilitli tuttuğu WebDAV klasörü (HTTP 423) kopyayı durdurmaz, yeniden denenir. Sunucu hataları anlaşılır bir dille gösterilir (v1.3.1).
 - **Büyük Klasör Kopyası**: Sembolik linkler ve özel dosyalar kopyayı durdurmaz; atlanır ve listelenir. Kopan WebDAV bağlantısı yeniden denenir. Çok sayıda küçük dosyalı klasörler WebDAV'a çok daha hızlı gönderilir (v1.3.2).
+- **Yerel Asistan (isteğe bağlı)**: Uygulamanın içinde çalışan, internete bir şey göndermeyen yapay zekâ asistanı (Qwen3.5 4B, llama.cpp). Türkçe isteği dosya işlemine çevirir (kopyala, taşı, yeniden adlandır, hariç tutarak zip/unzip); işlem önce onay kartında gösterilir. Yapamadığı bir istekte nedenini ve ne yapılabileceğini söyler. Model yalnızca asistan açılınca indirilir (v1.4.0–v1.4.2).
 
 ## Başlangıç
 
