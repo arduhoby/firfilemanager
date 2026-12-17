@@ -243,7 +243,7 @@ class LocalProvider
 
   @override
   Future<FileEntry> stat(String path) async {
-    final type = FileSystemEntity.typeSync(path, followLinks: false);
+    final type = await FileSystemEntity.type(path, followLinks: false);
     if (type == FileSystemEntityType.notFound) {
       throw StorageException(
         'Not found',
@@ -677,8 +677,8 @@ class LocalProvider
 
       // Ensure dest directory exists
       final destDir = Directory(p.dirname(destPath));
-      if (!destDir.existsSync()) {
-        destDir.createSync(recursive: true);
+      if (!await destDir.exists()) {
+        await destDir.create(recursive: true);
       }
 
       final sourceBefore = await sourceFile.stat();
@@ -1041,7 +1041,9 @@ class LocalProvider
   @override
   Future<void> mkdir(String path) async {
     final dir = Directory(path);
-    if (dir.existsSync()) {
+    // Async calls: on a slow disk (a FAT USB stick) each one can take long,
+    // and a sync call would hold the UI thread for all of it.
+    if (await dir.exists()) {
       throw StorageException(
         'Already exists',
         code: StorageException.alreadyExists,
@@ -1050,7 +1052,7 @@ class LocalProvider
     }
 
     try {
-      dir.createSync(recursive: true);
+      await dir.create(recursive: true);
     } catch (e) {
       throw StorageException(
         'Mkdir failed: $e',
@@ -1063,7 +1065,8 @@ class LocalProvider
 
   @override
   Future<bool> exists(String path) async {
-    return _entityExistsSync(path);
+    return await FileSystemEntity.type(path, followLinks: false) !=
+        FileSystemEntityType.notFound;
   }
 
   @override
@@ -1137,7 +1140,9 @@ class LocalProvider
   }
 
   Future<FileEntry> _pathToFileEntry(String path) async {
-    final type = FileSystemEntity.typeSync(path, followLinks: false);
+    // Async lookups, so listing a folder on a slow disk does not hold the UI
+    // thread once per entry.
+    final type = await FileSystemEntity.type(path, followLinks: false);
     final name = p.basename(path);
     final isSymlink = type == FileSystemEntityType.link;
     // Only this type lookup follows a link, and only to decide how it is
@@ -1145,10 +1150,11 @@ class LocalProvider
     final isDir =
         type == FileSystemEntityType.directory ||
         (isSymlink &&
-            FileSystemEntity.typeSync(path) == FileSystemEntityType.directory);
+            await FileSystemEntity.type(path) ==
+                FileSystemEntityType.directory);
     FileStat? stat;
     try {
-      stat = FileStat.statSync(path);
+      stat = await FileStat.stat(path);
     } on FileSystemException {
       // Broken links still have a valid logical entry and can be copied as a
       // link; their target must never be dereferenced for metadata.
@@ -1157,7 +1163,7 @@ class LocalProvider
     String? symlinkTarget;
     if (isSymlink) {
       try {
-        symlinkTarget = Link(path).targetSync();
+        symlinkTarget = await Link(path).target();
       } on FileSystemException {
         // A race may remove the link between type and target lookups.
       }

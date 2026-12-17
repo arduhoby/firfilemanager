@@ -160,6 +160,17 @@ class _MoleRunner implements CommandRunner {
   }
 }
 
+/// The planner checks paths on real files, outside the fake clock; wait for
+/// its card instead of a fixed time.
+Future<void> waitForText(WidgetTester tester, String text) async {
+  for (var i = 0; i < 50 && find.text(text).evaluate().isEmpty; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   late Directory home;
   late _ScriptedModel model;
@@ -358,9 +369,7 @@ void main() {
       'raporu belgelere kopyala',
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
+    await waitForText(tester, 'Onayla');
     await tester.pumpAndSettle();
 
     expect(find.text('${home.path}/Desktop/rapor.pdf'), findsOneWidget);
@@ -402,9 +411,7 @@ void main() {
     final field = find.byKey(const ValueKey('assistant-question'));
     await tester.enterText(field, 'fotoları belgelere kopyala');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
+    await waitForText(tester, 'Onayla');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Onayla'));
     for (var i = 0; i < 50 && find.text('Tamamlandı').evaluate().isEmpty; i++) {
