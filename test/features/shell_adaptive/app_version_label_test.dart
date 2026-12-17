@@ -62,10 +62,10 @@ void main() {
     expect(pointer.ignoring, isTrue);
   });
 
-  test('the release is 1.4.2', () {
+  test('the release is 1.4.3', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(
-      RegExp(r'^version: 1\.4\.2\+\d+$', multiLine: true).hasMatch(pubspec),
+      RegExp(r'^version: 1\.4\.3\+\d+$', multiLine: true).hasMatch(pubspec),
       isTrue,
     );
   });
