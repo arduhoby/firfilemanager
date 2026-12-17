@@ -56,6 +56,20 @@ else
 fi
 
 [ -d "$APP_PATH" ] || { echo "Uygulama bulunamadı: $APP_PATH" >&2; exit 1; }
+
+# Yerel asistanın sunucusu (llama-server) uygulamanın içine konur; model
+# DMG'ye girmez, kullanıcı isterse uygulama içinden indirilir. llama.cpp
+# yalnızca Apple Silicon için hazır ikili yayımlar: Intel Mac'te asistan,
+# bilgisayarda kurulu bir llama-server bulursa çalışır. LLAMA=0 ile atlanır.
+if [ "${LLAMA:-1}" != "0" ]; then
+  log "llama-server ekleniyor"
+  ./scripts/fetch_llama_server.sh
+  LLAMA_SRC="$(ls -d build/llama/b*/ | sort | tail -n1)"
+  LLAMA_DST="${APP_PATH}/Contents/Resources/llama"
+  rm -rf "$LLAMA_DST"
+  mkdir -p "$LLAMA_DST"
+  cp -P "$LLAMA_SRC"* "$LLAMA_DST/"
+fi
 DMG_PATH="${OUT_DIR}/${APP_NAME}-${VERSION}-${ARCH_LABEL}.dmg"
 
 log "İmzalama"
@@ -84,6 +98,17 @@ if [ -n "${CODESIGN_IDENTITY:-}" ]; then
   # IDs" hatasıyla uygulamayı açmaz. Bu yüzden içerideki her framework ve dylib
   # de aynı kimlikle yeniden imzalanır; sıra içten dışa doğrudur.
   FRAMEWORKS="$APP_PATH/Contents/Frameworks"
+  LLAMA_DIR="$APP_PATH/Contents/Resources/llama"
+  if [ -d "$LLAMA_DIR" ]; then
+    # Önce kitaplıklar, sonra sunucu: hardened runtime yalnızca aynı ekip
+    # kimliğiyle imzalı kitaplıkları yükler.
+    find "$LLAMA_DIR" -type f -name "*.dylib" | while read -r lib; do
+      codesign --force --options runtime --timestamp \
+        --sign "$CODESIGN_IDENTITY" "$lib"
+    done
+    codesign --force --options runtime --timestamp \
+      --sign "$CODESIGN_IDENTITY" "$LLAMA_DIR/llama-server"
+  fi
   if [ -d "$FRAMEWORKS" ]; then
     find "$FRAMEWORKS" -type d -name "*.framework" -maxdepth 1 | while read -r fw; do
       codesign --force --options runtime --timestamp \
@@ -104,6 +129,11 @@ else
   echo "Adhoc imzalı uygulamada macOS anahtar zinciri izin penceresi GÖSTERMEZ;"
   echo "kayıtlı parolalar okunamaz ve her bağlantıda yeniden sorulur."
   echo "Düzeltmek için: CODESIGN_IDENTITY=\"Apple Development: ...\" $0"
+  if [ -d "$APP_PATH/Contents/Resources/llama" ]; then
+    find "$APP_PATH/Contents/Resources/llama" -type f \
+      \( -name "*.dylib" -o -name llama-server \) \
+      -exec codesign --force --sign - {} \;
+  fi
   codesign --force --sign - "$APP_PATH"
 fi
 

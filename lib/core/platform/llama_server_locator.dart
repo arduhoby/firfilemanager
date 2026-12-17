@@ -12,17 +12,20 @@ class LlamaServerLocator {
     String? pathVariable,
     bool? isWindows,
     bool? isMacOS,
+    bool? isArm64,
     bool Function(String path)? exists,
   }) : _executablePath = executablePath ?? Platform.resolvedExecutable,
        _pathVariable = pathVariable ?? Platform.environment['PATH'] ?? '',
        _isWindows = isWindows ?? Platform.isWindows,
        _isMacOS = isMacOS ?? Platform.isMacOS,
+       _isArm64 = isArm64 ?? Platform.version.contains('arm64'),
        _exists = exists ?? ((path) => File(path).existsSync());
 
   final String _executablePath;
   final String _pathVariable;
   final bool _isWindows;
   final bool _isMacOS;
+  final bool _isArm64;
   final bool Function(String path) _exists;
 
   String get _name => _isWindows ? 'llama-server.exe' : 'llama-server';
@@ -43,7 +46,10 @@ class LlamaServerLocator {
     if (configuredPath != null && configuredPath.isNotEmpty) {
       return _exists(configuredPath) ? configuredPath : null;
     }
-    if (_exists(bundledPath)) return bundledPath;
+    // llama.cpp builds macOS only for Apple Silicon; an Intel Mac uses one
+    // installed on the computer.
+    final bundledRuns = !_isMacOS || _isArm64;
+    if (bundledRuns && _exists(bundledPath)) return bundledPath;
     final separator = _isWindows ? ';' : ':';
     for (final dir in _pathVariable.split(separator)) {
       if (dir.isEmpty) continue;

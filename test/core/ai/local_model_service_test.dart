@@ -134,6 +134,19 @@ void main() {
       expect(locator.locate(), '/opt/homebrew/bin/llama-server');
     });
 
+    test('an Intel Mac skips the bundled Apple Silicon server', () {
+      final locator = LlamaServerLocator(
+        executablePath: '/Applications/Fir.app/Contents/MacOS/fir',
+        pathVariable: '/usr/local/bin',
+        isWindows: false,
+        isMacOS: true,
+        isArm64: false,
+        exists: (_) => true,
+      );
+
+      expect(locator.locate(), '/usr/local/bin/llama-server');
+    });
+
     test('Windows looks for llama-server.exe next to the program', () {
       final locator = LlamaServerLocator(
         executablePath: r'C:\Fir\fir.exe',
