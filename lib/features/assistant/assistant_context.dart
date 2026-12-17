@@ -1,3 +1,4 @@
+import '../../core/platform/mole.dart';
 import '../../core/platform/package_manager.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../core/storage/models/connection_profile.dart';
@@ -24,6 +25,7 @@ class AssistantContext {
     this.connections = const [],
     this.settings,
     this.packageManager = _none,
+    this.mole = _noMole,
   });
 
   final AssistantPanel active;
@@ -48,4 +50,9 @@ class AssistantContext {
   final Future<PackageManager?> Function() packageManager;
 
   static Future<PackageManager?> _none() async => null;
+
+  /// Mole, when it is installed.
+  final Mole? Function() mole;
+
+  static Mole? _noMole() => null;
 }

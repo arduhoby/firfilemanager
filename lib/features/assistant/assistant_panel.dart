@@ -197,6 +197,7 @@ class _Conversation extends ConsumerWidget {
             ),
             AssistantTaskItem() => AssistantTaskCard(item: item),
             AssistantPackageListItem() => AssistantPackageListCard(item: item),
+            AssistantCleanScanItem() => AssistantCleanScanCard(item: item),
           },
         );
       },
@@ -280,6 +281,13 @@ String refusalText(gen.AppLocalizations l10n, AssistantRefusal refusal) {
       l10n.assistantRefusalPackageNotFound(detail),
     AssistantRefusalReason.alreadyInstalled =>
       l10n.assistantRefusalAlreadyInstalled(detail),
+    AssistantRefusalReason.noMole => l10n.assistantRefusalNoMole,
+    AssistantRefusalReason.appNotFound => l10n.assistantRefusalAppNotFound(
+      detail,
+    ),
+    AssistantRefusalReason.appAmbiguous => l10n.assistantRefusalAppAmbiguous(
+      detail,
+    ),
   };
 }
 
@@ -520,6 +528,33 @@ class _ProposalCard extends ConsumerWidget {
           (l10n.assistantFieldCommand, command.join(' ')),
         ],
       ),
+      CleanProposal(:final preview) => (
+        Icons.cleaning_services_outlined,
+        l10n.assistantProposalClean,
+        [
+          if (preview.potential case final space?)
+            (l10n.assistantFieldSpace, space),
+          (l10n.assistantFieldItems, '${preview.items.length}'),
+        ],
+      ),
+      UninstallAppProposal(:final preview) => (
+        Icons.delete_sweep_outlined,
+        l10n.assistantProposalUninstall,
+        [
+          (l10n.assistantFieldApp, preview.app.name),
+          if (preview.total ?? preview.app.size case final size?)
+            (l10n.assistantFieldSpace, size),
+          (
+            l10n.assistantFieldFiles,
+            [
+              for (final (path, size) in preview.files.take(8))
+                size == null ? path : '$path ($size)',
+              if (preview.files.length > 8)
+                l10n.assistantMoreFiles('${preview.files.length - 8}'),
+            ].join('\n'),
+          ),
+        ],
+      ),
       ScanNetworkProposal() => (
         Icons.radar_outlined,
         l10n.assistantProposalScan,
@@ -652,6 +687,8 @@ class _ProposalCard extends ConsumerWidget {
                         ConnectionDraftProposal() =>
                           l10n.assistantConnectionSaved,
                         InstallPackageProposal() => l10n.assistantInstallDone,
+                        CleanProposal() => l10n.assistantCleanDone,
+                        UninstallAppProposal() => l10n.assistantUninstallDone,
                         _ => l10n.assistantStatusDone,
                       },
                       color: FirColors.of(theme).success,
@@ -695,6 +732,11 @@ class _ProposalCard extends ConsumerWidget {
               ? l10n.assistantConnectionPasswordNote
               : l10n.assistantConnectionCloudNote,
         ScanNetworkProposal() => l10n.assistantScanNote,
+        CleanProposal(:final preview) => [
+          l10n.assistantCleanNote,
+          if (preview.systemSkipped) l10n.assistantCleanSystemSkipped,
+        ].join(' '),
+        UninstallAppProposal() => l10n.assistantUninstallNote,
         InstallPackageProposal(:final manager, :final package) => [
           l10n.assistantInstallNote(manager.name),
           if (package.needsAdmin) l10n.assistantInstallAdminNote,

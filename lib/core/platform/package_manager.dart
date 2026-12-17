@@ -58,14 +58,16 @@ abstract class CommandRunner {
     Map<String, String>? environment,
   });
 
-  /// Runs with stdin closed, calls [onLine] for each output line and
-  /// returns the exit code. [cancel] kills the program.
+  /// Runs, writes [input] (if any) and closes stdin, calls [onLine] for
+  /// each output line and returns the exit code. [cancel] kills the
+  /// program.
   Future<int> stream(
     String executable,
     List<String> arguments, {
     required void Function(String line) onLine,
     Map<String, String>? environment,
     CancelToken? cancel,
+    String? input,
   });
 }
 
@@ -92,14 +94,16 @@ class ProcessCommandRunner implements CommandRunner {
     required void Function(String line) onLine,
     Map<String, String>? environment,
     CancelToken? cancel,
+    String? input,
   }) async {
     final process = await Process.start(
       executable,
       arguments,
       environment: environment,
     );
-    // Nothing answers a prompt: an installer that asks for a password or a
-    // confirmation fails instead of waiting for ever.
+    // Nothing else answers a prompt: an installer that asks for a password
+    // or a confirmation fails instead of waiting for ever.
+    if (input != null) process.stdin.write(input);
     await process.stdin.close();
     final watch = Timer.periodic(const Duration(milliseconds: 200), (_) {
       if (cancel?.isCancelled ?? false) process.kill();

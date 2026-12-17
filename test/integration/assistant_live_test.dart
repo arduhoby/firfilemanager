@@ -3,6 +3,7 @@
 // Opt-in: set FIR_AI_MODEL to a GGUF file.
 import 'dart:io';
 
+import 'package:fir_file_manager/core/platform/mole.dart';
 import 'package:fir_file_manager/core/platform/package_manager.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
 import 'package:fir_file_manager/core/ai/local_model_service.dart';
@@ -600,6 +601,77 @@ void main() {
       );
       expect(htop, isA<AssistantRefusal>());
       expect(pdf, isA<PackageListInfo>());
+    },
+    skip: Platform.environment['FIR_AI_MODEL'] == null
+        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
+        : false,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'Turkish cleanup and removal requests become Mole previews',
+    () async {
+      final mole = findMole();
+      if (mole == null) {
+        markTestSkipped('Mole is not installed on this computer');
+        return;
+      }
+      final home = Directory.systemTemp.createTempSync('fir-assistant-mole-');
+      addTearDown(() => home.deleteSync(recursive: true));
+      final local = LocalProvider(homePathOverride: home.path);
+      final context = AssistantContext(
+        active: AssistantPanel(provider: local, path: home.path),
+        local: local,
+        mole: () => mole,
+      );
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
+      addTearDown(service.stop);
+      final now = DateTime(2026, 12, 17, 15);
+
+      // Only previews run (mo uninstall --dry-run); nothing is removed.
+      Future<AssistantPlan?> ask(String request) async {
+        final watch = Stopwatch()..start();
+        final reply = await service.chat([
+          AiMessage.system(AssistantTools.systemPromptFor(now)),
+          AiMessage.user(request),
+        ], tools: AssistantTools.forQuestion(request));
+        final plan = reply.toolCalls.isEmpty
+            ? null
+            : await AssistantPlanner(
+                context,
+                now: () => now,
+              ).plan(reply.toolCalls.first);
+        final shown = switch (plan) {
+          UninstallAppProposal(:final preview) =>
+            '${preview.app.name} ${preview.files}',
+          AssistantRefusal(:final reason, :final detail) => '$reason $detail',
+          _ => '$plan',
+        };
+        // ignore: avoid_print
+        print(
+          'LIVE ${watch.elapsedMilliseconds} ms "$request" -> '
+          '${[for (final c in reply.toolCalls) '${c.name} ${c.arguments}']} '
+          '$shown ${reply.text}',
+        );
+        return plan;
+      }
+
+      final clean = await ask('Bilgisayarımdaki gereksiz önbellekleri temizle');
+      final space = await ask('Macte yer açmak için temizlik yap');
+      final vlc = await ask('VLC uygulamasını kaldır');
+      final ghost = await ask('Photoshop programını bilgisayarımdan sil');
+
+      expect(clean, isA<CleanScanTask>());
+      expect(space, isA<CleanScanTask>());
+      final removal = vlc! as UninstallAppProposal;
+      expect(removal.preview.app.name, 'VLC');
+      expect(removal.preview.files, isNotEmpty);
+      expect(
+        (ghost! as AssistantRefusal).reason,
+        AssistantRefusalReason.appNotFound,
+      );
     },
     skip: Platform.environment['FIR_AI_MODEL'] == null
         ? 'FIR_AI_MODEL is not set; the live model test is opt-in'

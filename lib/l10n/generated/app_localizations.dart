@@ -2790,6 +2790,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Command-line tool'**
   String get assistantPackageTool;
+
+  /// No description provided for @assistantRefusalNoMole.
+  ///
+  /// In en, this message translates to:
+  /// **'Mole is not installed; it does cleaning and app removal. Say “install Mole” and I will set it up.'**
+  String get assistantRefusalNoMole;
+
+  /// No description provided for @assistantRefusalAppNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No installed app has this name: {detail}'**
+  String assistantRefusalAppNotFound(String detail);
+
+  /// No description provided for @assistantRefusalAppAmbiguous.
+  ///
+  /// In en, this message translates to:
+  /// **'Several apps fit this name; say which one: {detail}'**
+  String assistantRefusalAppAmbiguous(String detail);
+
+  /// No description provided for @assistantCleanScanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleanup scan'**
+  String get assistantCleanScanTitle;
+
+  /// No description provided for @assistantCleanScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Mole is looking for caches, logs and leftovers…'**
+  String get assistantCleanScanning;
+
+  /// No description provided for @assistantCleanFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Can free about {size}'**
+  String assistantCleanFound(String size);
+
+  /// No description provided for @assistantCleanNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to clean.'**
+  String get assistantCleanNothing;
+
+  /// No description provided for @assistantCleanSystemSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'System caches are left out: they need an administrator password.'**
+  String get assistantCleanSystemSkipped;
+
+  /// No description provided for @assistantProposalClean.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up'**
+  String get assistantProposalClean;
+
+  /// No description provided for @assistantFieldSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get assistantFieldSpace;
+
+  /// No description provided for @assistantFieldItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get assistantFieldItems;
+
+  /// No description provided for @assistantCleanNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Mole moves these to the Trash, so they can be put back. The space is freed when the Trash is emptied.'**
+  String get assistantCleanNote;
+
+  /// No description provided for @assistantCleanDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleaned; the files are in the Trash.'**
+  String get assistantCleanDone;
+
+  /// No description provided for @assistantProposalUninstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove an app'**
+  String get assistantProposalUninstall;
+
+  /// No description provided for @assistantFieldApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get assistantFieldApp;
+
+  /// No description provided for @assistantFieldFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get assistantFieldFiles;
+
+  /// No description provided for @assistantUninstallNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The app and its leftovers go to the Trash, so they can be put back. An app that needs an administrator password cannot be removed from here.'**
+  String get assistantUninstallNote;
+
+  /// No description provided for @assistantUninstallDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed; it is in the Trash.'**
+  String get assistantUninstallDone;
+
+  /// No description provided for @assistantMoreFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'and {count} more'**
+  String assistantMoreFiles(String count);
 }
 
 class _AppLocalizationsDelegate

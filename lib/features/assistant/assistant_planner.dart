@@ -1,4 +1,5 @@
 import '../../core/ai/ai_models.dart';
+import '../../core/platform/mole.dart';
 import '../../core/platform/package_manager.dart';
 import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/models/file_entry.dart';
@@ -73,6 +74,15 @@ enum AssistantRefusalReason {
 
   /// The program is already installed.
   alreadyInstalled,
+
+  /// Mole, which cleans and removes apps, is not installed.
+  noMole,
+
+  /// No installed app has this name.
+  appNotFound,
+
+  /// Several installed apps fit the name; the detail lists them.
+  appAmbiguous,
 }
 
 class AssistantRefusal extends AssistantPlan {
@@ -188,6 +198,22 @@ class ScanNetworkProposal extends ConnectionProposal {
   const ScanNetworkProposal();
 }
 
+/// Cleans what a Mole preview found, moving it to the Trash.
+class CleanProposal extends AssistantProposal {
+  const CleanProposal(this.mole, this.preview);
+
+  final Mole mole;
+  final CleanPreview preview;
+}
+
+/// Removes an app and its leftovers to the Trash with Mole.
+class UninstallAppProposal extends AssistantProposal {
+  const UninstallAppProposal(this.mole, this.preview);
+
+  final Mole mole;
+  final UninstallPreview preview;
+}
+
 /// Installs a program with the system's package manager.
 class InstallPackageProposal extends AssistantProposal {
   const InstallPackageProposal(this.manager, this.package);
@@ -208,14 +234,27 @@ class SettingProposal extends AssistantProposal {
 
 /// Reading that takes a while (it walks a folder tree). It changes nothing,
 /// so it starts at once; the user can stop it.
+/// Work that only reads, so it starts at once and can be stopped.
 sealed class AssistantTask extends AssistantPlan {
-  const AssistantTask({required this.provider, required this.root});
+  const AssistantTask();
+}
+
+/// A task that walks a folder tree.
+sealed class FolderTask extends AssistantTask {
+  const FolderTask({required this.provider, required this.root});
 
   final StorageProvider provider;
   final String root;
 }
 
-class FileSearchTask extends AssistantTask {
+/// Mole's preview of what a cleanup would remove.
+class CleanScanTask extends AssistantTask {
+  const CleanScanTask(this.mole);
+
+  final Mole mole;
+}
+
+class FileSearchTask extends FolderTask {
   const FileSearchTask({
     required super.provider,
     required super.root,
@@ -225,7 +264,7 @@ class FileSearchTask extends AssistantTask {
   final FileQuery query;
 }
 
-class DiskAnalysisTask extends AssistantTask {
+class DiskAnalysisTask extends FolderTask {
   const DiskAnalysisTask({required super.provider, required super.root});
 }
 
@@ -300,6 +339,8 @@ class AssistantPlanner {
       AssistantTools.analyzeDisk => _analyzeDisk(arguments),
       AssistantTools.searchPackages => _searchPackages(arguments),
       AssistantTools.installPackage => _installPackage(arguments),
+      AssistantTools.cleanUp => _cleanUp(),
+      AssistantTools.uninstallApp => _uninstallApp(arguments),
       _ => AssistantRefusal(AssistantRefusalReason.unknownTool, call.name),
     };
   }
@@ -514,6 +555,58 @@ class AssistantPlanner {
       return AssistantRefusal(AssistantRefusalReason.notAFolder, text);
     }
     return AssistantTaskScope(resolved.provider, resolved.path);
+  }
+
+  Future<AssistantPlan> _cleanUp() async {
+    final mole = context.mole();
+    if (mole == null) {
+      return const AssistantRefusal(AssistantRefusalReason.noMole);
+    }
+    return CleanScanTask(mole);
+  }
+
+  /// The installed app the model named, found among Mole's list by its
+  /// name or the name Mole accepts; a name that fits several is refused
+  /// with the candidates.
+  Future<AssistantPlan> _uninstallApp(Map<String, Object?> arguments) async {
+    final name = arguments['name'];
+    if (name is! String || name.trim().isEmpty) {
+      return const AssistantRefusal(
+        AssistantRefusalReason.missingArgument,
+        'name',
+      );
+    }
+    final mole = context.mole();
+    if (mole == null) {
+      return const AssistantRefusal(AssistantRefusalReason.noMole);
+    }
+    String fold(String text) =>
+        text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final wanted = fold(name);
+    final apps = await mole.apps();
+    var matches = [
+      for (final app in apps)
+        if (fold(app.name) == wanted || fold(app.uninstallName) == wanted) app,
+    ];
+    if (matches.isEmpty && wanted.isNotEmpty) {
+      matches = [
+        for (final app in apps)
+          if (fold(app.name).contains(wanted)) app,
+      ];
+    }
+    if (matches.isEmpty) {
+      return AssistantRefusal(AssistantRefusalReason.appNotFound, name.trim());
+    }
+    if (matches.length > 1) {
+      return AssistantRefusal(
+        AssistantRefusalReason.appAmbiguous,
+        matches.map((app) => app.name).join(', '),
+      );
+    }
+    return UninstallAppProposal(
+      mole,
+      await mole.previewUninstall(matches.single),
+    );
   }
 
   Future<AssistantPlan> _searchPackages(Map<String, Object?> arguments) async {

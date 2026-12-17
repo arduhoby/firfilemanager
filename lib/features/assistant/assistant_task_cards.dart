@@ -238,7 +238,7 @@ class AssistantTaskCard extends ConsumerWidget {
 class _FileRow extends ConsumerWidget {
   const _FileRow({required this.task, required this.file});
 
-  final AssistantTask task;
+  final FolderTask task;
   final FoundFile file;
 
   @override
@@ -290,7 +290,7 @@ class _ShareBar extends ConsumerWidget {
     required this.total,
   });
 
-  final AssistantTask task;
+  final FolderTask task;
   final FolderShare share;
   final int total;
 

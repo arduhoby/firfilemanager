@@ -22,6 +22,8 @@ abstract final class AssistantTools {
   static const analyzeDisk = 'analyze_disk';
   static const searchPackages = 'search_programs';
   static const installPackage = 'install_program';
+  static const cleanUp = 'clean_up';
+  static const uninstallApp = 'uninstall_app';
 
   static const _stringList = {
     'type': 'array',
@@ -320,6 +322,32 @@ abstract final class AssistantTools {
       },
     ),
     AiToolSpec(
+      name: cleanUp,
+      description:
+          'Bilgisayardaki gereksiz önbellek, günlük ve geçici dosyaları '
+          'Mole ile tarar ve temizlemeyi önerir. Kullanıcı temizlik, yer '
+          'açma veya önbellek silme isterse çağır. Önce yalnızca tarar; '
+          'temizlik kullanıcı onaylarsa yapılır.',
+      parameters: {'type': 'object', 'properties': <String, Object?>{}},
+    ),
+    AiToolSpec(
+      name: uninstallApp,
+      description:
+          'Kurulu bir uygulamayı kalıntı dosyalarıyla birlikte Mole ile '
+          'kaldırır (çöp kutusuna taşır). Kullanıcı bir uygulamayı silmek '
+          'veya kaldırmak isterse çağır; uygulama onay ister.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'name': {
+            'type': 'string',
+            'description': 'Uygulamanın adı (ör. VLC, Telegram).',
+          },
+        },
+        'required': ['name'],
+      },
+    ),
+    AiToolSpec(
       name: scanNetwork,
       description:
           'Yerel ağda dosya sunucularını (FTP, SFTP, WebDAV, SMB) arar; '
@@ -356,6 +384,8 @@ abstract final class AssistantTools {
       'Dosya bulmak için find_files, yerin neyle dolduğunu görmek için '
       'analyze_disk çağır. Program kurmak için install_program, program '
       'aramak için search_programs çağır; terminal komutu önerme. '
+      'Önbellek temizliği için clean_up, uygulama kaldırmak için '
+      'uninstall_app çağır. '
       'Soru, hata açıklaması veya sohbet '
       'için araç çağırma, cevap yaz.';
 
@@ -398,6 +428,13 @@ abstract final class AssistantTools {
       RegExp(
         r'\b(kur\b|kurul|kurar|yukle|indir|program|uygulama|brew|winget|'
         r'paket|install)',
+      ),
+    ),
+    (
+      {cleanUp, uninstallApp},
+      RegExp(
+        r'\b(temizl|onbellek|cache|gereksiz|cop\b|kaldir|sil\b|silmek|'
+        r'uninstall|yer ac|mole)',
       ),
     ),
     (

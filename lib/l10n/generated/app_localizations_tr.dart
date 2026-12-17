@@ -1564,4 +1564,74 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantPackageTool => 'Komut satırı aracı';
+
+  @override
+  String get assistantRefusalNoMole =>
+      'Temizlik ve uygulama kaldırma için Mole gerekiyor ama kurulu değil. “Mole\'u kur” dersen kurarım.';
+
+  @override
+  String assistantRefusalAppNotFound(String detail) {
+    return 'Bu adla kurulu bir uygulama yok: $detail';
+  }
+
+  @override
+  String assistantRefusalAppAmbiguous(String detail) {
+    return 'Bu ada birden çok uygulama uyuyor, hangisi olduğunu söyle: $detail';
+  }
+
+  @override
+  String get assistantCleanScanTitle => 'Temizlik taraması';
+
+  @override
+  String get assistantCleanScanning =>
+      'Mole önbellekleri, günlükleri ve kalıntıları arıyor…';
+
+  @override
+  String assistantCleanFound(String size) {
+    return 'Yaklaşık $size yer açılabilir';
+  }
+
+  @override
+  String get assistantCleanNothing => 'Temizlenecek bir şey yok.';
+
+  @override
+  String get assistantCleanSystemSkipped =>
+      'Sistem önbellekleri atlandı, çünkü yönetici parolası istiyorlar.';
+
+  @override
+  String get assistantProposalClean => 'Temizle';
+
+  @override
+  String get assistantFieldSpace => 'Yer';
+
+  @override
+  String get assistantFieldItems => 'Öğe';
+
+  @override
+  String get assistantCleanNote =>
+      'Mole bunları çöp kutusuna taşır, oradan geri alınabilir. Yer, çöp kutusu boşaltılınca açılır.';
+
+  @override
+  String get assistantCleanDone => 'Temizlendi, dosyalar çöp kutusunda.';
+
+  @override
+  String get assistantProposalUninstall => 'Uygulamayı kaldır';
+
+  @override
+  String get assistantFieldApp => 'Uygulama';
+
+  @override
+  String get assistantFieldFiles => 'Dosyalar';
+
+  @override
+  String get assistantUninstallNote =>
+      'Uygulama ve kalıntıları çöp kutusuna taşınır, oradan geri alınabilir. Yönetici parolası isteyen bir uygulama buradan kaldırılamaz.';
+
+  @override
+  String get assistantUninstallDone => 'Kaldırıldı, çöp kutusunda.';
+
+  @override
+  String assistantMoreFiles(String count) {
+    return 've $count tane daha';
+  }
 }

@@ -41,6 +41,7 @@ class _FakeRunner implements CommandRunner {
     required void Function(String line) onLine,
     Map<String, String>? environment,
     CancelToken? cancel,
+    String? input,
   }) async {
     calls.add(arguments);
     installOutput.forEach(onLine);

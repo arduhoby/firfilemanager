@@ -1566,4 +1566,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantPackageTool => 'Command-line tool';
+
+  @override
+  String get assistantRefusalNoMole =>
+      'Mole is not installed; it does cleaning and app removal. Say “install Mole” and I will set it up.';
+
+  @override
+  String assistantRefusalAppNotFound(String detail) {
+    return 'No installed app has this name: $detail';
+  }
+
+  @override
+  String assistantRefusalAppAmbiguous(String detail) {
+    return 'Several apps fit this name; say which one: $detail';
+  }
+
+  @override
+  String get assistantCleanScanTitle => 'Cleanup scan';
+
+  @override
+  String get assistantCleanScanning =>
+      'Mole is looking for caches, logs and leftovers…';
+
+  @override
+  String assistantCleanFound(String size) {
+    return 'Can free about $size';
+  }
+
+  @override
+  String get assistantCleanNothing => 'Nothing to clean.';
+
+  @override
+  String get assistantCleanSystemSkipped =>
+      'System caches are left out: they need an administrator password.';
+
+  @override
+  String get assistantProposalClean => 'Clean up';
+
+  @override
+  String get assistantFieldSpace => 'Space';
+
+  @override
+  String get assistantFieldItems => 'Items';
+
+  @override
+  String get assistantCleanNote =>
+      'Mole moves these to the Trash, so they can be put back. The space is freed when the Trash is emptied.';
+
+  @override
+  String get assistantCleanDone => 'Cleaned; the files are in the Trash.';
+
+  @override
+  String get assistantProposalUninstall => 'Remove an app';
+
+  @override
+  String get assistantFieldApp => 'App';
+
+  @override
+  String get assistantFieldFiles => 'Files';
+
+  @override
+  String get assistantUninstallNote =>
+      'The app and its leftovers go to the Trash, so they can be put back. An app that needs an administrator password cannot be removed from here.';
+
+  @override
+  String get assistantUninstallDone => 'Removed; it is in the Trash.';
+
+  @override
+  String assistantMoreFiles(String count) {
+    return 'and $count more';
+  }
 }

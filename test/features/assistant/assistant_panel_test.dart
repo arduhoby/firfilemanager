@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
 import 'package:fir_file_manager/core/ai/llama_server.dart';
 import 'package:fir_file_manager/core/ai/local_model_service.dart';
+import 'package:fir_file_manager/core/platform/mole.dart';
 import 'package:fir_file_manager/core/platform/package_manager.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:fir_file_manager/core/storage/models/transfer_progress.dart';
@@ -124,6 +125,33 @@ class _FakePackages implements PackageManager {
   }
 }
 
+/// `mo clean --dry-run` that finds one cache.
+class _MoleRunner implements CommandRunner {
+  @override
+  Future<ProcessResult> run(
+    String executable,
+    List<String> arguments, {
+    Map<String, String>? environment,
+  }) async => ProcessResult(0, 0, '[]', '');
+
+  @override
+  Future<int> stream(
+    String executable,
+    List<String> arguments, {
+    required void Function(String line) onLine,
+    Map<String, String>? environment,
+    CancelToken? cancel,
+    String? input,
+  }) async {
+    [
+      '➤ Browsers',
+      '  → Chrome cache · 796.3MB dry',
+      'Potential space: 796.3MB | Items: 1 | Categories: 1',
+    ].forEach(onLine);
+    return 0;
+  }
+}
+
 void main() {
   late Directory home;
   late _ScriptedModel model;
@@ -155,6 +183,7 @@ void main() {
             active: AssistantPanel(provider: local, path: home.path),
             local: local,
             packageManager: () async => packages,
+            mole: () => Mole('/mo', runner: _MoleRunner()),
           ),
         ),
         assistantRefreshPanelsProvider.overrideWithValue(() async {}),
@@ -454,5 +483,29 @@ void main() {
 
     expect(packages.installed, {'iina'});
     expect(find.text('Kuruldu.'), findsOneWidget);
+  });
+
+  testWidgets('a cleanup scan shows what it found and asks to clean', (
+    tester,
+  ) async {
+    model.replies.add(
+      const AiReply(
+        text: '',
+        toolCalls: [AiToolCall(id: 'c', name: 'clean_up', arguments: {})],
+      ),
+    );
+    await pumpPanel(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-question')),
+      'önbellekleri temizle',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Temizlik taraması'), findsOneWidget);
+    expect(find.text('Yaklaşık 796.3MB yer açılabilir'), findsOneWidget);
+    expect(find.text('Chrome cache: 796.3MB'), findsOneWidget);
+    expect(find.text('Temizle'), findsOneWidget);
+    expect(find.text('Onayla'), findsOneWidget);
   });
 }

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/ai/ai_exception.dart';
 import '../../core/ai/ai_models.dart';
 import '../../core/ai/local_model_service.dart';
+import '../../core/platform/mole.dart';
 import '../../core/platform/package_manager.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../core/storage/models/connection_profile.dart';
@@ -153,7 +154,7 @@ class AssistantTaskItem extends AssistantItem {
     this.error,
   });
 
-  final AssistantTask task;
+  final FolderTask task;
   final TaskStatus status;
   final ScanProgress? progress;
   final FileSearchResult? search;
@@ -173,6 +174,40 @@ class AssistantTaskItem extends AssistantItem {
     progress: progress ?? this.progress,
     search: search ?? this.search,
     analysis: analysis ?? this.analysis,
+    error: error ?? this.error,
+  );
+}
+
+/// Mole looking for what a cleanup would remove, then what it found.
+class AssistantCleanScanItem extends AssistantItem {
+  const AssistantCleanScanItem(
+    super.id,
+    this.task, {
+    this.status = TaskStatus.running,
+    this.line,
+    this.preview,
+    this.error,
+  });
+
+  final CleanScanTask task;
+  final TaskStatus status;
+
+  /// Mole's latest output line while it looks.
+  final String? line;
+  final CleanPreview? preview;
+  final String? error;
+
+  AssistantCleanScanItem copyWith({
+    TaskStatus? status,
+    String? line,
+    CleanPreview? preview,
+    String? error,
+  }) => AssistantCleanScanItem(
+    id,
+    task,
+    status: status ?? this.status,
+    line: line ?? this.line,
+    preview: preview ?? this.preview,
     error: error ?? this.error,
   );
 }
@@ -255,6 +290,7 @@ final assistantContextProvider = Provider<Future<AssistantContext> Function()>((
       connections: ref.read(connectionRepositoryProvider),
       settings: ref.read(settingsProvider),
       packageManager: ref.read(assistantPackageManagerProvider),
+      mole: ref.read(assistantMoleProvider),
     );
   };
 });
@@ -271,6 +307,9 @@ final assistantPackageManagerProvider =
       Future<PackageManager?>? found;
       return () => found ??= findPackageManager();
     });
+
+/// Mole, when installed. Tests replace it.
+final assistantMoleProvider = Provider<Mole? Function()>((ref) => findMole);
 
 /// Searches and measures folders. Tests replace it.
 final assistantFileSearchProvider = Provider<FileSearch>(
@@ -510,7 +549,8 @@ class AssistantController extends Notifier<AssistantState> {
   static const readRounds = 1;
 
   void _showPlan(AssistantPlan plan) => _add(switch (plan) {
-    AssistantTask() => _startTask(plan),
+    FolderTask() => _startTask(plan),
+    CleanScanTask() => _startCleanScan(plan),
     PackageListInfo() => AssistantPackageListItem(_nextId++, plan),
     AssistantProposal() => AssistantProposalItem(_nextId++, plan),
     AssistantRefusal() => AssistantRefusalItem(_nextId++, plan),
@@ -543,7 +583,27 @@ class AssistantController extends Notifier<AssistantState> {
       case ScanNetworkProposal():
         await _scanNetwork(item);
       case final InstallPackageProposal proposal:
-        await _install(item, proposal);
+        await _runWithOutput(
+          item,
+          (onLine) =>
+              proposal.manager.install(proposal.package, onLine: onLine),
+          // Trust what is on the computer, not the installer's exit code.
+          check: () async =>
+              (await proposal.manager.info(proposal.package.id))?.installed ??
+              true,
+          failure: proposal.package.id,
+        );
+      case CleanProposal(:final mole):
+        await _runWithOutput(item, (onLine) => mole.clean(onLine: onLine));
+      case UninstallAppProposal(:final mole, :final preview):
+        await _runWithOutput(
+          item,
+          (onLine) => mole.uninstall(preview.app, onLine: onLine),
+          check: () async =>
+              FileSystemEntity.typeSync(preview.app.path) ==
+              FileSystemEntityType.notFound,
+          failure: preview.app.name,
+        );
       case SettingProposal(:final change):
         await ref.read(assistantSettingsWriterProvider)(change);
         _replace(item.copyWith(status: ProposalStatus.done));
@@ -567,10 +627,14 @@ class AssistantController extends Notifier<AssistantState> {
 
   static const _shownOutput = 8;
 
-  Future<void> _install(
+  /// Runs an approved program (an installer, Mole) and shows its last
+  /// output lines on the card; [check] then looks whether it did its job.
+  Future<void> _runWithOutput(
     AssistantProposalItem item,
-    InstallPackageProposal proposal,
-  ) async {
+    Future<void> Function(void Function(String line) onLine) run, {
+    Future<bool> Function()? check,
+    String? failure,
+  }) async {
     var current = item;
     final lines = <String>[];
     void show(AssistantProposalItem next) {
@@ -581,27 +645,30 @@ class AssistantController extends Notifier<AssistantState> {
     }
 
     try {
-      await proposal.manager.install(
-        proposal.package,
-        onLine: (line) {
-          final text = redactSecrets(line.trimRight());
-          if (text.trim().isEmpty) return;
-          lines.add(text);
-          if (lines.length > _shownOutput) lines.removeAt(0);
-          show(current.copyWith(output: List.unmodifiable(lines)));
-        },
-      );
-      // Trust what is on the computer, not the installer's exit code alone.
-      final after = await proposal.manager.info(proposal.package.id);
-      final ok = after?.installed ?? true;
+      await run((line) {
+        final text = redactSecrets(line.trimRight());
+        if (text.trim().isEmpty) return;
+        lines.add(text);
+        if (lines.length > _shownOutput) lines.removeAt(0);
+        show(current.copyWith(output: List.unmodifiable(lines)));
+      });
+      final ok = check == null || await check();
       show(
         current.copyWith(
           status: ok ? ProposalStatus.done : ProposalStatus.failed,
-          error: ok ? null : proposal.package.id,
+          error: ok ? null : failure,
         ),
       );
     } on PackageManagerException catch (error) {
-      debugPrint('ASSISTANT INSTALL FAILED: $error');
+      debugPrint('ASSISTANT RUN FAILED: $error');
+      show(
+        current.copyWith(
+          status: ProposalStatus.failed,
+          error: lines.isEmpty ? error.message : lines.last,
+        ),
+      );
+    } on MoleException catch (error) {
+      debugPrint('ASSISTANT RUN FAILED: $error');
       show(
         current.copyWith(
           status: ProposalStatus.failed,
@@ -609,7 +676,7 @@ class AssistantController extends Notifier<AssistantState> {
         ),
       );
     } on ProcessException catch (error) {
-      debugPrint('ASSISTANT INSTALL FAILED: ${error.message}');
+      debugPrint('ASSISTANT RUN FAILED: ${error.message}');
       show(
         current.copyWith(status: ProposalStatus.failed, error: error.message),
       );
@@ -753,7 +820,71 @@ class AssistantController extends Notifier<AssistantState> {
         : messages;
   }
 
-  AssistantTaskItem _startTask(AssistantTask task) {
+  AssistantCleanScanItem _startCleanScan(CleanScanTask task) {
+    final item = AssistantCleanScanItem(_nextId++, task);
+    scheduleMicrotask(() => unawaited(_runCleanScan(item)));
+    return item;
+  }
+
+  /// Runs Mole's preview; when it found something, the cleanup itself is
+  /// offered on an approval card below it.
+  Future<void> _runCleanScan(AssistantCleanScanItem item) async {
+    final cancel = CancelToken();
+    _tasks[item.id] = cancel;
+    var current = item;
+    void update(AssistantCleanScanItem next) {
+      current = next;
+      if (state.items.any((existing) => existing.id == next.id)) {
+        _replace(next);
+      }
+    }
+
+    try {
+      final preview = await item.task.mole.previewClean(
+        cancel: cancel,
+        onLine: (line) {
+          final text = line.trim();
+          if (text.isNotEmpty && current.status == TaskStatus.running) {
+            update(current.copyWith(line: redactSecrets(text)));
+          }
+        },
+      );
+      update(current.copyWith(status: TaskStatus.done, preview: preview));
+      if (preview.items.isNotEmpty &&
+          state.items.any((existing) => existing.id == item.id)) {
+        _add(
+          AssistantProposalItem(
+            _nextId++,
+            CleanProposal(item.task.mole, preview),
+          ),
+        );
+      }
+    } on MoleException catch (error) {
+      if (cancel.isCancelled) {
+        update(current.copyWith(status: TaskStatus.cancelled));
+      } else {
+        debugPrint('ASSISTANT CLEAN SCAN FAILED: ${error.message}');
+        update(
+          current.copyWith(
+            status: TaskStatus.failed,
+            error: redactSecrets(
+              error.lines.lastWhere(
+                (line) => line.trim().isNotEmpty,
+                orElse: () => error.message,
+              ),
+            ),
+          ),
+        );
+      }
+    } on ProcessException catch (error) {
+      debugPrint('ASSISTANT CLEAN SCAN FAILED: ${error.message}');
+      update(current.copyWith(status: TaskStatus.failed, error: error.message));
+    } finally {
+      _tasks.remove(item.id);
+    }
+  }
+
+  AssistantTaskItem _startTask(FolderTask task) {
     final item = AssistantTaskItem(_nextId++, task);
     // The caller adds the item first; the run then updates it in place.
     scheduleMicrotask(() => unawaited(_runTask(item)));
