@@ -1,0 +1,191 @@
+import 'dart:io';
+
+import 'package:fir_file_manager/core/ai/ai_models.dart';
+import 'package:fir_file_manager/core/ai/llama_server.dart';
+import 'package:fir_file_manager/core/ai/local_model_service.dart';
+import 'package:fir_file_manager/core/settings/settings_provider.dart';
+import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
+import 'package:fir_file_manager/core/theme/app_theme.dart';
+import 'package:fir_file_manager/features/assistant/assistant_context.dart';
+import 'package:fir_file_manager/features/assistant/assistant_controller.dart';
+import 'package:fir_file_manager/features/assistant/assistant_panel.dart';
+import 'package:fir_file_manager/l10n/generated/app_localizations.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _AssistantOn extends Settings {
+  @override
+  SettingsState build() => const SettingsState(
+    loaded: true,
+    verifyCopies: false,
+    assistantEnabled: true,
+    locale: Locale('tr'),
+  );
+}
+
+class _ScriptedModel extends LocalModelService {
+  _ScriptedModel()
+    : super(
+        config: () async =>
+            const LlamaServerConfig(serverPath: '', modelPath: ''),
+      );
+
+  final List<AiReply> replies = [];
+
+  @override
+  Future<AiReply> chat(
+    List<AiMessage> messages, {
+    List<AiToolSpec> tools = const [],
+    bool thinking = false,
+  }) async => replies.removeAt(0);
+}
+
+class _ShellIntent extends Intent {
+  const _ShellIntent(this.name);
+
+  final String name;
+}
+
+void main() {
+  late Directory home;
+  late _ScriptedModel model;
+
+  setUp(() {
+    home = Directory.systemTemp.createTempSync('fir-assistant-panel-');
+    Directory('${home.path}/Desktop').createSync();
+    Directory('${home.path}/Documents').createSync();
+    File('${home.path}/Desktop/rapor.pdf').writeAsStringSync('pdf');
+    model = _ScriptedModel();
+  });
+
+  tearDown(() => home.deleteSync(recursive: true));
+
+  /// The panel inside shortcuts like the shell's, which count what fires.
+  Future<List<String>> pumpPanel(WidgetTester tester) async {
+    final fired = <String>[];
+    final local = LocalProvider(homePathOverride: home.path);
+    final container = ProviderContainer(
+      overrides: [
+        settingsProvider.overrideWith(_AssistantOn.new),
+        localModelServiceProvider.overrideWithValue(model),
+        assistantContextProvider.overrideWithValue(
+          () => AssistantContext(
+            active: AssistantPanel(provider: local, path: home.path),
+            local: local,
+          ),
+        ),
+        assistantRefreshPanelsProvider.overrideWithValue(() async {}),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(assistantControllerProvider.notifier).toggle();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          locale: const Locale('tr'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Shortcuts(
+            shortcuts: const {
+              SingleActivator(LogicalKeyboardKey.delete): _ShellIntent('del'),
+              SingleActivator(LogicalKeyboardKey.f5): _ShellIntent('f5'),
+              SingleActivator(LogicalKeyboardKey.tab): _ShellIntent('tab'),
+              SingleActivator(LogicalKeyboardKey.keyA, control: true):
+                  _ShellIntent('selectAll'),
+            },
+            child: Actions(
+              actions: {
+                _ShellIntent: CallbackAction<_ShellIntent>(
+                  onInvoke: (intent) {
+                    fired.add(intent.name);
+                    return null;
+                  },
+                ),
+              },
+              child: const Scaffold(
+                body: Row(children: [Spacer(), AssistantSidePanel()]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return fired;
+  }
+
+  testWidgets('typing in the question never fires the shell shortcuts', (
+    tester,
+  ) async {
+    final fired = await pumpPanel(tester);
+    final field = find.byKey(const ValueKey('assistant-question'));
+    await tester.tap(field);
+    await tester.enterText(field, 'abc');
+
+    for (final key in [
+      LogicalKeyboardKey.delete,
+      LogicalKeyboardKey.f5,
+      LogicalKeyboardKey.tab,
+    ]) {
+      await tester.sendKeyEvent(key);
+    }
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+    await tester.pump();
+
+    expect(fired, isEmpty);
+  });
+
+  testWidgets('a proposal shows the full paths and runs only on approval', (
+    tester,
+  ) async {
+    model.replies.add(
+      const AiReply(
+        text: '',
+        toolCalls: [
+          AiToolCall(
+            id: 'c',
+            name: 'copy_items',
+            arguments: {
+              'sources': ['Masaüstü/rapor.pdf'],
+              'destination': 'Belgeler',
+            },
+          ),
+        ],
+      ),
+    );
+    await pumpPanel(tester);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-question')),
+      'raporu belgelere kopyala',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('${home.path}/Desktop/rapor.pdf'), findsOneWidget);
+    expect(find.text('${home.path}/Documents'), findsOneWidget);
+    expect(File('${home.path}/Documents/rapor.pdf').existsSync(), isFalse);
+
+    await tester.tap(find.text('Onayla'));
+    // The copy runs on real files; let it finish outside the fake clock.
+    for (var i = 0; i < 50 && find.text('Tamamlandı').evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      // The operation engine's own timers run on the test clock.
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(File('${home.path}/Documents/rapor.pdf').existsSync(), isTrue);
+    expect(find.text('Tamamlandı'), findsOneWidget);
+  });
+}

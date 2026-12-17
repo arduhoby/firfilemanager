@@ -44,7 +44,7 @@ final class SettingsProvider
   }
 }
 
-String _$settingsHash() => r'73564d032c52d4b0eff9a97ebf3fae63d838e173';
+String _$settingsHash() => r'4603a2cff0d7b53a4ab18a11ea6181517b4d9eeb';
 
 /// Manages app-level settings: theme mode and locale preference.
 

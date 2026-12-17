@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../platform/llama_server_locator.dart';
+import '../settings/settings_provider.dart';
 import 'ai_exception.dart';
 import 'ai_models.dart';
 import 'llama_server.dart';
@@ -113,32 +116,64 @@ class LocalModelService {
 Future<Directory> aiSupportDirectory() async =>
     Directory(p.join((await getApplicationSupportDirectory()).path, 'ai'));
 
-/// Development settings until the AI settings page exists: FIR_AI_MODEL and
-/// FIR_AI_SERVER override the model file and the llama-server program.
-Future<LlamaServerConfig> defaultLocalModelConfig() async {
+/// The model and program the settings name; FIR_AI_MODEL and FIR_AI_SERVER
+/// stand in for unset settings during development.
+Future<LlamaServerConfig> defaultLocalModelConfig({
+  String? modelPath,
+  String? serverPath,
+}) async {
   final environment = Platform.environment;
-  final modelPath =
+  final model =
+      _nonEmpty(modelPath) ??
       environment['FIR_AI_MODEL'] ??
       p.join((await aiSupportDirectory()).path, 'models', defaultModelFileName);
-  final serverPath = LlamaServerLocator().locate(
-    configuredPath: environment['FIR_AI_SERVER'],
+  final server = LlamaServerLocator().locate(
+    configuredPath: _nonEmpty(serverPath) ?? environment['FIR_AI_SERVER'],
   );
-  if (serverPath == null) {
+  if (server == null) {
     throw const AiException(
       AiErrorCode.serverMissing,
       'no llama-server bundled or on the PATH',
     );
   }
-  return LlamaServerConfig(serverPath: serverPath, modelPath: modelPath);
+  return LlamaServerConfig(serverPath: server, modelPath: model);
 }
+
+String? _nonEmpty(String? value) =>
+    value == null || value.trim().isEmpty ? null : value.trim();
 
 @Riverpod(keepAlive: true)
 LocalModelService localModelService(Ref ref) {
   final service = LocalModelService(
-    config: defaultLocalModelConfig,
+    config: () {
+      final settings = ref.read(settingsProvider);
+      return defaultLocalModelConfig(
+        modelPath: settings.aiModelPath,
+        serverPath: settings.aiServerPath,
+      );
+    },
     pidFile: () async =>
         File(p.join((await aiSupportDirectory()).path, 'llama-server.pid')),
   );
-  ref.onDispose(() => unawaited(service.stop()));
+  // A new model or program takes effect on the next question; switching the
+  // assistant off frees the memory now.
+  ref.listen(
+    settingsProvider.select(
+      (s) => (s.aiModelPath, s.aiServerPath, s.assistantEnabled),
+    ),
+    (_, _) => unawaited(service.stop()),
+  );
+  // Quitting the app stops the server; a server a crash leaves behind is
+  // stopped on the next start through the run file.
+  final lifecycle = AppLifecycleListener(
+    onExitRequested: () async {
+      await service.stop();
+      return AppExitResponse.exit;
+    },
+  );
+  ref.onDispose(() {
+    lifecycle.dispose();
+    unawaited(service.stop());
+  });
   return service;
 }

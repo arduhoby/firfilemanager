@@ -20,6 +20,8 @@ import '../../l10n/generated/app_localizations.dart' as gen;
 import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/models/transfer_progress.dart';
 import '../../core/storage/storage_provider_service.dart';
+import '../assistant/assistant_controller.dart';
+import '../assistant/assistant_panel.dart';
 import '../connections/connections_sidebar.dart';
 import '../connections/connection_repository.dart';
 import '../file_operations/file_operations_service.dart';
@@ -299,6 +301,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                             ],
                           ),
                         ),
+                        const AssistantSidePanel(),
                       ],
                     ),
                   ),
@@ -688,6 +691,16 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                         ? null
                         : () => actions.paste(context, activeSide),
                   ),
+                  if (ref.watch(
+                    settingsProvider.select((s) => s.assistantEnabled),
+                  ))
+                    actionButton(
+                      icon: Icons.auto_awesome_outlined,
+                      label: l10n.assistantTitle,
+                      onPressed: () => ref
+                          .read(assistantControllerProvider.notifier)
+                          .toggle(),
+                    ),
                   const SizedBox(width: 16),
                   if (!(clipboard == null)) ...[
                     Icon(

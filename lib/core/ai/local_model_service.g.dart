@@ -54,4 +54,4 @@ final class LocalModelServiceProvider
   }
 }
 
-String _$localModelServiceHash() => r'1a067e216aea5a0bf2e0eacc91d0d58cfc606687';
+String _$localModelServiceHash() => r'bbc3406e2b8e4aa0bfeefd0651282daf95f07ce0';

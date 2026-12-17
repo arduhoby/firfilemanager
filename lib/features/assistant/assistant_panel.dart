@@ -1,0 +1,576 @@
+import 'dart:async';
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/ai/ai_exception.dart';
+import '../../core/settings/settings_provider.dart';
+import '../../core/storage/models/file_entry.dart';
+import '../../core/storage/storage_provider.dart';
+import '../../core/theme/fir_colors.dart';
+import '../../l10n/generated/app_localizations.dart' as gen;
+import 'assistant_controller.dart';
+import 'assistant_planner.dart';
+
+/// The assistant beside the panels: the conversation, the proposals waiting
+/// for approval, and the question field. Hidden when the assistant is off
+/// or closed.
+class AssistantSidePanel extends ConsumerWidget {
+  const AssistantSidePanel({super.key});
+
+  static const width = 340.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(
+      settingsProvider.select((s) => s.assistantEnabled),
+    );
+    final open = ref.watch(assistantControllerProvider.select((s) => s.open));
+    if (!enabled || !open) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = FirColors.of(theme);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 4, 4, 14),
+      child: SizedBox(
+        width: width,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.floatingSurface.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: colors.hairline, width: 0.5),
+              ),
+              // The shell maps Delete, F5, Tab and Ctrl+C/V/X/A to file
+              // operations. Typing in the panel must never reach them: the
+              // text shortcuts are installed again here, nearer the field
+              // than the shell's, and the shell's other keys stop here.
+              child: const DefaultTextEditingShortcuts(
+                child: Shortcuts(
+                  shortcuts: shellKeysStoppedWhileTyping,
+                  child: Column(
+                    children: [
+                      _Header(),
+                      Divider(height: 1),
+                      Expanded(child: _Conversation()),
+                      Divider(height: 1),
+                      _QuestionField(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends ConsumerWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = gen.AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final controller = ref.read(assistantControllerProvider.notifier);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      child: Row(
+        children: [
+          Icon(
+            Icons.auto_awesome_outlined,
+            size: 18,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(l10n.assistantTitle, style: theme.textTheme.titleSmall),
+          ),
+          IconButton(
+            tooltip: l10n.assistantClear,
+            icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+            onPressed: controller.clear,
+          ),
+          IconButton(
+            tooltip: l10n.assistantClose,
+            icon: const Icon(Icons.close, size: 18),
+            onPressed: controller.close,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Conversation extends ConsumerWidget {
+  const _Conversation();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = gen.AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final state = ref.watch(assistantControllerProvider);
+    if (state.items.isEmpty && !state.busy) {
+      return Padding(
+        padding: const EdgeInsets.all(20),
+        child: Center(
+          child: Text(
+            l10n.assistantEmpty,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+    // Newest at the bottom, scrolled into view as items arrive.
+    final items = state.items.reversed.toList();
+    return ListView.builder(
+      reverse: true,
+      padding: const EdgeInsets.all(12),
+      itemCount: items.length + (state.busy ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (state.busy && index == 0) return const _Thinking();
+        final item = items[index - (state.busy ? 1 : 0)];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: switch (item) {
+            AssistantUserItem(:final text) => _Bubble(text: text, mine: true),
+            AssistantReplyItem(:final text) => _Bubble(text: text),
+            AssistantRefusalItem(:final refusal) => _Notice(
+              icon: Icons.info_outline,
+              text: refusalText(l10n, refusal),
+            ),
+            AssistantErrorItem(:final code) => _Notice(
+              icon: Icons.error_outline,
+              text: errorText(l10n, code),
+              error: true,
+            ),
+            AssistantProposalItem() => _ProposalCard(item: item),
+          },
+        );
+      },
+    );
+  }
+}
+
+/// The shell's file shortcuts that are not text shortcuts; while a text
+/// field has focus they do nothing.
+const Map<ShortcutActivator, Intent> shellKeysStoppedWhileTyping = {
+  SingleActivator(LogicalKeyboardKey.f5):
+      DoNothingAndStopPropagationTextIntent(),
+  SingleActivator(LogicalKeyboardKey.f6):
+      DoNothingAndStopPropagationTextIntent(),
+  SingleActivator(LogicalKeyboardKey.f8):
+      DoNothingAndStopPropagationTextIntent(),
+  SingleActivator(LogicalKeyboardKey.delete):
+      DoNothingAndStopPropagationTextIntent(),
+  SingleActivator(LogicalKeyboardKey.tab):
+      DoNothingAndStopPropagationTextIntent(),
+  SingleActivator(LogicalKeyboardKey.keyN, control: true):
+      DoNothingAndStopPropagationTextIntent(),
+  SingleActivator(LogicalKeyboardKey.keyR, control: true):
+      DoNothingAndStopPropagationTextIntent(),
+  SingleActivator(LogicalKeyboardKey.keyH, control: true):
+      DoNothingAndStopPropagationTextIntent(),
+};
+
+String refusalText(gen.AppLocalizations l10n, AssistantRefusal refusal) {
+  final detail = refusal.detail;
+  return switch (refusal.reason) {
+    AssistantRefusalReason.unknownTool => l10n.assistantRefusalUnknownTool(
+      detail,
+    ),
+    AssistantRefusalReason.missingArgument =>
+      l10n.assistantRefusalMissingArgument(detail),
+    AssistantRefusalReason.notFound => l10n.assistantRefusalNotFound(detail),
+    AssistantRefusalReason.notAFolder => l10n.assistantRefusalNotAFolder(
+      detail,
+    ),
+    AssistantRefusalReason.remoteNotSupported => l10n.assistantRefusalRemote(
+      detail,
+    ),
+    AssistantRefusalReason.mixedSources => l10n.assistantRefusalMixedSources,
+    AssistantRefusalReason.alreadyExists => l10n.assistantRefusalAlreadyExists(
+      detail,
+    ),
+    AssistantRefusalReason.invalidName => l10n.assistantRefusalInvalidName(
+      detail,
+    ),
+  };
+}
+
+String errorText(gen.AppLocalizations l10n, AiErrorCode code) => switch (code) {
+  AiErrorCode.modelMissing => l10n.assistantErrorModelMissing,
+  AiErrorCode.serverMissing => l10n.assistantErrorServerMissing,
+  AiErrorCode.startFailed => l10n.assistantErrorStartFailed,
+  AiErrorCode.timeout => l10n.assistantErrorTimeout,
+  AiErrorCode.serverError => l10n.assistantErrorServer,
+};
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.text, this.mine = false});
+
+  final String text;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: mine
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: SelectableText(
+              text,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: mine ? scheme.onPrimaryContainer : scheme.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.icon, required this.text, this.error = false});
+
+  final IconData icon;
+  final String text;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = error
+        ? theme.colorScheme.error
+        : theme.colorScheme.onSurfaceVariant;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(color: color),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Thinking extends StatelessWidget {
+  const _Thinking();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          const SizedBox.square(
+            dimension: 14,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            gen.AppLocalizations.of(context)!.assistantThinking,
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What will happen, in full, with the approve and decline buttons. The
+/// whole path is shown, not just the name, because the model may have
+/// guessed the folder.
+class _ProposalCard extends ConsumerWidget {
+  const _ProposalCard({required this.item});
+
+  final AssistantProposalItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = gen.AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final controller = ref.read(assistantControllerProvider.notifier);
+    final proposal = item.proposal;
+    final (icon, title, rows) = switch (proposal) {
+      TransferProposal(:final isMove) => (
+        isMove ? Icons.drive_file_move_outline : Icons.copy_outlined,
+        isMove ? l10n.assistantProposalMove : l10n.assistantProposalCopy,
+        [
+          for (final entry in proposal.sources)
+            (l10n.assistantFieldSource, _where(proposal.sourceProvider, entry)),
+          (
+            l10n.assistantFieldTarget,
+            _place(proposal.destProvider, proposal.destPath),
+          ),
+        ],
+      ),
+      RenameProposal() => (
+        Icons.edit_outlined,
+        l10n.assistantProposalRename,
+        [
+          (
+            l10n.assistantFieldSource,
+            _where(proposal.provider, proposal.entry),
+          ),
+          (l10n.assistantFieldNewName, proposal.newName),
+        ],
+      ),
+      CreateFolderProposal() => (
+        Icons.create_new_folder_outlined,
+        l10n.assistantProposalCreateFolder,
+        [
+          (
+            l10n.assistantFieldLocation,
+            _place(proposal.provider, proposal.parentPath),
+          ),
+          (l10n.assistantFieldNewName, proposal.name),
+        ],
+      ),
+    };
+    final pending = item.status == ProposalStatus.pending;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: pending ? scheme.primary : scheme.outlineVariant,
+          width: pending ? 1.2 : 0.8,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 18, color: scheme.primary),
+                const SizedBox(width: 8),
+                Text(title, style: theme.textTheme.titleSmall),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final (label, value) in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 64,
+                      child: Text(
+                        label,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: SelectableText(
+                        value,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (proposal is TransferProposal && pending)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  l10n.assistantKeepBothNote,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+            switch (item.status) {
+              ProposalStatus.pending => Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => controller.decline(item.id),
+                    child: Text(l10n.assistantDecline),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () => unawaited(controller.approve(item.id)),
+                    child: Text(l10n.assistantApprove),
+                  ),
+                ],
+              ),
+              ProposalStatus.running => _Status(
+                text: l10n.assistantStatusRunning,
+                busy: true,
+              ),
+              ProposalStatus.done => _Status(
+                text: l10n.assistantStatusDone,
+                color: FirColors.of(theme).success,
+                icon: Icons.check_circle_outline,
+              ),
+              ProposalStatus.failed => _Status(
+                text: l10n.assistantStatusFailed(item.error ?? ''),
+                color: scheme.error,
+                icon: Icons.error_outline,
+              ),
+              ProposalStatus.declined => _Status(
+                text: l10n.assistantStatusDeclined,
+                icon: Icons.block,
+              ),
+            },
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _where(StorageProvider provider, FileEntry entry) =>
+      _place(provider, entry.path);
+
+  /// The path, with the connection's name when it is not this computer.
+  static String _place(StorageProvider provider, String path) =>
+      provider.profile == null ? path : '${provider.displayName}: $path';
+}
+
+class _Status extends StatelessWidget {
+  const _Status({required this.text, this.color, this.icon, this.busy = false});
+
+  final String text;
+  final Color? color;
+  final IconData? icon;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tint = color ?? theme.colorScheme.onSurfaceVariant;
+    return Row(
+      children: [
+        if (busy)
+          const SizedBox.square(
+            dimension: 14,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        else if (icon != null)
+          Icon(icon, size: 16, color: tint),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(color: tint),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuestionField extends ConsumerStatefulWidget {
+  const _QuestionField();
+
+  @override
+  ConsumerState<_QuestionField> createState() => _QuestionFieldState();
+}
+
+class _QuestionFieldState extends ConsumerState<_QuestionField> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    final question = _text.text;
+    if (question.trim().isEmpty) return;
+    _text.clear();
+    unawaited(ref.read(assistantControllerProvider.notifier).send(question));
+    _focus.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = gen.AppLocalizations.of(context)!;
+    final busy = ref.watch(assistantControllerProvider.select((s) => s.busy));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+      child: Row(
+        children: [
+          Expanded(
+            // The panel's own shortcuts (F5, Delete, Tab) must not fire
+            // while typing a question.
+            child: Shortcuts(
+              shortcuts: const {
+                SingleActivator(LogicalKeyboardKey.enter): _SendIntent(),
+              },
+              child: Actions(
+                actions: {
+                  _SendIntent: CallbackAction<_SendIntent>(
+                    onInvoke: (_) {
+                      if (!busy) _send();
+                      return null;
+                    },
+                  ),
+                },
+                child: TextField(
+                  key: const ValueKey('assistant-question'),
+                  controller: _text,
+                  focusNode: _focus,
+                  autofocus: true,
+                  minLines: 1,
+                  maxLines: 4,
+                  decoration: InputDecoration(
+                    hintText: l10n.assistantInputHint,
+                    isDense: true,
+                    border: InputBorder.none,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.assistantSend,
+            icon: const Icon(Icons.send_rounded, size: 20),
+            onPressed: busy ? null : _send,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SendIntent extends Intent {
+  const _SendIntent();
+}

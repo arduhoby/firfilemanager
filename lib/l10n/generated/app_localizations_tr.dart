@@ -889,4 +889,160 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get progressRestore => 'Paneli aç';
+
+  @override
+  String get assistantTitle => 'Asistan';
+
+  @override
+  String get assistantInputHint =>
+      'Ne yapayım? Örn: Masaüstündeki raporu Belgeler\'e kopyala';
+
+  @override
+  String get assistantSend => 'Gönder';
+
+  @override
+  String get assistantThinking => 'Düşünüyor…';
+
+  @override
+  String get assistantClear => 'Konuşmayı temizle';
+
+  @override
+  String get assistantClose => 'Kapat';
+
+  @override
+  String get assistantEmpty =>
+      'Dosya işlerini kendi cümlelerinle iste. Her işlem önce sana gösterilir; onaylamadan hiçbir şey yapılmaz.';
+
+  @override
+  String get assistantApprove => 'Onayla';
+
+  @override
+  String get assistantDecline => 'Vazgeç';
+
+  @override
+  String get assistantStatusRunning => 'Çalışıyor…';
+
+  @override
+  String get assistantStatusDone => 'Tamamlandı';
+
+  @override
+  String assistantStatusFailed(String error) {
+    return 'Başarısız: $error';
+  }
+
+  @override
+  String get assistantStatusDeclined => 'Vazgeçildi';
+
+  @override
+  String get assistantProposalCopy => 'Kopyala';
+
+  @override
+  String get assistantProposalMove => 'Taşı';
+
+  @override
+  String get assistantProposalRename => 'Yeniden adlandır';
+
+  @override
+  String get assistantProposalCreateFolder => 'Yeni klasör';
+
+  @override
+  String get assistantFieldSource => 'Kaynak';
+
+  @override
+  String get assistantFieldTarget => 'Hedef';
+
+  @override
+  String get assistantFieldNewName => 'Yeni ad';
+
+  @override
+  String get assistantFieldLocation => 'Konum';
+
+  @override
+  String get assistantKeepBothNote =>
+      'Hedefte aynı adda öğe varsa üzerine yazılmaz; yeni öğe kopya adıyla eklenir.';
+
+  @override
+  String assistantRefusalUnknownTool(String detail) {
+    return 'Bunu henüz yapamıyorum: $detail';
+  }
+
+  @override
+  String assistantRefusalMissingArgument(String detail) {
+    return 'Bir bilgi eksik kaldı ($detail). İsteği biraz daha açık yazar mısın?';
+  }
+
+  @override
+  String assistantRefusalNotFound(String detail) {
+    return 'Bulunamadı: $detail';
+  }
+
+  @override
+  String assistantRefusalNotAFolder(String detail) {
+    return 'Hedef bir klasör değil: $detail';
+  }
+
+  @override
+  String assistantRefusalRemote(String detail) {
+    return 'Uzak adreslere henüz erişemiyorum: $detail. Hedefi diğer panelde açıp klasörün adını yaz.';
+  }
+
+  @override
+  String get assistantRefusalMixedSources =>
+      'Farklı yerlerdeki öğeleri tek işlemde işleyemiyorum.';
+
+  @override
+  String assistantRefusalAlreadyExists(String detail) {
+    return 'Bu ad zaten kullanılıyor: $detail';
+  }
+
+  @override
+  String assistantRefusalInvalidName(String detail) {
+    return 'Geçersiz ad: $detail';
+  }
+
+  @override
+  String get assistantErrorModelMissing =>
+      'Model dosyası bulunamadı. Ayarlar → Asistan bölümünden model dosyasını seç.';
+
+  @override
+  String get assistantErrorServerMissing =>
+      'llama-server bulunamadı. Ayarlar → Asistan bölümünden programın yerini seç.';
+
+  @override
+  String get assistantErrorStartFailed => 'Model başlatılamadı. Ayrıntı logda.';
+
+  @override
+  String get assistantErrorTimeout => 'Model zamanında cevap vermedi.';
+
+  @override
+  String get assistantErrorServer =>
+      'Modelle konuşurken hata oluştu. Ayrıntı logda.';
+
+  @override
+  String get assistantSettingsTitle => 'Asistan (deneysel)';
+
+  @override
+  String get assistantSettingsEnable => 'Asistanı göster';
+
+  @override
+  String get assistantSettingsEnableHint =>
+      'Model uygulama açıkken bu bilgisayarda çalışır; dosya adları hiçbir yere gönderilmez.';
+
+  @override
+  String get assistantSettingsModel => 'Model dosyası';
+
+  @override
+  String get assistantSettingsServer => 'llama-server programı';
+
+  @override
+  String get assistantSettingsDefault => 'Varsayılan konum';
+
+  @override
+  String get assistantSettingsAuto => 'Otomatik bulunur';
+
+  @override
+  String get assistantSettingsChoose => 'Seç';
+
+  @override
+  String get assistantSettingsReset => 'Varsayılana dön';
 }

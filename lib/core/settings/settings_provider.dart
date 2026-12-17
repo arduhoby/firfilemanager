@@ -31,6 +31,9 @@ const _kDefaultSortFieldKey = 'settings_default_sort_field';
 const _kDefaultSortAscendingKey = 'settings_default_sort_ascending';
 const _kItemIconsKey = 'settings_item_icons';
 const _kMenuFontFamilyKey = 'settings_menu_font_family';
+const _kAssistantEnabledKey = 'settings_assistant_enabled';
+const _kAiModelPathKey = 'settings_ai_model_path';
+const _kAiServerPathKey = 'settings_ai_server_path';
 const _kMenuFontSizeKey = 'settings_menu_font_size';
 const _kPanelFontFamilyKey = 'settings_panel_font_family';
 const _kPanelFontSizeKey = 'settings_panel_font_size';
@@ -197,6 +200,10 @@ class Settings extends _$Settings {
       // Fonts: a null family means the system font (menu) or the menu font
       // (panel). Sizes are body text points, clamped to the supported range.
       final menuFontFamily = value(_kMenuFontFamilyKey, null) as String?;
+      final assistantEnabled =
+          value(_kAssistantEnabledKey, null) as bool? ?? false;
+      final aiModelPath = value(_kAiModelPathKey, null) as String?;
+      final aiServerPath = value(_kAiServerPathKey, null) as String?;
       final panelFontFamily = value(_kPanelFontFamilyKey, null) as String?;
       double fontSize(String key) => AppFonts.clampSize(
         (value(key, null) as num?)?.toDouble() ?? AppFonts.defaultSize,
@@ -223,6 +230,9 @@ class Settings extends _$Settings {
         showHiddenByDefault: showHiddenByDefault,
         defaultSortFieldName: defaultSortFieldStr,
         defaultSortAscending: defaultSortAscending,
+        assistantEnabled: assistantEnabled,
+        aiModelPath: aiModelPath,
+        aiServerPath: aiServerPath,
         loaded: true,
       );
     } catch (_) {
@@ -353,6 +363,23 @@ class Settings extends _$Settings {
     await _saveToDatabase(_kVerifyCopiesKey, value);
   }
 
+  Future<void> setAssistantEnabled(bool value) async {
+    state = state.copyWith(assistantEnabled: value);
+    await _saveToDatabase(_kAssistantEnabledKey, value);
+  }
+
+  /// The local model file; null uses the default location.
+  Future<void> setAiModelPath(String? path) async {
+    state = state.copyWith(aiModelPath: path, clearAiModelPath: path == null);
+    await _saveToDatabase(_kAiModelPathKey, path);
+  }
+
+  /// The llama-server program; null finds it automatically.
+  Future<void> setAiServerPath(String? path) async {
+    state = state.copyWith(aiServerPath: path, clearAiServerPath: path == null);
+    await _saveToDatabase(_kAiServerPathKey, path);
+  }
+
   Future<void> setShowHiddenByDefault(bool value) async {
     state = state.copyWith(showHiddenByDefault: value);
     await _saveToDatabase(_kShowHiddenByDefaultKey, value);
@@ -397,6 +424,9 @@ class SettingsState {
     this.showHiddenByDefault = false,
     this.defaultSortFieldName = 'name',
     this.defaultSortAscending = true,
+    this.assistantEnabled = false,
+    this.aiModelPath,
+    this.aiServerPath,
   });
 
   final AppThemeMode themeMode;
@@ -426,6 +456,15 @@ class SettingsState {
   final bool showHiddenByDefault;
   final String defaultSortFieldName;
   final bool defaultSortAscending;
+
+  /// Whether the assistant button and panel are shown.
+  final bool assistantEnabled;
+
+  /// The local model file; null uses the default location.
+  final String? aiModelPath;
+
+  /// The llama-server program; null finds it automatically.
+  final String? aiServerPath;
 
   /// Convert [AppThemeMode] to Flutter's [ThemeMode]
   ThemeMode get flutterThemeMode => switch (themeMode) {
@@ -459,6 +498,11 @@ class SettingsState {
     bool? showHiddenByDefault,
     String? defaultSortFieldName,
     bool? defaultSortAscending,
+    bool? assistantEnabled,
+    String? aiModelPath,
+    bool clearAiModelPath = false,
+    String? aiServerPath,
+    bool clearAiServerPath = false,
   }) {
     return SettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -490,6 +534,11 @@ class SettingsState {
       defaultSortFieldName:
           defaultSortFieldName ?? this.defaultSortFieldName,
       defaultSortAscending: defaultSortAscending ?? this.defaultSortAscending,
+      assistantEnabled: assistantEnabled ?? this.assistantEnabled,
+      aiModelPath: clearAiModelPath ? null : aiModelPath ?? this.aiModelPath,
+      aiServerPath: clearAiServerPath
+          ? null
+          : aiServerPath ?? this.aiServerPath,
     );
   }
 }

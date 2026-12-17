@@ -889,4 +889,161 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get progressRestore => 'Show the panel';
+
+  @override
+  String get assistantTitle => 'Assistant';
+
+  @override
+  String get assistantInputHint =>
+      'What should I do? E.g. copy the report on the Desktop to Documents';
+
+  @override
+  String get assistantSend => 'Send';
+
+  @override
+  String get assistantThinking => 'Thinking…';
+
+  @override
+  String get assistantClear => 'Clear the conversation';
+
+  @override
+  String get assistantClose => 'Close';
+
+  @override
+  String get assistantEmpty =>
+      'Ask for file tasks in your own words. Every operation is shown to you first; nothing runs until you approve it.';
+
+  @override
+  String get assistantApprove => 'Approve';
+
+  @override
+  String get assistantDecline => 'Decline';
+
+  @override
+  String get assistantStatusRunning => 'Running…';
+
+  @override
+  String get assistantStatusDone => 'Done';
+
+  @override
+  String assistantStatusFailed(String error) {
+    return 'Failed: $error';
+  }
+
+  @override
+  String get assistantStatusDeclined => 'Declined';
+
+  @override
+  String get assistantProposalCopy => 'Copy';
+
+  @override
+  String get assistantProposalMove => 'Move';
+
+  @override
+  String get assistantProposalRename => 'Rename';
+
+  @override
+  String get assistantProposalCreateFolder => 'New folder';
+
+  @override
+  String get assistantFieldSource => 'From';
+
+  @override
+  String get assistantFieldTarget => 'To';
+
+  @override
+  String get assistantFieldNewName => 'New name';
+
+  @override
+  String get assistantFieldLocation => 'In';
+
+  @override
+  String get assistantKeepBothNote =>
+      'An item with the same name at the destination is kept; the new one gets a copy name.';
+
+  @override
+  String assistantRefusalUnknownTool(String detail) {
+    return 'I cannot do this yet: $detail';
+  }
+
+  @override
+  String assistantRefusalMissingArgument(String detail) {
+    return 'Some information is missing ($detail). Could you say it more precisely?';
+  }
+
+  @override
+  String assistantRefusalNotFound(String detail) {
+    return 'Not found: $detail';
+  }
+
+  @override
+  String assistantRefusalNotAFolder(String detail) {
+    return 'The destination is not a folder: $detail';
+  }
+
+  @override
+  String assistantRefusalRemote(String detail) {
+    return 'I cannot reach remote addresses yet: $detail. Open the destination in the other panel and name the folder.';
+  }
+
+  @override
+  String get assistantRefusalMixedSources =>
+      'Items from different places cannot be handled in one operation.';
+
+  @override
+  String assistantRefusalAlreadyExists(String detail) {
+    return 'This name is already taken: $detail';
+  }
+
+  @override
+  String assistantRefusalInvalidName(String detail) {
+    return 'Not a valid name: $detail';
+  }
+
+  @override
+  String get assistantErrorModelMissing =>
+      'The model file was not found. Choose it under Settings → Assistant.';
+
+  @override
+  String get assistantErrorServerMissing =>
+      'llama-server was not found. Choose it under Settings → Assistant.';
+
+  @override
+  String get assistantErrorStartFailed =>
+      'The model could not be started. The log has the details.';
+
+  @override
+  String get assistantErrorTimeout => 'The model did not answer in time.';
+
+  @override
+  String get assistantErrorServer =>
+      'Talking to the model failed. The log has the details.';
+
+  @override
+  String get assistantSettingsTitle => 'Assistant (experimental)';
+
+  @override
+  String get assistantSettingsEnable => 'Show the assistant';
+
+  @override
+  String get assistantSettingsEnableHint =>
+      'The model runs on this computer while the app is open; file names are not sent anywhere.';
+
+  @override
+  String get assistantSettingsModel => 'Model file';
+
+  @override
+  String get assistantSettingsServer => 'llama-server program';
+
+  @override
+  String get assistantSettingsDefault => 'Default location';
+
+  @override
+  String get assistantSettingsAuto => 'Found automatically';
+
+  @override
+  String get assistantSettingsChoose => 'Choose';
+
+  @override
+  String get assistantSettingsReset => 'Use the default';
 }

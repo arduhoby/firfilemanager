@@ -1669,6 +1669,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show the panel'**
   String get progressRestore;
+
+  /// No description provided for @assistantTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant'**
+  String get assistantTitle;
+
+  /// No description provided for @assistantInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What should I do? E.g. copy the report on the Desktop to Documents'**
+  String get assistantInputHint;
+
+  /// No description provided for @assistantSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get assistantSend;
+
+  /// No description provided for @assistantThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking…'**
+  String get assistantThinking;
+
+  /// No description provided for @assistantClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the conversation'**
+  String get assistantClear;
+
+  /// No description provided for @assistantClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get assistantClose;
+
+  /// No description provided for @assistantEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for file tasks in your own words. Every operation is shown to you first; nothing runs until you approve it.'**
+  String get assistantEmpty;
+
+  /// No description provided for @assistantApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get assistantApprove;
+
+  /// No description provided for @assistantDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get assistantDecline;
+
+  /// No description provided for @assistantStatusRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running…'**
+  String get assistantStatusRunning;
+
+  /// No description provided for @assistantStatusDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get assistantStatusDone;
+
+  /// No description provided for @assistantStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed: {error}'**
+  String assistantStatusFailed(String error);
+
+  /// No description provided for @assistantStatusDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined'**
+  String get assistantStatusDeclined;
+
+  /// No description provided for @assistantProposalCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get assistantProposalCopy;
+
+  /// No description provided for @assistantProposalMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get assistantProposalMove;
+
+  /// No description provided for @assistantProposalRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get assistantProposalRename;
+
+  /// No description provided for @assistantProposalCreateFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'New folder'**
+  String get assistantProposalCreateFolder;
+
+  /// No description provided for @assistantFieldSource.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get assistantFieldSource;
+
+  /// No description provided for @assistantFieldTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get assistantFieldTarget;
+
+  /// No description provided for @assistantFieldNewName.
+  ///
+  /// In en, this message translates to:
+  /// **'New name'**
+  String get assistantFieldNewName;
+
+  /// No description provided for @assistantFieldLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'In'**
+  String get assistantFieldLocation;
+
+  /// No description provided for @assistantKeepBothNote.
+  ///
+  /// In en, this message translates to:
+  /// **'An item with the same name at the destination is kept; the new one gets a copy name.'**
+  String get assistantKeepBothNote;
+
+  /// No description provided for @assistantRefusalUnknownTool.
+  ///
+  /// In en, this message translates to:
+  /// **'I cannot do this yet: {detail}'**
+  String assistantRefusalUnknownTool(String detail);
+
+  /// No description provided for @assistantRefusalMissingArgument.
+  ///
+  /// In en, this message translates to:
+  /// **'Some information is missing ({detail}). Could you say it more precisely?'**
+  String assistantRefusalMissingArgument(String detail);
+
+  /// No description provided for @assistantRefusalNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Not found: {detail}'**
+  String assistantRefusalNotFound(String detail);
+
+  /// No description provided for @assistantRefusalNotAFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'The destination is not a folder: {detail}'**
+  String assistantRefusalNotAFolder(String detail);
+
+  /// No description provided for @assistantRefusalRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'I cannot reach remote addresses yet: {detail}. Open the destination in the other panel and name the folder.'**
+  String assistantRefusalRemote(String detail);
+
+  /// No description provided for @assistantRefusalMixedSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Items from different places cannot be handled in one operation.'**
+  String get assistantRefusalMixedSources;
+
+  /// No description provided for @assistantRefusalAlreadyExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This name is already taken: {detail}'**
+  String assistantRefusalAlreadyExists(String detail);
+
+  /// No description provided for @assistantRefusalInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a valid name: {detail}'**
+  String assistantRefusalInvalidName(String detail);
+
+  /// No description provided for @assistantErrorModelMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The model file was not found. Choose it under Settings → Assistant.'**
+  String get assistantErrorModelMissing;
+
+  /// No description provided for @assistantErrorServerMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'llama-server was not found. Choose it under Settings → Assistant.'**
+  String get assistantErrorServerMissing;
+
+  /// No description provided for @assistantErrorStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The model could not be started. The log has the details.'**
+  String get assistantErrorStartFailed;
+
+  /// No description provided for @assistantErrorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The model did not answer in time.'**
+  String get assistantErrorTimeout;
+
+  /// No description provided for @assistantErrorServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Talking to the model failed. The log has the details.'**
+  String get assistantErrorServer;
+
+  /// No description provided for @assistantSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant (experimental)'**
+  String get assistantSettingsTitle;
+
+  /// No description provided for @assistantSettingsEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the assistant'**
+  String get assistantSettingsEnable;
+
+  /// No description provided for @assistantSettingsEnableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The model runs on this computer while the app is open; file names are not sent anywhere.'**
+  String get assistantSettingsEnableHint;
+
+  /// No description provided for @assistantSettingsModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model file'**
+  String get assistantSettingsModel;
+
+  /// No description provided for @assistantSettingsServer.
+  ///
+  /// In en, this message translates to:
+  /// **'llama-server program'**
+  String get assistantSettingsServer;
+
+  /// No description provided for @assistantSettingsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default location'**
+  String get assistantSettingsDefault;
+
+  /// No description provided for @assistantSettingsAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Found automatically'**
+  String get assistantSettingsAuto;
+
+  /// No description provided for @assistantSettingsChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get assistantSettingsChoose;
+
+  /// No description provided for @assistantSettingsReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the default'**
+  String get assistantSettingsReset;
 }
 
 class _AppLocalizationsDelegate

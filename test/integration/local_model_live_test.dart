@@ -45,7 +45,9 @@ void main() {
   test(
     'the local model picks a tool and reuses the cached tool definitions',
     () async {
-      final service = LocalModelService(config: defaultLocalModelConfig);
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
       addTearDown(service.stop);
 
       final first = await service.chat(const [

@@ -37,7 +37,9 @@ void main() {
         active: AssistantPanel(provider: local, path: '${home.path}/Projeler'),
         local: local,
       );
-      final service = LocalModelService(config: defaultLocalModelConfig);
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
       addTearDown(service.stop);
       final container = ProviderContainer(
         overrides: [settingsProvider.overrideWith(_NoVerification.new)],
