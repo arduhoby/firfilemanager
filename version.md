@@ -3,6 +3,14 @@
 > Kural: her oturum sürümün yama numarasını +1 büyütür. Görünür sürüm `pubspec.yaml`
 > içindedir ve **Ayarlar → Sürüm** satırında gösterilir.
 
+## v1.4.2 (2026-12-17) — USB Silme ve Hata Çubuğu
+
+**Hatalar:**
+- USB (exFAT/FAT) diskte klasör silme, macOS'un dosyayla birlikte kendisi sildiği gizli `._` dosyasında "bulunamadı" hatasıyla duruyordu. Artık zaten kaybolmuş bir dosya silinmiş sayılıyor; başka hatalar silmeyi yine durduruyor.
+- "Asistana sor" düğmeli kırmızı hata çubuğu ekranda kalıyor, kapatılamıyordu. Artık birkaç saniye sonra kendiliğinden kapanıyor ve bir kapatma düğmesi var.
+
+**Doğrulanmayan:** USB düzeltmesi sahte sağlayıcıyla test edildi; gerçek USB diskte denenmedi.
+
 ## v1.4.1 (2026-12-17) — Asistan: Sebep ve Yol
 
 **Yapamadığında söyler ve yol gösterir:**
