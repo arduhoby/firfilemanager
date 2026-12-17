@@ -3490,6 +3490,7 @@ class FileOperationsService extends _$FileOperationsService {
     required String archiveName,
     required ArchiveFormat format,
     String? password,
+    ArchiveExclusion? exclusion,
   }) {
     return _runAsJob(
       type: OperationType.compress,
@@ -3534,6 +3535,7 @@ class FileOperationsService extends _$FileOperationsService {
         format: format,
         password: password,
         cancelToken: token,
+        exclusion: exclusion,
       ),
     );
   }
@@ -3547,6 +3549,7 @@ class FileOperationsService extends _$FileOperationsService {
     required ArchiveFormat format,
     required CancelToken cancelToken,
     String? password,
+    ArchiveExclusion? exclusion,
   }) async {
     final archiveService = ref.read(archiveServiceProvider.notifier);
     final progressNotifier = ref.read(operationProgressProvider.notifier);
@@ -3571,6 +3574,7 @@ class FileOperationsService extends _$FileOperationsService {
       entries: entries,
       sourceProvider: sourceProvider,
       cancelToken: cancelToken,
+      exclusion: exclusion,
       onProgress: (inventoryProgress) {
         progressNotifier.setProgress(
           TransferProgress(

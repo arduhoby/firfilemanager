@@ -113,6 +113,20 @@ class AssistantPathResolver {
       yield ResolvedPath(local, _homeJoin(names.skip(1)));
       return;
     }
+    // "panel 2", "Panel 1'deki", "2. panel": that panel's folder.
+    if (_panelNumber(names.first) case final number?) {
+      final panels = context.numbered;
+      final panel = number >= 1 && number <= panels.length
+          ? panels[number - 1]
+          : null;
+      if (panel != null) {
+        yield ResolvedPath(
+          panel.provider,
+          _join(panel.provider, panel.path, names.sublist(1)),
+        );
+      }
+      // A folder really named "panel 2" is still found below.
+    }
     if (p.isAbsolute(text)) {
       yield ResolvedPath(local, local.normalizePath(text));
       return;
@@ -169,6 +183,16 @@ class AssistantPathResolver {
   static String _rejoin(List<String> names, String raw) {
     final text = names.join('/');
     return _clean(raw).startsWith('/') ? '/$text' : text;
+  }
+
+  /// The number in "panel 2", "Panel 1'deki", "panel1 de" or "2. panel".
+  static int? _panelNumber(String name) {
+    final match = RegExp(
+      r"^(?:panel\s*(\d+)|(\d+)\.?\s*panel)(?:\s*['’]?\s*\S*)?$",
+      caseSensitive: false,
+    ).firstMatch(name.trim());
+    if (match == null) return null;
+    return int.parse(match.group(1) ?? match.group(2)!);
   }
 
   /// Lower case the Turkish way: "İndirilenler" → "indirilenler".

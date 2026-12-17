@@ -93,13 +93,16 @@ class ArchiveService extends _$ArchiveService {
     required StorageProvider sourceProvider,
     CancelToken? cancelToken,
     void Function(FileTreeInventoryProgress progress)? onProgress,
+    ArchiveExclusion? exclusion,
   }) async {
+    final excluded = exclusion ?? ArchiveExclusion.none;
     if (sourceProvider is! LocalProvider) {
       throw ArchiveSourceNotSupportedException(sourceProvider.displayName);
     }
 
     final items = <ArchiveManifestItem>[];
     for (final entry in entries) {
+      if (excluded.matches(entry.name)) continue;
       final inventory = await _inventoryService.scan(
         sourceProvider,
         entry.path,
@@ -121,6 +124,12 @@ class ArchiveService extends _$ArchiveService {
         );
       }
       for (final item in inventory.items) {
+        if (!excluded.isEmpty &&
+            excluded.excludesPath(
+              p.relative(item.sourcePath, from: inventory.rootPath),
+            )) {
+          continue;
+        }
         if (item.type == FileTreeEntryType.symbolicLink) {
           final linkTarget = item.symbolicLinkTarget;
           if (linkTarget == null || linkTarget.isEmpty) continue;

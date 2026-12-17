@@ -49,7 +49,8 @@ abstract final class AssistantTools {
           'exclude': {
             ..._stringList,
             'description':
-                'Arşive katılmayacak dosya veya alt klasör adları. Örnek: '
+                'Arşive hiçbir derinlikte katılmayacak dosya veya klasör '
+                'adları. Örnek: '
                 '"eski klasörünü katma" → ["eski"], "log dosyaları hariç" → '
                 '["*.log"], "tmp olmadan" → ["tmp"].',
           },

@@ -80,20 +80,23 @@ void main() {
 
       final proposal = result as CompressProposal;
       expect(names(proposal), {'a.txt', 'b.log', 'yeni'});
-      expect(proposal.excluded, ['eski']);
+      expect(proposal.excluded, ['Eski']);
       expect(proposal.destPath, at('Projeler'));
       expect(proposal.archiveName, 'Projeler');
     });
 
-    test('an exclusion alone means the folder contents', () async {
+    test('an exclusion keeps the folder and applies at any depth', () async {
       final result = await plan(AssistantTools.compress, {
         'sources': ['Projeler'],
-        'exclude': ['*.log', 'eski/'],
+        'exclude': ['*.log', '/eski/'],
       });
 
       final proposal = result as CompressProposal;
-      expect(names(proposal), {'a.txt', 'yeni'});
-      expect(proposal.excluded, ['b.log', 'eski']);
+      expect(names(proposal), {'Projeler'});
+      expect(proposal.destPath, home.path);
+      expect(proposal.excluded, ['*.log', 'eski']);
+      expect(proposal.exclusion!.excludesPath('yeni/eski/x.txt'), isTrue);
+      expect(proposal.exclusion!.excludesPath('yeni/d.txt'), isFalse);
     });
 
     test('"eski klasörü" as the model writes it means the folder', () async {
@@ -137,6 +140,7 @@ void main() {
     test('excluding everything leaves nothing to archive', () async {
       final result = await plan(AssistantTools.compress, {
         'sources': ['Projeler/yeni'],
+        'contents_only': true,
         'exclude': ['*'],
       });
 
@@ -144,19 +148,6 @@ void main() {
         (result as AssistantRefusal).reason,
         AssistantRefusalReason.nothingToArchive,
       );
-    });
-
-    test('an exclusion that matches nothing is refused', () async {
-      final result = await plan(AssistantTools.compress, {
-        'sources': ['Projeler'],
-        'exclude': ['olmayan'],
-      });
-
-      expect(
-        (result as AssistantRefusal).reason,
-        AssistantRefusalReason.notFound,
-      );
-      expect(result.detail, 'olmayan');
     });
 
     test('a remote panel cannot be archived', () async {
@@ -173,6 +164,43 @@ void main() {
       );
     });
   });
+
+  test(
+    '"panel 1" and "panel 2" are the panels as numbered on screen',
+    () async {
+      Directory(at('proje/firfilemanager5/build')).createSync(recursive: true);
+      File(at('proje/firfilemanager5/a.txt')).writeAsStringSync('a');
+      final first = AssistantPanel(provider: local, path: at('proje'));
+      final second = AssistantPanel(provider: local, path: at('Documents'));
+
+      final result =
+          await AssistantPlanner(
+            AssistantContext(
+              active: second,
+              other: first,
+              numbered: [first, second],
+              local: local,
+            ),
+          ).plan(
+            const AiToolCall(
+              id: 'c',
+              name: AssistantTools.compress,
+              arguments: {
+                'sources': ['panel 1/firfilemanager5'],
+                'exclude': ['/build'],
+                'destination': "Panel 2'ye",
+                'name': 'firfilemanager5',
+              },
+            ),
+          );
+
+      final proposal = result as CompressProposal;
+      expect(names(proposal), {'firfilemanager5'});
+      expect(proposal.excluded, ['build']);
+      expect(proposal.destPath, at('Documents'));
+      expect(proposal.fileName, 'firfilemanager5.zip');
+    },
+  );
 
   group('extract', () {
     setUp(() {
@@ -220,6 +248,8 @@ void main() {
     tearDown(() => container.dispose());
 
     test('zip without a subfolder, then open it elsewhere', () async {
+      Directory(at('Projeler/yeni/eski')).createSync();
+      File(at('Projeler/yeni/eski/e.txt')).writeAsStringSync('e');
       final zip = await plan(AssistantTools.compress, {
         'sources': ['Projeler'],
         'exclude': ['eski'],
@@ -228,23 +258,29 @@ void main() {
       final zipped = await executor.run(zip as FileOperationProposal);
       expect(zipped!.state, TransferState.completed);
       final archive = ZipDecoder().decodeBytes(
-        File(at('Projeler/Projeler.zip')).readAsBytesSync(),
+        File(at('Projeler.zip')).readAsBytesSync(),
       );
       final stored = {
         for (final file in archive.files)
           if (file.isFile) file.name,
       };
-      expect(stored, {'a.txt', 'b.log', 'yeni/d.txt'});
+      expect(stored, {
+        'Projeler/a.txt',
+        'Projeler/b.log',
+        'Projeler/yeni/d.txt',
+      });
 
       final unzip = await plan(AssistantTools.extract, {
-        'archive': 'Projeler/Projeler.zip',
+        'archive': 'Projeler.zip',
         'destination': 'Belgeler',
       });
       final unzipped = await executor.run(unzip as FileOperationProposal);
 
       expect(unzipped!.state, TransferState.completed);
-      expect(File(at('Documents/Projeler/yeni/d.txt')).readAsStringSync(), 'd');
-      expect(Directory(at('Documents/Projeler/eski')).existsSync(), isFalse);
+      final opened = at('Documents/Projeler/Projeler');
+      expect(File('$opened/yeni/d.txt').readAsStringSync(), 'd');
+      expect(Directory('$opened/eski').existsSync(), isFalse);
+      expect(Directory('$opened/yeni/eski').existsSync(), isFalse);
     });
   });
 }

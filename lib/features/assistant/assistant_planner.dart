@@ -171,6 +171,7 @@ class CompressProposal extends FileOperationProposal {
     required this.archiveName,
     required this.format,
     this.excluded = const [],
+    this.exclusion,
   });
 
   final StorageProvider provider;
@@ -181,8 +182,11 @@ class CompressProposal extends FileOperationProposal {
   final String archiveName;
   final ArchiveFormat format;
 
-  /// The names left out of the folder, for the card.
+  /// The names left out at any depth, as the card shows them.
   final List<String> excluded;
+
+  /// What the engine leaves out; it also matches the names as written.
+  final ArchiveExclusion? exclusion;
 
   String get fileName => '$archiveName${archiveExtension(format)}';
 }
@@ -483,37 +487,23 @@ class AssistantPlanner {
     }
     final provider = context.local;
     // Each exclusion as written, and without a "klasörü" the model added.
-    final patterns = [
-      for (final text in _strings(arguments['exclude']))
-        if (_excludedForms(text) case final forms when forms.isNotEmpty)
-          (text.trim(), forms),
-    ];
-    // "The files in the folder": its items, so some can be left out.
-    final contents = arguments['contents_only'] == true || patterns.isNotEmpty;
+    final forms = [
+      for (final text in _strings(arguments['exclude'])) _excludedForms(text),
+    ]..removeWhere((list) => list.isEmpty);
+    final exclusion = ArchiveExclusion({for (final list in forms) ...list});
+    // "The files in the folder": its items rather than the folder itself.
+    final contents = arguments['contents_only'] == true;
     final entries = <FileEntry>[];
-    final excluded = <String>[];
-    final unused = {for (final (text, _) in patterns) text};
     for (final source in sources) {
       if (!contents || !source.entry!.isDirectory) {
         entries.add(source.entry!);
         continue;
       }
       for (final child in await provider.list(source.path)) {
-        final hits = [
-          for (final (text, forms) in patterns)
-            if (forms.any((form) => _matches(form, child.name))) text,
-        ];
-        if (hits.isEmpty) {
-          entries.add(child);
-        } else {
-          excluded.add(child.name);
-          unused.removeAll(hits);
-        }
+        if (!exclusion.matches(child.name)) entries.add(child);
       }
     }
-    if (unused.isNotEmpty) {
-      return AssistantRefusal(AssistantRefusalReason.notFound, unused.first);
-    }
+    entries.removeWhere((entry) => exclusion.matches(entry.name));
     if (entries.isEmpty) {
       return const AssistantRefusal(AssistantRefusalReason.nothingToArchive);
     }
@@ -575,7 +565,8 @@ class AssistantPlanner {
       destPath: destPath,
       archiveName: name,
       format: format,
-      excluded: excluded,
+      excluded: [for (final list in forms) list.last],
+      exclusion: exclusion,
     );
     if (await _exists(
       provider,
@@ -656,26 +647,13 @@ class AssistantPlanner {
     if (raw is String && raw.trim().isNotEmpty) raw,
   ];
 
-  /// A name, or a pattern with "*" and "?", compared without case.
-  static bool _matches(String pattern, String name) {
-    final wanted = pattern.toLowerCase();
-    final actual = name.toLowerCase();
-    if (!wanted.contains('*') && !wanted.contains('?')) {
-      return wanted == actual;
-    }
-    final regex = RegExp(
-      '^${RegExp.escape(wanted).replaceAll(r'\*', '.*').replaceAll(r'\?', '.')}\$',
-    );
-    return regex.hasMatch(actual);
-  }
-
   /// The names an exclusion may mean: "eski/" or "'eski'" is "eski", and
   /// "eski klasörü" is that name or, more likely, "eski".
   static List<String> _excludedForms(String raw) {
     final name = raw
         .trim()
         .replaceAll(RegExp(r'''^["'“”]+|["'“”]+$'''), '')
-        .replaceAll(RegExp(r'[\\/]+$'), '');
+        .replaceAll(RegExp(r'^[\\/]+|[\\/]+$'), '');
     if (name.isEmpty) return const [];
     final stripped = name.replaceFirst(
       RegExp(

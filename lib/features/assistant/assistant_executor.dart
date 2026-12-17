@@ -56,6 +56,7 @@ class AssistantExecutor {
           destinationPaths: {target: proposal.destPath},
           archiveName: proposal.archiveName,
           format: proposal.format,
+          exclusion: proposal.exclusion,
         );
         final outcome = result.targets.single;
         return TransferProgress(

@@ -4,6 +4,34 @@ enum ArchiveFormat { zip, tar, tarGz }
 
 enum ArchiveManifestItemType { file, directory, symbolicLink }
 
+/// Names left out of an archive at any depth: a matching folder is skipped
+/// with everything in it. A name may use "*" and "?"; case is ignored.
+class ArchiveExclusion {
+  ArchiveExclusion(Iterable<String> names)
+    : names = List.unmodifiable(names),
+      _patterns = [for (final name in names) _pattern(name)];
+
+  static final none = ArchiveExclusion(const []);
+
+  final List<String> names;
+  final List<RegExp> _patterns;
+
+  bool get isEmpty => names.isEmpty;
+
+  bool matches(String name) =>
+      _patterns.any((pattern) => pattern.hasMatch(name));
+
+  /// Whether a path below an archived folder ("a/build/x.o") lies in an
+  /// excluded item. Both separators are accepted.
+  bool excludesPath(String relativePath) =>
+      relativePath.split(RegExp(r'[\\/]')).any(matches);
+
+  static RegExp _pattern(String name) => RegExp(
+    '^${RegExp.escape(name).replaceAll(r'\*', '.*').replaceAll(r'\?', '.')}\$',
+    caseSensitive: false,
+  );
+}
+
 /// Immutable source snapshot shared by preflight, compression and fan-out.
 class ArchiveManifest {
   ArchiveManifest(Iterable<ArchiveManifestItem> source)

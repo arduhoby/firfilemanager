@@ -20,6 +20,7 @@ class AssistantContext {
     required this.active,
     required this.local,
     this.other,
+    this.numbered = const [],
     this.syncJobs = const [],
     this.syncReports = const [],
     this.connections = const [],
@@ -30,6 +31,10 @@ class AssistantContext {
 
   final AssistantPanel active;
   final AssistantPanel? other;
+
+  /// The panels in the order they are shown: the first is "panel 1". A
+  /// panel whose connection dropped is null.
+  final List<AssistantPanel?> numbered;
 
   /// This computer's file system, for "~" and the home folders.
   final StorageProvider local;

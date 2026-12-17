@@ -284,6 +284,9 @@ final assistantContextProvider = Provider<Future<AssistantContext> Function()>((
             path: ref.read(panelStateProvider(activeId)).activeTab.currentPath,
           ),
       other: panel(otherId),
+      numbered: [
+        for (final id in ref.read(panelWorkspaceProvider).panelOrder) panel(id),
+      ],
       local: ref.read(localStorageProviderProvider),
       syncJobs: ref.read(syncJobRepositoryProvider),
       syncReports: reports,
