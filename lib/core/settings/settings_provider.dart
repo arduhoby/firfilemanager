@@ -33,6 +33,7 @@ const _kItemIconsKey = 'settings_item_icons';
 const _kMenuFontFamilyKey = 'settings_menu_font_family';
 const _kAssistantEnabledKey = 'settings_assistant_enabled';
 const _kAiModelPathKey = 'settings_ai_model_path';
+const _kAiOfferAnsweredKey = 'settings_ai_offer_answered';
 const _kAiServerPathKey = 'settings_ai_server_path';
 const _kMenuFontSizeKey = 'settings_menu_font_size';
 const _kPanelFontFamilyKey = 'settings_panel_font_family';
@@ -203,6 +204,8 @@ class Settings extends _$Settings {
       final assistantEnabled =
           value(_kAssistantEnabledKey, null) as bool? ?? false;
       final aiModelPath = value(_kAiModelPathKey, null) as String?;
+      final aiOfferAnswered =
+          value(_kAiOfferAnsweredKey, null) as bool? ?? false;
       final aiServerPath = value(_kAiServerPathKey, null) as String?;
       final panelFontFamily = value(_kPanelFontFamilyKey, null) as String?;
       double fontSize(String key) => AppFonts.clampSize(
@@ -233,6 +236,7 @@ class Settings extends _$Settings {
         assistantEnabled: assistantEnabled,
         aiModelPath: aiModelPath,
         aiServerPath: aiServerPath,
+        aiOfferAnswered: aiOfferAnswered,
         loaded: true,
       );
     } catch (_) {
@@ -368,6 +372,13 @@ class Settings extends _$Settings {
     await _saveToDatabase(_kAssistantEnabledKey, value);
   }
 
+  /// The one-time question about downloading the assistant's model was
+  /// answered, either way.
+  Future<void> setAiOfferAnswered() async {
+    state = state.copyWith(aiOfferAnswered: true);
+    await _saveToDatabase(_kAiOfferAnsweredKey, true);
+  }
+
   /// The local model file; null uses the default location.
   Future<void> setAiModelPath(String? path) async {
     state = state.copyWith(aiModelPath: path, clearAiModelPath: path == null);
@@ -427,6 +438,7 @@ class SettingsState {
     this.assistantEnabled = false,
     this.aiModelPath,
     this.aiServerPath,
+    this.aiOfferAnswered = false,
   });
 
   final AppThemeMode themeMode;
@@ -462,6 +474,9 @@ class SettingsState {
 
   /// The local model file; null uses the default location.
   final String? aiModelPath;
+
+  /// Whether the user has answered the first-start model question.
+  final bool aiOfferAnswered;
 
   /// The llama-server program; null finds it automatically.
   final String? aiServerPath;
@@ -501,6 +516,7 @@ class SettingsState {
     bool? assistantEnabled,
     String? aiModelPath,
     bool clearAiModelPath = false,
+    bool? aiOfferAnswered,
     String? aiServerPath,
     bool clearAiServerPath = false,
   }) {
@@ -536,6 +552,7 @@ class SettingsState {
       defaultSortAscending: defaultSortAscending ?? this.defaultSortAscending,
       assistantEnabled: assistantEnabled ?? this.assistantEnabled,
       aiModelPath: clearAiModelPath ? null : aiModelPath ?? this.aiModelPath,
+      aiOfferAnswered: aiOfferAnswered ?? this.aiOfferAnswered,
       aiServerPath: clearAiServerPath
           ? null
           : aiServerPath ?? this.aiServerPath,

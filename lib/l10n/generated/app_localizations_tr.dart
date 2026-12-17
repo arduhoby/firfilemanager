@@ -1045,4 +1045,59 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantSettingsReset => 'Varsayılana dön';
+
+  @override
+  String assistantModelMissing(String size) {
+    return 'Model henüz bu bilgisayarda yok ($size).';
+  }
+
+  @override
+  String get assistantModelReady => 'Model hazır.';
+
+  @override
+  String get assistantModelChecking => 'Model denetleniyor…';
+
+  @override
+  String get assistantModelDownload => 'Modeli indir';
+
+  @override
+  String get assistantModelRetry => 'Yeniden dene';
+
+  @override
+  String get assistantModelCancel => 'Durdur';
+
+  @override
+  String assistantModelDownloading(String done, String total) {
+    return 'Model indiriliyor: $done / $total';
+  }
+
+  @override
+  String get assistantModelResumeNote =>
+      'Durdurulan indirme kaldığı yerden devam eder.';
+
+  @override
+  String get assistantModelFailedNetwork =>
+      'İndirme yarıda kaldı; bağlantıyı denetleyip yeniden dene. Kaldığı yerden devam eder.';
+
+  @override
+  String get assistantModelFailedIntegrity =>
+      'İndirilen dosya bozuktu ve silindi. Yeniden dene.';
+
+  @override
+  String get assistantModelFailedStorage =>
+      'Model kaydedilemedi. Diskte yeterli boş yer var mı?';
+
+  @override
+  String get assistantOfferTitle => 'Yerel asistan';
+
+  @override
+  String assistantOfferBody(String size) {
+    return 'Fir File Manager, dosya işlerini kendi cümlelerinle istediğinde yapan bir asistan içerebilir. Asistan yalnızca uygulama açıkken bu bilgisayarda çalışır; dosya adların hiçbir yere gönderilmez. Bunun için $size boyutunda bir model indirilir.\n\nİstemezsen uygulama asistansız, eskisi gibi çalışır. Sonradan Ayarlar → Asistan bölümünden açabilirsin.';
+  }
+
+  @override
+  String get assistantOfferDownload => 'İndir ve aç';
+
+  @override
+  String get assistantOfferSkip => 'Şimdi değil';
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../core/platform/llama_server_locator.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -189,12 +190,14 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                                 const FontSettingsSection(),
                                 const Divider(),
 
-                                _CompactSectionTitle(
-                                  icon: Icons.auto_awesome_outlined,
-                                  label: l10n.assistantSettingsTitle,
-                                ),
-                                const AssistantSettingsSection(),
-                                const Divider(),
+                                if (localAssistantSupported) ...[
+                                  _CompactSectionTitle(
+                                    icon: Icons.auto_awesome_outlined,
+                                    label: l10n.assistantSettingsTitle,
+                                  ),
+                                  const AssistantSettingsSection(),
+                                  const Divider(),
+                                ],
 
                                 const _CompactSectionTitle(
                                   icon: Icons.tune_outlined,

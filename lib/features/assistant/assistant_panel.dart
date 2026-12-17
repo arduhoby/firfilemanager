@@ -13,6 +13,8 @@ import '../../core/theme/fir_colors.dart';
 import '../../l10n/generated/app_localizations.dart' as gen;
 import 'assistant_controller.dart';
 import 'assistant_planner.dart';
+import 'model_setup_controller.dart';
+import 'model_setup_tile.dart';
 
 /// The assistant beside the panels: the conversation, the proposals waiting
 /// for approval, and the question field. Hidden when the assistant is off
@@ -55,6 +57,7 @@ class AssistantSidePanel extends ConsumerWidget {
                   child: Column(
                     children: [
                       _Header(),
+                      _ModelNotice(),
                       Divider(height: 1),
                       Expanded(child: _Conversation()),
                       Divider(height: 1),
@@ -104,6 +107,23 @@ class _Header extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The model's download, while the model is not ready to answer.
+class _ModelNotice extends ConsumerWidget {
+  const _ModelNotice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phase = ref.watch(modelSetupProvider.select((s) => s.phase));
+    if (phase == ModelSetupPhase.ready || phase == ModelSetupPhase.checking) {
+      return const SizedBox.shrink();
+    }
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(14, 0, 10, 6),
+      child: ModelSetupTile(showReady: false),
     );
   }
 }

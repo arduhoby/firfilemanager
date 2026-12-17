@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/settings/settings_provider.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../assistant/model_setup_tile.dart';
 
 /// Settings for the assistant: whether it is shown, which model file it
 /// runs and which llama-server program runs it.
@@ -40,6 +41,7 @@ class AssistantSettingsSection extends ConsumerWidget {
           onChanged: (value) => unawaited(notifier.setAssistantEnabled(value)),
         ),
         if (settings.assistantEnabled) ...[
+          const ModelSetupTile(),
           _PathRow(
             key: const ValueKey('assistant-model'),
             label: l10n.assistantSettingsModel,

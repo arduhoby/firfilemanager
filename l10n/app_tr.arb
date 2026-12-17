@@ -434,5 +434,20 @@
   "assistantSettingsDefault": "Varsayılan konum",
   "assistantSettingsAuto": "Otomatik bulunur",
   "assistantSettingsChoose": "Seç",
-  "assistantSettingsReset": "Varsayılana dön"
+  "assistantSettingsReset": "Varsayılana dön",
+  "assistantModelMissing": "Model henüz bu bilgisayarda yok ({size}).",
+  "assistantModelReady": "Model hazır.",
+  "assistantModelChecking": "Model denetleniyor…",
+  "assistantModelDownload": "Modeli indir",
+  "assistantModelRetry": "Yeniden dene",
+  "assistantModelCancel": "Durdur",
+  "assistantModelDownloading": "Model indiriliyor: {done} / {total}",
+  "assistantModelResumeNote": "Durdurulan indirme kaldığı yerden devam eder.",
+  "assistantModelFailedNetwork": "İndirme yarıda kaldı; bağlantıyı denetleyip yeniden dene. Kaldığı yerden devam eder.",
+  "assistantModelFailedIntegrity": "İndirilen dosya bozuktu ve silindi. Yeniden dene.",
+  "assistantModelFailedStorage": "Model kaydedilemedi. Diskte yeterli boş yer var mı?",
+  "assistantOfferTitle": "Yerel asistan",
+  "assistantOfferBody": "Fir File Manager, dosya işlerini kendi cümlelerinle istediğinde yapan bir asistan içerebilir. Asistan yalnızca uygulama açıkken bu bilgisayarda çalışır; dosya adların hiçbir yere gönderilmez. Bunun için {size} boyutunda bir model indirilir.\n\nİstemezsen uygulama asistansız, eskisi gibi çalışır. Sonradan Ayarlar → Asistan bölümünden açabilirsin.",
+  "assistantOfferDownload": "İndir ve aç",
+  "assistantOfferSkip": "Şimdi değil"
 }

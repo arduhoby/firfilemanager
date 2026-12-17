@@ -75,3 +75,7 @@ Future<bool> stopLeftoverLlamaServer(int pid) async {
   if (!name.contains('llama-server')) return false;
   return Process.killPid(pid);
 }
+
+/// Whether this platform can run the local model: desktops only.
+bool get localAssistantSupported =>
+    Platform.isMacOS || Platform.isWindows || Platform.isLinux;

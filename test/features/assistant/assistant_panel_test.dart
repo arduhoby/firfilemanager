@@ -9,6 +9,8 @@ import 'package:fir_file_manager/core/theme/app_theme.dart';
 import 'package:fir_file_manager/features/assistant/assistant_context.dart';
 import 'package:fir_file_manager/features/assistant/assistant_controller.dart';
 import 'package:fir_file_manager/features/assistant/assistant_panel.dart';
+import 'package:fir_file_manager/features/assistant/model_setup_controller.dart';
+import 'package:fir_file_manager/core/ai/model_download.dart';
 import 'package:fir_file_manager/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -77,6 +79,15 @@ void main() {
           ),
         ),
         assistantRefreshPanelsProvider.overrideWithValue(() async {}),
+        // The model is in place; its download is tested elsewhere.
+        modelSetupEnvironmentProvider.overrideWithValue(
+          ModelSetupEnvironment(
+            source: defaultModelSource,
+            folder: () async => home,
+            resolveModel: (_) async => '${home.path}/Desktop/rapor.pdf',
+            downloader: ModelDownloader(),
+          ),
+        ),
       ],
     );
     addTearDown(container.dispose);

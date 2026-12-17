@@ -1933,6 +1933,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use the default'**
   String get assistantSettingsReset;
+
+  /// No description provided for @assistantModelMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The model is not on this computer yet ({size}).'**
+  String assistantModelMissing(String size);
+
+  /// No description provided for @assistantModelReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The model is ready.'**
+  String get assistantModelReady;
+
+  /// No description provided for @assistantModelChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the model…'**
+  String get assistantModelChecking;
+
+  /// No description provided for @assistantModelDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the model'**
+  String get assistantModelDownload;
+
+  /// No description provided for @assistantModelRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get assistantModelRetry;
+
+  /// No description provided for @assistantModelCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get assistantModelCancel;
+
+  /// No description provided for @assistantModelDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the model: {done} of {total}'**
+  String assistantModelDownloading(String done, String total);
+
+  /// No description provided for @assistantModelResumeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A stopped download continues where it stopped.'**
+  String get assistantModelResumeNote;
+
+  /// No description provided for @assistantModelFailedNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'The download failed; check the connection and try again. It continues where it stopped.'**
+  String get assistantModelFailedNetwork;
+
+  /// No description provided for @assistantModelFailedIntegrity.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded file was damaged and was deleted. Try again.'**
+  String get assistantModelFailedIntegrity;
+
+  /// No description provided for @assistantModelFailedStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'The model could not be saved. Is there enough free space?'**
+  String get assistantModelFailedStorage;
+
+  /// No description provided for @assistantOfferTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local assistant'**
+  String get assistantOfferTitle;
+
+  /// No description provided for @assistantOfferBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Fir File Manager can include an assistant that carries out file tasks you describe in your own words. It runs on this computer only while the app is open, and your file names are not sent anywhere. It needs a {size} model download.\n\nIf you skip it, the app works as before without the assistant. You can turn it on later under Settings → Assistant.'**
+  String assistantOfferBody(String size);
+
+  /// No description provided for @assistantOfferDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download and turn on'**
+  String get assistantOfferDownload;
+
+  /// No description provided for @assistantOfferSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get assistantOfferSkip;
 }
 
 class _AppLocalizationsDelegate

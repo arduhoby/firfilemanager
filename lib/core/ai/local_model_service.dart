@@ -123,10 +123,7 @@ Future<LlamaServerConfig> defaultLocalModelConfig({
   String? serverPath,
 }) async {
   final environment = Platform.environment;
-  final model =
-      _nonEmpty(modelPath) ??
-      environment['FIR_AI_MODEL'] ??
-      p.join((await aiSupportDirectory()).path, 'models', defaultModelFileName);
+  final model = await resolveModelPath(modelPath);
   final server = LlamaServerLocator().locate(
     configuredPath: _nonEmpty(serverPath) ?? environment['FIR_AI_SERVER'],
   );
@@ -138,6 +135,17 @@ Future<LlamaServerConfig> defaultLocalModelConfig({
   }
   return LlamaServerConfig(serverPath: server, modelPath: model);
 }
+
+/// Where a downloaded model goes.
+Future<Directory> defaultModelsDirectory() async =>
+    Directory(p.join((await aiSupportDirectory()).path, 'models'));
+
+/// The model file in use: the one the settings name, FIR_AI_MODEL during
+/// development, or the downloaded one.
+Future<String> resolveModelPath(String? configured) async =>
+    _nonEmpty(configured) ??
+    _nonEmpty(Platform.environment['FIR_AI_MODEL']) ??
+    p.join((await defaultModelsDirectory()).path, defaultModelFileName);
 
 String? _nonEmpty(String? value) =>
     value == null || value.trim().isEmpty ? null : value.trim();

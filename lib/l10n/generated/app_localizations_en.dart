@@ -1046,4 +1046,59 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantSettingsReset => 'Use the default';
+
+  @override
+  String assistantModelMissing(String size) {
+    return 'The model is not on this computer yet ($size).';
+  }
+
+  @override
+  String get assistantModelReady => 'The model is ready.';
+
+  @override
+  String get assistantModelChecking => 'Checking the model…';
+
+  @override
+  String get assistantModelDownload => 'Download the model';
+
+  @override
+  String get assistantModelRetry => 'Try again';
+
+  @override
+  String get assistantModelCancel => 'Stop';
+
+  @override
+  String assistantModelDownloading(String done, String total) {
+    return 'Downloading the model: $done of $total';
+  }
+
+  @override
+  String get assistantModelResumeNote =>
+      'A stopped download continues where it stopped.';
+
+  @override
+  String get assistantModelFailedNetwork =>
+      'The download failed; check the connection and try again. It continues where it stopped.';
+
+  @override
+  String get assistantModelFailedIntegrity =>
+      'The downloaded file was damaged and was deleted. Try again.';
+
+  @override
+  String get assistantModelFailedStorage =>
+      'The model could not be saved. Is there enough free space?';
+
+  @override
+  String get assistantOfferTitle => 'Local assistant';
+
+  @override
+  String assistantOfferBody(String size) {
+    return 'Fir File Manager can include an assistant that carries out file tasks you describe in your own words. It runs on this computer only while the app is open, and your file names are not sent anywhere. It needs a $size model download.\n\nIf you skip it, the app works as before without the assistant. You can turn it on later under Settings → Assistant.';
+  }
+
+  @override
+  String get assistantOfferDownload => 'Download and turn on';
+
+  @override
+  String get assistantOfferSkip => 'Not now';
 }
