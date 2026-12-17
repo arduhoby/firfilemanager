@@ -66,6 +66,8 @@ Future<void> main(List<String> arguments) async {
               trigger: SyncRunTrigger.commandLine,
             );
       exit(report.outcome == SyncRunOutcome.success ? 0 : 1);
+    } on SyncRunSkipped {
+      exit(0);
     } catch (error) {
       stderr.writeln(error);
       exit(1);

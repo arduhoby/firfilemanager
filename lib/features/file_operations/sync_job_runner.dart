@@ -14,6 +14,25 @@ import 'sync_repositories.dart';
 
 part 'sync_job_runner.g.dart';
 
+/// A scheduled start that is not the job's run; nothing was done.
+class SyncRunSkipped implements Exception {
+  const SyncRunSkipped(this.jobId);
+
+  final String jobId;
+
+  @override
+  String toString() => 'Synchronization job $jobId was not due; skipped.';
+}
+
+/// launchd repeats a one-time job's month and day every year. A scheduled
+/// start more than a day after the job's time is that repeat.
+bool isStaleScheduledRun(SyncJob job, DateTime now) {
+  final onceAt = job.schedule.onceAt;
+  return job.schedule.type == SyncScheduleType.once &&
+      onceAt != null &&
+      now.difference(onceAt) > const Duration(days: 1);
+}
+
 class SyncJobAlreadyRunning implements Exception {
   const SyncJobAlreadyRunning(this.jobId);
 
@@ -49,6 +68,7 @@ class SyncJobRunner extends _$SyncJobRunner {
     if (job == null) {
       throw StateError('Synchronization job "$name" was not found.');
     }
+    _skipStale(job, trigger);
     return run(job, trigger: trigger);
   }
 
@@ -62,7 +82,15 @@ class SyncJobRunner extends _$SyncJobRunner {
     if (job == null) {
       throw StateError('Synchronization job "$id" was not found.');
     }
+    _skipStale(job, trigger);
     return run(job, trigger: trigger);
+  }
+
+  void _skipStale(SyncJob job, SyncRunTrigger trigger) {
+    if (trigger == SyncRunTrigger.commandLine &&
+        isStaleScheduledRun(job, DateTime.now())) {
+      throw SyncRunSkipped(job.id);
+    }
   }
 
   Future<SyncRunReport> run(

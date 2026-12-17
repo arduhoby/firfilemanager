@@ -49,6 +49,7 @@ class _RecordingSchedulePlatform implements SyncSchedulePlatform {
     required Future<void> Function() linux,
     required Future<void> Function() windows,
     required Future<void> Function() android,
+    required Future<void> Function() macos,
     required Future<void> Function() unsupported,
   }) async {
     calls.add('apply');
@@ -59,6 +60,7 @@ class _RecordingSchedulePlatform implements SyncSchedulePlatform {
     required Future<void> Function() linux,
     required Future<void> Function() windows,
     required Future<void> Function() android,
+    required Future<void> Function() macos,
   }) async {
     calls.add('remove');
   }
