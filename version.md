@@ -3,6 +3,23 @@
 > Kural: her oturum sürümün yama numarasını +1 büyütür. Görünür sürüm `pubspec.yaml`
 > içindedir ve **Ayarlar → Sürüm** satırında gösterilir.
 
+## v1.4.1 (2026-12-17) — Asistan: Sebep ve Yol
+
+**Yapamadığında söyler ve yol gösterir:**
+- Her ret kartı nedeni ve altında ne yapılabileceğini gösterir.
+- Bulunamayan bir ad için yakındaki benzer adları önerir ("Bunu mu demek istedin: ~/proje/firfilemanager5").
+- Dosya silme ve şifreli ZIP istekleri modele sorulmadan, nedeni ve menüdeki yolu söylenerek geri çevrilir; asistan parola istemez.
+- Aracı olmayan bir istekte model nedenini söyleyip uygulamada nasıl yapılacağını anlatır; uygulamanın menü ve düğme rehberi modele verilir.
+- Başarısız işlem kartında "Neden?" düğmesi hatayı açıklatır.
+
+**Zip ve unzip:** Asistan sıkıştırır ve arşiv açar. Klasörün kendisi ya da içindekiler alınabilir; hariç tutulan adlar her derinlikte atlanır ("build olmadan"). Var olan arşivin üzerine yazılmaz.
+
+**Paneller:** "panel 1", "panel 2" ekrandaki panelleri, "bu klasör" açık paneli belirtir.
+
+**Durdur:** Uzun süren bir soru durdurulabilir; cevaplar 1024 belirteçle sınırlı.
+
+**Doğrulanmayan:** Aracı olmayan isteklerde modelin anlattığı adımlar 4B modelin sınırına bağlıdır; bazen var olmayan bir ayrıntı söyleyebilir.
+
 ## v1.4.0 (2026-12-17) — Yerel Asistan ve Yeni İkon
 
 **Yerel asistan (isteğe bağlı):** Uygulamanın içinde çalışan bir yapay zekâ asistanı (Qwen3.5 4B, llama.cpp). Yalnızca uygulama açıkken çalışır; internete bir şey göndermez. Model pakete girmez: kullanıcı asistanı açınca, seçtiği klasöre indirilir. İstemeyen için asistan kapalı kalır, uygulama eskisi gibi çalışır.
