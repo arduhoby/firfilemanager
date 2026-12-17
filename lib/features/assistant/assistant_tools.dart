@@ -10,6 +10,10 @@ abstract final class AssistantTools {
   static const move = 'move_items';
   static const rename = 'rename_item';
   static const createFolder = 'create_folder';
+  static const saveJob = 'save_sync_job';
+  static const runJob = 'run_sync_job';
+  static const listJobs = 'list_sync_jobs';
+  static const showReport = 'show_sync_report';
 
   static const _stringList = {
     'type': 'array',
@@ -66,6 +70,62 @@ abstract final class AssistantTools {
         'required': ['path'],
       },
     ),
+    AiToolSpec(
+      name: saveJob,
+      description:
+          'Bir klasörü başka bir klasöre eşitleyen kayıtlı iş oluşturur; '
+          'iş elle ya da zamanlanarak (bir kez, her gün, her hafta) '
+          'tekrar çalışır. Yeni ve değişen dosyalar kopyalanır, hedefte '
+          'silme yapılmaz. Saat "SS:DD" biçiminde, günler 1=Pazartesi '
+          '... 7=Pazar, tarih "YYYY-AA-GG" biçiminde.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'source': {'type': 'string'},
+          'destination': {'type': 'string'},
+          'schedule': {
+            'type': 'string',
+            'enum': ['manual', 'once', 'daily', 'weekly'],
+          },
+          'time': {'type': 'string'},
+          'weekdays': {
+            'type': 'array',
+            'items': {'type': 'integer'},
+          },
+          'date': {'type': 'string'},
+          'name': {'type': 'string'},
+        },
+        'required': ['source', 'destination', 'schedule'],
+      },
+    ),
+    AiToolSpec(
+      name: runJob,
+      description: 'Kayıtlı bir işi adıyla şimdi çalıştırır.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'name': {'type': 'string'},
+        },
+        'required': ['name'],
+      },
+    ),
+    AiToolSpec(
+      name: listJobs,
+      description: 'Kayıtlı işleri ve zamanlarını gösterir.',
+      parameters: {'type': 'object', 'properties': <String, Object?>{}},
+    ),
+    AiToolSpec(
+      name: showReport,
+      description:
+          'Kayıtlı bir işin son çalışma raporunu gösterir; ad verilmezse '
+          'en son çalışan işin raporunu.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'name': {'type': 'string'},
+        },
+      },
+    ),
   ];
 
   /// For explaining a failed operation; no tools are offered with it.
@@ -83,6 +143,24 @@ abstract final class AssistantTools {
       'Sen Fir File Manager dosya yöneticisinin asistanısın. Kullanıcıya '
       'Türkçe cevap ver. Bir dosya işlemi istenirse hemen uygun aracı çağır; '
       'onay isteme, onayı uygulama kendisi sorar. Yolları kullanıcının yazdığı '
-      'gibi kullan, uydurma. Gerekli bilgi eksikse araç çağırmadan sor. Soru, '
-      'hata açıklaması veya sohbet için araç çağırma, cevap yaz.';
+      'gibi kullan, uydurma. Gerekli bilgi eksikse araç çağırmadan sor. Bir '
+      'işi tekrarlamak, zamanlamak, kayıtlı işleri görmek, çalıştırmak veya '
+      'raporunu görmek istenirse kayıtlı iş araçlarını kullan. Soru, hata '
+      'açıklaması veya sohbet için araç çağırma, cevap yaz.';
+
+  /// The system prompt with today's date, so "yarın" and "cuma" resolve.
+  static String systemPromptFor(DateTime now) {
+    const days = [
+      'Pazartesi',
+      'Salı',
+      'Çarşamba',
+      'Perşembe',
+      'Cuma',
+      'Cumartesi',
+      'Pazar',
+    ];
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '$systemPrompt\nBugün: ${now.year}-${two(now.month)}-'
+        '${two(now.day)} ${days[now.weekday - 1]}.';
+  }
 }

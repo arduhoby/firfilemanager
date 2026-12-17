@@ -1116,4 +1116,125 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantExplainCaption => 'Bu hata ne anlama geliyor?';
+
+  @override
+  String assistantRefusalInvalidSchedule(String detail) {
+    return 'Zaman anlaşılamadı: $detail. Saati SS:DD biçiminde, günü ya da tarihi açıkça yazar mısın?';
+  }
+
+  @override
+  String assistantRefusalJobNotFound(String detail) {
+    return 'Bu adda kayıtlı iş yok: $detail';
+  }
+
+  @override
+  String assistantRefusalJobNameTaken(String detail) {
+    return 'Bu adda bir kayıtlı iş zaten var: $detail';
+  }
+
+  @override
+  String assistantRefusalSameFolder(String detail) {
+    return 'Hedef, kaynak klasörün kendisi ya da içinde: $detail';
+  }
+
+  @override
+  String get assistantProposalSaveJob => 'Kayıtlı iş oluştur';
+
+  @override
+  String get assistantProposalRunJob => 'Kayıtlı işi çalıştır';
+
+  @override
+  String get assistantFieldName => 'Ad';
+
+  @override
+  String get assistantFieldSchedule => 'Zaman';
+
+  @override
+  String get assistantScheduleManual => 'Elle, sen çalıştırınca';
+
+  @override
+  String assistantScheduleDaily(String time) {
+    return 'Her gün $time';
+  }
+
+  @override
+  String assistantScheduleWeekly(String days, String time) {
+    return 'Her $days $time';
+  }
+
+  @override
+  String assistantScheduleOnce(String date) {
+    return 'Bir kez, $date';
+  }
+
+  @override
+  String get assistantSaveJobNote =>
+      'Yeni ve değişen dosyalar hedefe kopyalanır; hedefte hiçbir şey silinmez. Zamanlanan iş uygulama kapalıyken de çalışır.';
+
+  @override
+  String get assistantJobsTitle => 'Kayıtlı işler';
+
+  @override
+  String get assistantJobsEmpty => 'Henüz kayıtlı iş yok.';
+
+  @override
+  String assistantJobNext(String date) {
+    return 'Sonraki çalışma: $date';
+  }
+
+  @override
+  String assistantJobLast(String date, String outcome) {
+    return 'Son çalışma: $date, $outcome';
+  }
+
+  @override
+  String assistantReportTitle(String name) {
+    return 'Rapor: $name';
+  }
+
+  @override
+  String get assistantReportNone => 'Bu iş henüz çalışmadı.';
+
+  @override
+  String get assistantReportNoneAny => 'Henüz hiçbir kayıtlı iş çalışmadı.';
+
+  @override
+  String get assistantOutcomeSuccess => 'başarılı';
+
+  @override
+  String get assistantOutcomePartial => 'hatalarla tamamlandı';
+
+  @override
+  String get assistantOutcomeFailed => 'başarısız';
+
+  @override
+  String get assistantOutcomeCancelled => 'iptal edildi';
+
+  @override
+  String assistantReportCounts(
+    String scanned,
+    String created,
+    String updated,
+    String failed,
+  ) {
+    return '$scanned dosya denetlendi, $created yeni, $updated güncellendi, $failed hata';
+  }
+
+  @override
+  String assistantReportTransfer(String size, String duration) {
+    return '$size kopyalandı, $duration sürdü';
+  }
+
+  @override
+  String assistantReportMoreFailures(String count) {
+    return 've $count tane daha';
+  }
+
+  @override
+  String get assistantMakeJob => 'Kayıtlı iş yap';
+
+  @override
+  String assistantMakeJobDraft(String source, String destination) {
+    return '$source klasörünü $destination klasörüne her gün 02:00\'de eşitleyen kayıtlı iş oluştur';
+  }
 }

@@ -74,7 +74,7 @@ void main() {
         settingsProvider.overrideWith(_NoVerification.new),
         localModelServiceProvider.overrideWithValue(model),
         assistantContextProvider.overrideWithValue(
-          () => AssistantContext(
+          () async => AssistantContext(
             active: AssistantPanel(provider: local, path: home.path),
             local: local,
           ),

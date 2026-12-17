@@ -13,6 +13,8 @@ import 'package:fir_file_manager/features/assistant/assistant_error_report.dart'
 import 'package:fir_file_manager/features/assistant/assistant_executor.dart';
 import 'package:fir_file_manager/features/assistant/assistant_planner.dart';
 import 'package:fir_file_manager/features/assistant/assistant_tools.dart';
+import 'package:fir_file_manager/features/file_operations/sync_job_models.dart';
+import 'package:fir_file_manager/features/file_operations/sync_models.dart';
 import 'package:fir_file_manager/features/file_operations/file_operations_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,7 +77,7 @@ void main() {
 
       for (final plan in [copy, rename, folder]) {
         expect(plan, isA<AssistantProposal>(), reason: '$plan');
-        await executor.run(plan as AssistantProposal);
+        await executor.run(plan as FileOperationProposal);
       }
       expect(File('${home.path}/Documents/rapor.pdf').existsSync(), isTrue);
       expect(
@@ -140,6 +142,103 @@ void main() {
         expect(answer, isNotEmpty);
         expect(answer.split(RegExp(r'\s+')).length, lessThan(200));
       }
+    },
+    skip: Platform.environment['FIR_AI_MODEL'] == null
+        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
+        : false,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'Turkish repeat and schedule requests become checked job proposals',
+    () async {
+      final home = Directory.systemTemp.createTempSync('fir-assistant-jobs-');
+      addTearDown(() => home.deleteSync(recursive: true));
+      for (final folder in ['Pictures', 'Documents', 'Yedek']) {
+        Directory('${home.path}/$folder').createSync();
+      }
+      final local = LocalProvider(homePathOverride: home.path);
+      final job = SyncJob(
+        id: 'j1',
+        name: 'Fotoğraf yedeği',
+        source: SyncEndpoint(
+          providerId: 'local',
+          path: '${home.path}/Pictures',
+          displayName: 'Yerel',
+        ),
+        destination: SyncEndpoint(
+          providerId: 'local',
+          path: '${home.path}/Yedek',
+          displayName: 'Yerel',
+        ),
+        selectionPolicy: const SyncSelectionPolicy(),
+        includedPaths: const {},
+        excludedPaths: const {},
+        schedule: const SyncSchedule(type: SyncScheduleType.daily, hour: 2),
+        enabled: true,
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+      final context = AssistantContext(
+        active: AssistantPanel(provider: local, path: home.path),
+        local: local,
+        syncJobs: [job],
+      );
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
+      addTearDown(service.stop);
+      final now = DateTime(2026, 12, 17, 15);
+
+      Future<AssistantPlan?> ask(String request) async {
+        final watch = Stopwatch()..start();
+        final reply = await service.chat([
+          AiMessage.system(AssistantTools.systemPromptFor(now)),
+          AiMessage.user(request),
+        ], tools: AssistantTools.all);
+        // ignore: avoid_print
+        print(
+          'LIVE ${watch.elapsedMilliseconds} ms "$request" -> '
+          '${[for (final c in reply.toolCalls) '${c.name} ${c.arguments}']} '
+          '${reply.text}',
+        );
+        if (reply.toolCalls.isEmpty) return null;
+        return AssistantPlanner(
+          context,
+          now: () => now,
+        ).plan(reply.toolCalls.first);
+      }
+
+      final nightly = await ask(
+        'Resimler klasörünü her gece saat 2de Belgeler klasörüne yedekle',
+      );
+      final weekly = await ask(
+        'Belgeler klasörünü her cuma ve pazar 21:30da Yedek klasörüne eşitle',
+      );
+      final once = await ask(
+        'Yarın akşam 18:00de Resimler klasörünü bir kez Yedek klasörüne kopyalayan iş kur',
+      );
+      final list = await ask('Kayıtlı işlerimi göster');
+      final run = await ask('Fotoğraf yedeği işini şimdi çalıştır');
+      final report = await ask('Son yedeklemenin raporunu göster');
+      // ignore: avoid_print
+      print('PLANS $nightly $weekly $once $list $run $report');
+
+      final first = nightly! as SaveSyncJobProposal;
+      expect(first.sourcePath, '${home.path}/Pictures');
+      expect(first.destinationPath, '${home.path}/Documents');
+      expect(
+        (first.schedule.type, first.schedule.hour),
+        (SyncScheduleType.daily, 2),
+      );
+      final second = weekly! as SaveSyncJobProposal;
+      expect(second.schedule.weekdays, {DateTime.friday, DateTime.sunday});
+      expect((second.schedule.hour, second.schedule.minute), (21, 30));
+      final third = once! as SaveSyncJobProposal;
+      expect(third.schedule.onceAt, DateTime(2026, 12, 18, 18));
+      expect(list, isA<SyncJobListInfo>());
+      expect((run! as RunSyncJobProposal).job.id, 'j1');
+      expect(report, isA<SyncReportInfo>());
     },
     skip: Platform.environment['FIR_AI_MODEL'] == null
         ? 'FIR_AI_MODEL is not set; the live model test is opt-in'

@@ -73,7 +73,7 @@ void main() {
         settingsProvider.overrideWith(_AssistantOn.new),
         localModelServiceProvider.overrideWithValue(model),
         assistantContextProvider.overrideWithValue(
-          () => AssistantContext(
+          () async => AssistantContext(
             active: AssistantPanel(provider: local, path: home.path),
             local: local,
           ),
@@ -198,5 +198,48 @@ void main() {
 
     expect(File('${home.path}/Documents/rapor.pdf').existsSync(), isTrue);
     expect(find.text('Tamamlandı'), findsOneWidget);
+  });
+
+  testWidgets('a copied folder can become a saved job request', (tester) async {
+    Directory('${home.path}/Desktop/Fotolar').createSync();
+    model.replies.add(
+      const AiReply(
+        text: '',
+        toolCalls: [
+          AiToolCall(
+            id: 'c',
+            name: 'copy_items',
+            arguments: {
+              'sources': ['Masaüstü/Fotolar'],
+              'destination': 'Belgeler',
+            },
+          ),
+        ],
+      ),
+    );
+    await pumpPanel(tester);
+    final field = find.byKey(const ValueKey('assistant-question'));
+    await tester.enterText(field, 'fotoları belgelere kopyala');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Onayla'));
+    for (var i = 0; i < 50 && find.text('Tamamlandı').evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    await tester.tap(find.byKey(const ValueKey('assistant-make-job')));
+    await tester.pump();
+    await tester.pump();
+
+    final text = tester.widget<TextField>(field).controller!.text;
+    expect(text, contains('${home.path}/Desktop/Fotolar'));
+    expect(text, contains('${home.path}/Documents/Fotolar'));
+    expect(text, contains('kayıtlı iş'));
   });
 }

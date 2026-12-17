@@ -1117,4 +1117,125 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantExplainCaption => 'What does this error mean?';
+
+  @override
+  String assistantRefusalInvalidSchedule(String detail) {
+    return 'I could not use this time: $detail. Could you give the time as HH:MM and the day or date clearly?';
+  }
+
+  @override
+  String assistantRefusalJobNotFound(String detail) {
+    return 'No saved job has this name: $detail';
+  }
+
+  @override
+  String assistantRefusalJobNameTaken(String detail) {
+    return 'A saved job already has this name: $detail';
+  }
+
+  @override
+  String assistantRefusalSameFolder(String detail) {
+    return 'The destination is the source folder or inside it: $detail';
+  }
+
+  @override
+  String get assistantProposalSaveJob => 'Save a job';
+
+  @override
+  String get assistantProposalRunJob => 'Run a saved job';
+
+  @override
+  String get assistantFieldName => 'Name';
+
+  @override
+  String get assistantFieldSchedule => 'When';
+
+  @override
+  String get assistantScheduleManual => 'By hand, when you run it';
+
+  @override
+  String assistantScheduleDaily(String time) {
+    return 'Every day at $time';
+  }
+
+  @override
+  String assistantScheduleWeekly(String days, String time) {
+    return 'Every $days at $time';
+  }
+
+  @override
+  String assistantScheduleOnce(String date) {
+    return 'Once, $date';
+  }
+
+  @override
+  String get assistantSaveJobNote =>
+      'New and changed files are copied to the destination; nothing is deleted there. A scheduled job also runs while the app is closed.';
+
+  @override
+  String get assistantJobsTitle => 'Saved jobs';
+
+  @override
+  String get assistantJobsEmpty => 'There are no saved jobs yet.';
+
+  @override
+  String assistantJobNext(String date) {
+    return 'Next run: $date';
+  }
+
+  @override
+  String assistantJobLast(String date, String outcome) {
+    return 'Last run: $date, $outcome';
+  }
+
+  @override
+  String assistantReportTitle(String name) {
+    return 'Report: $name';
+  }
+
+  @override
+  String get assistantReportNone => 'This job has not run yet.';
+
+  @override
+  String get assistantReportNoneAny => 'No saved job has run yet.';
+
+  @override
+  String get assistantOutcomeSuccess => 'completed';
+
+  @override
+  String get assistantOutcomePartial => 'completed with errors';
+
+  @override
+  String get assistantOutcomeFailed => 'failed';
+
+  @override
+  String get assistantOutcomeCancelled => 'cancelled';
+
+  @override
+  String assistantReportCounts(
+    String scanned,
+    String created,
+    String updated,
+    String failed,
+  ) {
+    return '$scanned files checked, $created new, $updated updated, $failed failed';
+  }
+
+  @override
+  String assistantReportTransfer(String size, String duration) {
+    return '$size copied in $duration';
+  }
+
+  @override
+  String assistantReportMoreFailures(String count) {
+    return 'and $count more';
+  }
+
+  @override
+  String get assistantMakeJob => 'Save as a job';
+
+  @override
+  String assistantMakeJobDraft(String source, String destination) {
+    return 'Create a saved job that synchronizes $source into $destination every day at 02:00';
+  }
 }

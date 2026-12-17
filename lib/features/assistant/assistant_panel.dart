@@ -12,6 +12,7 @@ import '../../core/storage/storage_provider.dart';
 import '../../core/theme/fir_colors.dart';
 import '../../l10n/generated/app_localizations.dart' as gen;
 import 'assistant_controller.dart';
+import 'assistant_job_cards.dart';
 import 'assistant_planner.dart';
 import 'model_setup_controller.dart';
 import 'model_setup_tile.dart';
@@ -180,6 +181,11 @@ class _Conversation extends ConsumerWidget {
               error: true,
             ),
             AssistantProposalItem() => _ProposalCard(item: item),
+            AssistantJobListItem(:final jobs) => AssistantJobListCard(
+              jobs: jobs,
+            ),
+            AssistantReportItem(:final report, :final jobName) =>
+              AssistantReportCard(report: report, jobName: jobName),
           },
         );
       },
@@ -228,6 +234,17 @@ String refusalText(gen.AppLocalizations l10n, AssistantRefusal refusal) {
       detail,
     ),
     AssistantRefusalReason.invalidName => l10n.assistantRefusalInvalidName(
+      detail,
+    ),
+    AssistantRefusalReason.invalidSchedule =>
+      l10n.assistantRefusalInvalidSchedule(detail),
+    AssistantRefusalReason.jobNotFound => l10n.assistantRefusalJobNotFound(
+      detail,
+    ),
+    AssistantRefusalReason.jobNameTaken => l10n.assistantRefusalJobNameTaken(
+      detail,
+    ),
+    AssistantRefusalReason.sameFolder => l10n.assistantRefusalSameFolder(
       detail,
     ),
   };
@@ -374,6 +391,7 @@ class _ProposalCard extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final controller = ref.read(assistantControllerProvider.notifier);
     final proposal = item.proposal;
+    final locale = Localizations.localeOf(context).toLanguageTag();
     final (icon, title, rows) = switch (proposal) {
       TransferProposal(:final isMove) => (
         isMove ? Icons.drive_file_move_outline : Icons.copy_outlined,
@@ -407,6 +425,34 @@ class _ProposalCard extends ConsumerWidget {
             _place(proposal.provider, proposal.parentPath),
           ),
           (l10n.assistantFieldNewName, proposal.name),
+        ],
+      ),
+      SaveSyncJobProposal() => (
+        Icons.event_repeat_outlined,
+        l10n.assistantProposalSaveJob,
+        [
+          (l10n.assistantFieldName, proposal.name),
+          (
+            l10n.assistantFieldSource,
+            _place(proposal.sourceProvider, proposal.sourcePath),
+          ),
+          (
+            l10n.assistantFieldTarget,
+            _place(proposal.destinationProvider, proposal.destinationPath),
+          ),
+          (
+            l10n.assistantFieldSchedule,
+            scheduleText(l10n, proposal.schedule, locale),
+          ),
+        ],
+      ),
+      RunSyncJobProposal(:final job) => (
+        Icons.play_circle_outline,
+        l10n.assistantProposalRunJob,
+        [
+          (l10n.assistantFieldName, job.name),
+          (l10n.assistantFieldSource, job.source.path),
+          (l10n.assistantFieldTarget, job.destination.path),
         ],
       ),
     };
@@ -456,6 +502,16 @@ class _ProposalCard extends ConsumerWidget {
                   ],
                 ),
               ),
+            if (proposal is SaveSyncJobProposal && pending)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  l10n.assistantSaveJobNote,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             if (proposal is TransferProposal && pending)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -486,10 +542,25 @@ class _ProposalCard extends ConsumerWidget {
                 text: l10n.assistantStatusRunning,
                 busy: true,
               ),
-              ProposalStatus.done => _Status(
-                text: l10n.assistantStatusDone,
-                color: FirColors.of(theme).success,
-                icon: Icons.check_circle_outline,
+              ProposalStatus.done => Row(
+                children: [
+                  Expanded(
+                    child: _Status(
+                      text: l10n.assistantStatusDone,
+                      color: FirColors.of(theme).success,
+                      icon: Icons.check_circle_outline,
+                    ),
+                  ),
+                  if (repeatableFolder(proposal) case final folder?)
+                    TextButton.icon(
+                      key: const ValueKey('assistant-make-job'),
+                      onPressed: () => controller.suggest(
+                        l10n.assistantMakeJobDraft(folder.$1, folder.$2),
+                      ),
+                      icon: const Icon(Icons.event_repeat_outlined, size: 18),
+                      label: Text(l10n.assistantMakeJob),
+                    ),
+                ],
               ),
               ProposalStatus.failed => _Status(
                 text: l10n.assistantStatusFailed(item.error ?? ''),
@@ -513,6 +584,21 @@ class _ProposalCard extends ConsumerWidget {
   /// The path, with the connection's name when it is not this computer.
   static String _place(StorageProvider provider, String path) =>
       provider.profile == null ? path : '${provider.displayName}: $path';
+}
+
+/// The folder a finished copy put somewhere, as (source, copy), when the
+/// copy can be repeated as a saved job: one folder, copied, not moved.
+(String, String)? repeatableFolder(AssistantProposal proposal) {
+  if (proposal case TransferProposal(
+    isMove: false,
+    :final sources,
+    :final destProvider,
+    :final destPath,
+  ) when sources.length == 1 && sources.single.isDirectory) {
+    final folder = sources.single;
+    return (folder.path, destProvider.joinPath(destPath, folder.name));
+  }
+  return null;
 }
 
 class _Status extends StatelessWidget {
@@ -564,6 +650,27 @@ class _QuestionFieldState extends ConsumerState<_QuestionField> {
     _text.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // A suggested request, such as "Save as a job", lands here to be
+    // finished and sent by the user.
+    ref.listenManual(assistantControllerProvider.select((s) => s.draft), (
+      _,
+      draft,
+    ) {
+      if (draft == null) return;
+      _text
+        ..text = draft
+        ..selection = TextSelection.collapsed(offset: draft.length);
+      _focus.requestFocus();
+      // Not during a build: the field may be building right now.
+      scheduleMicrotask(
+        () => ref.read(assistantControllerProvider.notifier).draftTaken(),
+      );
+    }, fireImmediately: true);
   }
 
   void _send() {

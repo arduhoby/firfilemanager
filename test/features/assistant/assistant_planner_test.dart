@@ -258,7 +258,7 @@ void main() {
         'destination': 'Belgeler',
       });
 
-      final result = await executor.run(proposal as AssistantProposal);
+      final result = await executor.run(proposal as FileOperationProposal);
 
       expect(result!.state, TransferState.completed);
       expect(File(at('Documents/rapor.pdf')).readAsStringSync(), 'pdf');
@@ -272,7 +272,7 @@ void main() {
         'destination': 'Belgeler',
       });
 
-      await executor.run(proposal as AssistantProposal);
+      await executor.run(proposal as FileOperationProposal);
 
       expect(File(at('Documents/rapor.pdf')).readAsStringSync(), 'eski');
       expect(Directory(at('Documents')).listSync(), hasLength(2));
@@ -284,7 +284,7 @@ void main() {
         'destination': 'Belgeler',
       });
 
-      await executor.run(proposal as AssistantProposal);
+      await executor.run(proposal as FileOperationProposal);
 
       expect(File(at('Documents/notlar.txt')).existsSync(), isTrue);
       expect(File(at('Projeler/notlar.txt')).existsSync(), isFalse);
@@ -299,8 +299,8 @@ void main() {
         'path': 'Belgeler/2027',
       });
 
-      await executor.run(rename as AssistantProposal);
-      await executor.run(folder as AssistantProposal);
+      await executor.run(rename as FileOperationProposal);
+      await executor.run(folder as FileOperationProposal);
 
       expect(File(at('Projeler/toplanti.txt')).existsSync(), isTrue);
       expect(Directory(at('Documents/2027')).existsSync(), isTrue);

@@ -14,7 +14,7 @@ class AssistantExecutor {
   ///
   /// No overwrite decision is passed, so an existing item at the
   /// destination is kept and the new one gets a "copy" name.
-  Future<TransferProgress?> run(AssistantProposal proposal) async {
+  Future<TransferProgress?> run(FileOperationProposal proposal) async {
     switch (proposal) {
       case TransferProposal(isMove: false):
         return _service.copy(

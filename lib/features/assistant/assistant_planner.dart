@@ -1,8 +1,10 @@
 import '../../core/ai/ai_models.dart';
 import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/storage_provider.dart';
+import '../file_operations/sync_job_models.dart';
 import 'assistant_context.dart';
 import 'assistant_path_resolver.dart';
+import 'assistant_schedule.dart';
 import 'assistant_tools.dart';
 
 /// What the app makes of one tool call: an operation to show for approval,
@@ -21,6 +23,18 @@ enum AssistantRefusalReason {
   mixedSources,
   alreadyExists,
   invalidName,
+
+  /// The schedule's time, day or date could not be used.
+  invalidSchedule,
+
+  /// No saved job has this name.
+  jobNotFound,
+
+  /// A saved job already has this name.
+  jobNameTaken,
+
+  /// The destination is the source or inside it.
+  sameFolder,
 }
 
 class AssistantRefusal extends AssistantPlan {
@@ -40,7 +54,17 @@ sealed class AssistantProposal extends AssistantPlan {
   const AssistantProposal();
 }
 
-class TransferProposal extends AssistantProposal {
+/// A file operation; it runs through the operation engine.
+sealed class FileOperationProposal extends AssistantProposal {
+  const FileOperationProposal();
+}
+
+/// A saved job to create or run; it goes through SmartSync.
+sealed class SyncJobProposal extends AssistantProposal {
+  const SyncJobProposal();
+}
+
+class TransferProposal extends FileOperationProposal {
   const TransferProposal({
     required this.isMove,
     required this.sourceProvider,
@@ -56,7 +80,7 @@ class TransferProposal extends AssistantProposal {
   final String destPath;
 }
 
-class RenameProposal extends AssistantProposal {
+class RenameProposal extends FileOperationProposal {
   const RenameProposal({
     required this.provider,
     required this.entry,
@@ -68,7 +92,7 @@ class RenameProposal extends AssistantProposal {
   final String newName;
 }
 
-class CreateFolderProposal extends AssistantProposal {
+class CreateFolderProposal extends FileOperationProposal {
   const CreateFolderProposal({
     required this.provider,
     required this.parentPath,
@@ -80,12 +104,61 @@ class CreateFolderProposal extends AssistantProposal {
   final String name;
 }
 
+/// A saved job that synchronizes [sourcePath] into [destinationPath], by
+/// hand or on [schedule].
+class SaveSyncJobProposal extends SyncJobProposal {
+  const SaveSyncJobProposal({
+    required this.name,
+    required this.sourceProvider,
+    required this.sourcePath,
+    required this.destinationProvider,
+    required this.destinationPath,
+    required this.schedule,
+  });
+
+  final String name;
+  final StorageProvider sourceProvider;
+  final String sourcePath;
+  final StorageProvider destinationProvider;
+  final String destinationPath;
+  final SyncSchedule schedule;
+}
+
+/// Runs a saved job now.
+class RunSyncJobProposal extends SyncJobProposal {
+  const RunSyncJobProposal(this.job);
+
+  final SyncJob job;
+}
+
+/// What the app can show at once: it reads, it changes nothing.
+sealed class AssistantInfo extends AssistantPlan {
+  const AssistantInfo();
+}
+
+class SyncJobListInfo extends AssistantInfo {
+  const SyncJobListInfo(this.jobs);
+
+  final List<SyncJob> jobs;
+}
+
+class SyncReportInfo extends AssistantInfo {
+  const SyncReportInfo(this.report, {this.jobName});
+
+  /// Null when the job has not run yet.
+  final SyncRunReport? report;
+  final String? jobName;
+}
+
 /// Checks a tool call against the real file system. Nothing is changed here.
 class AssistantPlanner {
-  AssistantPlanner(this.context) : _paths = AssistantPathResolver(context);
+  AssistantPlanner(this.context, {DateTime Function()? now})
+    : _paths = AssistantPathResolver(context),
+      _now = now ?? DateTime.now;
 
   final AssistantContext context;
   final AssistantPathResolver _paths;
+  final DateTime Function() _now;
 
   Future<AssistantPlan> plan(AiToolCall call) async {
     await _paths.prepare();
@@ -95,6 +168,12 @@ class AssistantPlanner {
       AssistantTools.move => _transfer(arguments, isMove: true),
       AssistantTools.rename => _rename(arguments),
       AssistantTools.createFolder => _createFolder(arguments),
+      AssistantTools.saveJob => _saveJob(arguments),
+      AssistantTools.runJob => Future.value(_runJob(arguments)),
+      AssistantTools.listJobs => Future.value(
+        SyncJobListInfo(context.syncJobs),
+      ),
+      AssistantTools.showReport => Future.value(_report(arguments)),
       _ => AssistantRefusal(AssistantRefusalReason.unknownTool, call.name),
     };
   }
@@ -222,6 +301,116 @@ class AssistantPlanner {
       parentPath: provider.dirname(target.path),
       name: name,
     );
+  }
+
+  Future<AssistantPlan> _saveJob(Map<String, Object?> arguments) async {
+    final sourceText = arguments['source'];
+    final destinationText = arguments['destination'];
+    if (sourceText is! String || sourceText.trim().isEmpty) {
+      return const AssistantRefusal(
+        AssistantRefusalReason.missingArgument,
+        'source',
+      );
+    }
+    if (destinationText is! String || destinationText.trim().isEmpty) {
+      return const AssistantRefusal(
+        AssistantRefusalReason.missingArgument,
+        'destination',
+      );
+    }
+    final SyncSchedule schedule;
+    switch (parseAssistantSchedule(arguments, _now())) {
+      case ValidSchedule(schedule: final parsed):
+        schedule = parsed;
+      case InvalidSchedule(:final detail):
+        return AssistantRefusal(AssistantRefusalReason.invalidSchedule, detail);
+    }
+    final folders = <ResolvedPath>[];
+    for (final text in [sourceText, destinationText]) {
+      final refusal = _remoteRefusal(text);
+      if (refusal != null) return refusal;
+      final folder = await _paths.existing(text);
+      if (folder == null) {
+        return AssistantRefusal(AssistantRefusalReason.notFound, text);
+      }
+      if (!folder.entry!.isDirectory) {
+        return AssistantRefusal(AssistantRefusalReason.notAFolder, text);
+      }
+      folders.add(folder);
+    }
+    final [source, destination] = folders;
+    if (identical(source.provider, destination.provider)) {
+      final provider = source.provider;
+      final from = provider.normalizePath(source.path);
+      final to = provider.normalizePath(destination.path);
+      if (to == from || to.startsWith(provider.joinPath(from, ''))) {
+        return AssistantRefusal(
+          AssistantRefusalReason.sameFolder,
+          destinationText,
+        );
+      }
+    }
+    final nameText = arguments['name'];
+    // Small models write names like "Resimler_Yedekleme".
+    final name = nameText is String && nameText.trim().isNotEmpty
+        ? nameText.replaceAll('_', ' ').trim()
+        : '${source.provider.basename(source.path)} → '
+              '${destination.provider.basename(destination.path)}';
+    if (_findJob(name) case final existing?) {
+      if (existing.name.toLowerCase() == name.toLowerCase()) {
+        return AssistantRefusal(AssistantRefusalReason.jobNameTaken, name);
+      }
+    }
+    return SaveSyncJobProposal(
+      name: name,
+      sourceProvider: source.provider,
+      sourcePath: source.path,
+      destinationProvider: destination.provider,
+      destinationPath: destination.path,
+      schedule: schedule,
+    );
+  }
+
+  AssistantPlan _runJob(Map<String, Object?> arguments) {
+    final name = arguments['name'];
+    if (name is! String || name.trim().isEmpty) {
+      return const AssistantRefusal(
+        AssistantRefusalReason.missingArgument,
+        'name',
+      );
+    }
+    final job = _findJob(name);
+    if (job == null) {
+      return AssistantRefusal(AssistantRefusalReason.jobNotFound, name.trim());
+    }
+    return RunSyncJobProposal(job);
+  }
+
+  AssistantPlan _report(Map<String, Object?> arguments) {
+    final name = arguments['name'];
+    if (name is! String || name.trim().isEmpty) {
+      return SyncReportInfo(context.syncReports.firstOrNull);
+    }
+    final job = _findJob(name);
+    if (job == null) {
+      return AssistantRefusal(AssistantRefusalReason.jobNotFound, name.trim());
+    }
+    return SyncReportInfo(
+      context.syncReports.where((report) => report.jobId == job.id).firstOrNull,
+      jobName: job.name,
+    );
+  }
+
+  /// The job with this name, or the only one whose name contains it.
+  SyncJob? _findJob(String name) {
+    final wanted = name.trim().toLowerCase();
+    final jobs = context.syncJobs;
+    final exact = jobs.where((job) => job.name.toLowerCase() == wanted);
+    if (exact.isNotEmpty) return exact.first;
+    final partial = jobs
+        .where((job) => job.name.toLowerCase().contains(wanted))
+        .toList();
+    return partial.length == 1 ? partial.single : null;
   }
 
   static AssistantRefusal? _remoteRefusal(String text) =>

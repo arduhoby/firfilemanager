@@ -9,12 +9,15 @@ import '../../core/storage/storage_provider.dart';
 import '../../core/storage/storage_provider_service.dart';
 import '../file_operations/file_operations_service.dart';
 import '../file_operations/file_operations_state.dart';
+import '../file_operations/sync_job_models.dart';
+import '../file_operations/sync_repositories.dart';
 import '../shell_adaptive/panel_controller.dart';
 import '../shell_adaptive/panel_storage_provider.dart';
 import 'assistant_context.dart';
 import 'assistant_error_report.dart';
 import 'assistant_executor.dart';
 import 'assistant_planner.dart';
+import 'assistant_sync_jobs.dart';
 import 'assistant_tools.dart';
 
 /// One entry of the assistant conversation.
@@ -49,6 +52,22 @@ class AssistantRefusalItem extends AssistantItem {
   const AssistantRefusalItem(super.id, this.refusal);
 
   final AssistantRefusal refusal;
+}
+
+/// The saved jobs, as the model asked to show them.
+class AssistantJobListItem extends AssistantItem {
+  const AssistantJobListItem(super.id, this.jobs);
+
+  final List<SyncJob> jobs;
+}
+
+/// A saved job's run report.
+class AssistantReportItem extends AssistantItem {
+  const AssistantReportItem(super.id, this.report, {this.jobName});
+
+  /// Null when the job has not run yet.
+  final SyncRunReport? report;
+  final String? jobName;
 }
 
 class AssistantErrorItem extends AssistantItem {
@@ -88,6 +107,7 @@ class AssistantState {
     this.items = const [],
     this.busy = false,
     this.open = false,
+    this.draft,
   });
 
   final List<AssistantItem> items;
@@ -98,21 +118,35 @@ class AssistantState {
   /// Whether the panel is shown.
   final bool open;
 
+  /// Text to put in the question field for the user to finish and send.
+  final String? draft;
+
   AssistantState copyWith({
     List<AssistantItem>? items,
     bool? busy,
     bool? open,
+    String? draft,
+    bool clearDraft = false,
   }) => AssistantState(
     items: items ?? this.items,
     busy: busy ?? this.busy,
     open: open ?? this.open,
+    draft: clearDraft ? null : draft ?? this.draft,
   );
 }
 
 /// Where the user is: the active panel, the other one and this computer.
 /// Tests replace it; the app reads the panels.
-final assistantContextProvider = Provider<AssistantContext Function()>((ref) {
-  return () {
+final assistantContextProvider = Provider<Future<AssistantContext> Function()>((
+  ref,
+) {
+  return () async {
+    final jobs = ref.read(syncJobRepositoryProvider.notifier);
+    final history = ref.read(syncHistoryRepositoryProvider.notifier);
+    await jobs.loaded;
+    await history.loaded;
+    final reports = [...ref.read(syncHistoryRepositoryProvider)]
+      ..sort((a, b) => b.completedAt.compareTo(a.completedAt));
     final activeId = ref.read(activePanelProvider);
     final otherId = activeId == PanelId.a ? PanelId.b : PanelId.a;
     AssistantPanel? panel(PanelId id) {
@@ -138,6 +172,8 @@ final assistantContextProvider = Provider<AssistantContext Function()>((ref) {
           ),
       other: panel(otherId),
       local: ref.read(localStorageProviderProvider),
+      syncJobs: ref.read(syncJobRepositoryProvider),
+      syncReports: reports,
     );
   };
 });
@@ -188,7 +224,7 @@ class AssistantController extends Notifier<AssistantState> {
     await _ask(
       shown: question,
       question: question,
-      system: AssistantTools.systemPrompt,
+      system: AssistantTools.systemPromptFor(DateTime.now()),
       tools: AssistantTools.all,
     );
   }
@@ -223,7 +259,9 @@ class AssistantController extends Notifier<AssistantState> {
         ...history,
         AiMessage.user(question),
       ], tools: tools);
-      final planner = AssistantPlanner(ref.read(assistantContextProvider)());
+      final planner = AssistantPlanner(
+        await ref.read(assistantContextProvider)(),
+      );
       // Without tools offered (an explanation) no call becomes a proposal.
       final calls = tools.isEmpty ? const <AiToolCall>[] : reply.toolCalls;
       for (final call in calls) {
@@ -231,6 +269,12 @@ class AssistantController extends Notifier<AssistantState> {
         _add(switch (plan) {
           AssistantProposal() => AssistantProposalItem(_nextId++, plan),
           AssistantRefusal() => AssistantRefusalItem(_nextId++, plan),
+          SyncJobListInfo(:final jobs) => AssistantJobListItem(_nextId++, jobs),
+          SyncReportInfo(:final report, :final jobName) => AssistantReportItem(
+            _nextId++,
+            report,
+            jobName: jobName,
+          ),
         });
       }
       final answer = plainModelText(reply.text);
@@ -251,11 +295,24 @@ class AssistantController extends Notifier<AssistantState> {
     final item = _proposal(id);
     if (item == null || item.status != ProposalStatus.pending) return;
     _replace(item.copyWith(status: ProposalStatus.running));
+    switch (item.proposal) {
+      case final FileOperationProposal proposal:
+        await _runFileOperation(item, proposal);
+      case final SyncJobProposal proposal:
+        await _runSyncJob(item, proposal);
+    }
+    await ref.read(assistantRefreshPanelsProvider)();
+  }
+
+  Future<void> _runFileOperation(
+    AssistantProposalItem item,
+    FileOperationProposal proposal,
+  ) async {
     final executor = AssistantExecutor(
       ref.read(fileOperationsServiceProvider.notifier),
     );
     try {
-      final result = await executor.run(item.proposal);
+      final result = await executor.run(proposal);
       final failed = result != null && result.state != TransferState.completed;
       _replace(
         item.copyWith(
@@ -268,8 +325,62 @@ class AssistantController extends Notifier<AssistantState> {
         item.copyWith(status: ProposalStatus.failed, error: error.message),
       );
     }
-    await ref.read(assistantRefreshPanelsProvider)();
   }
+
+  Future<void> _runSyncJob(
+    AssistantProposalItem item,
+    SyncJobProposal proposal,
+  ) async {
+    final jobs = ref.read(assistantSyncJobsProvider);
+    try {
+      switch (proposal) {
+        case SaveSyncJobProposal():
+          await jobs.save(
+            name: proposal.name,
+            sourceProvider: proposal.sourceProvider,
+            sourcePath: proposal.sourcePath,
+            destinationProvider: proposal.destinationProvider,
+            destinationPath: proposal.destinationPath,
+            schedule: proposal.schedule,
+          );
+          _replace(item.copyWith(status: ProposalStatus.done));
+        case RunSyncJobProposal(:final job):
+          final report = await jobs.run(job);
+          final ok = report.outcome == SyncRunOutcome.success;
+          _replace(
+            item.copyWith(
+              status: ok ? ProposalStatus.done : ProposalStatus.failed,
+              error: ok ? null : report.outcome.name,
+            ),
+          );
+          _add(AssistantReportItem(_nextId++, report, jobName: job.name));
+      }
+    } on Exception catch (error) {
+      // Name taken meanwhile, schedule refused by the system, job already
+      // running, destination busy: the card says what happened.
+      debugPrint('ASSISTANT JOB FAILED: $error');
+      _replace(
+        item.copyWith(
+          status: ProposalStatus.failed,
+          error: redactSecrets(error.toString()),
+        ),
+      );
+    } on StateError catch (error) {
+      debugPrint('ASSISTANT JOB FAILED: $error');
+      _replace(
+        item.copyWith(
+          status: ProposalStatus.failed,
+          error: redactSecrets(error.message),
+        ),
+      );
+    }
+  }
+
+  /// Puts [text] in the question field, for the user to finish and send.
+  void suggest(String text) => state = state.copyWith(draft: text, open: true);
+
+  /// The question field took the draft.
+  void draftTaken() => state = state.copyWith(clearDraft: true);
 
   void decline(int id) {
     final item = _proposal(id);

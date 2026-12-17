@@ -2053,6 +2053,185 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What does this error mean?'**
   String get assistantExplainCaption;
+
+  /// No description provided for @assistantRefusalInvalidSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'I could not use this time: {detail}. Could you give the time as HH:MM and the day or date clearly?'**
+  String assistantRefusalInvalidSchedule(String detail);
+
+  /// No description provided for @assistantRefusalJobNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved job has this name: {detail}'**
+  String assistantRefusalJobNotFound(String detail);
+
+  /// No description provided for @assistantRefusalJobNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'A saved job already has this name: {detail}'**
+  String assistantRefusalJobNameTaken(String detail);
+
+  /// No description provided for @assistantRefusalSameFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'The destination is the source folder or inside it: {detail}'**
+  String assistantRefusalSameFolder(String detail);
+
+  /// No description provided for @assistantProposalSaveJob.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a job'**
+  String get assistantProposalSaveJob;
+
+  /// No description provided for @assistantProposalRunJob.
+  ///
+  /// In en, this message translates to:
+  /// **'Run a saved job'**
+  String get assistantProposalRunJob;
+
+  /// No description provided for @assistantFieldName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get assistantFieldName;
+
+  /// No description provided for @assistantFieldSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'When'**
+  String get assistantFieldSchedule;
+
+  /// No description provided for @assistantScheduleManual.
+  ///
+  /// In en, this message translates to:
+  /// **'By hand, when you run it'**
+  String get assistantScheduleManual;
+
+  /// No description provided for @assistantScheduleDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Every day at {time}'**
+  String assistantScheduleDaily(String time);
+
+  /// No description provided for @assistantScheduleWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {days} at {time}'**
+  String assistantScheduleWeekly(String days, String time);
+
+  /// No description provided for @assistantScheduleOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Once, {date}'**
+  String assistantScheduleOnce(String date);
+
+  /// No description provided for @assistantSaveJobNote.
+  ///
+  /// In en, this message translates to:
+  /// **'New and changed files are copied to the destination; nothing is deleted there. A scheduled job also runs while the app is closed.'**
+  String get assistantSaveJobNote;
+
+  /// No description provided for @assistantJobsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved jobs'**
+  String get assistantJobsTitle;
+
+  /// No description provided for @assistantJobsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no saved jobs yet.'**
+  String get assistantJobsEmpty;
+
+  /// No description provided for @assistantJobNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next run: {date}'**
+  String assistantJobNext(String date);
+
+  /// No description provided for @assistantJobLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last run: {date}, {outcome}'**
+  String assistantJobLast(String date, String outcome);
+
+  /// No description provided for @assistantReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report: {name}'**
+  String assistantReportTitle(String name);
+
+  /// No description provided for @assistantReportNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This job has not run yet.'**
+  String get assistantReportNone;
+
+  /// No description provided for @assistantReportNoneAny.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved job has run yet.'**
+  String get assistantReportNoneAny;
+
+  /// No description provided for @assistantOutcomeSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'completed'**
+  String get assistantOutcomeSuccess;
+
+  /// No description provided for @assistantOutcomePartial.
+  ///
+  /// In en, this message translates to:
+  /// **'completed with errors'**
+  String get assistantOutcomePartial;
+
+  /// No description provided for @assistantOutcomeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'failed'**
+  String get assistantOutcomeFailed;
+
+  /// No description provided for @assistantOutcomeCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'cancelled'**
+  String get assistantOutcomeCancelled;
+
+  /// No description provided for @assistantReportCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{scanned} files checked, {created} new, {updated} updated, {failed} failed'**
+  String assistantReportCounts(
+    String scanned,
+    String created,
+    String updated,
+    String failed,
+  );
+
+  /// No description provided for @assistantReportTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} copied in {duration}'**
+  String assistantReportTransfer(String size, String duration);
+
+  /// No description provided for @assistantReportMoreFailures.
+  ///
+  /// In en, this message translates to:
+  /// **'and {count} more'**
+  String assistantReportMoreFailures(String count);
+
+  /// No description provided for @assistantMakeJob.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a job'**
+  String get assistantMakeJob;
+
+  /// No description provided for @assistantMakeJobDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a saved job that synchronizes {source} into {destination} every day at 02:00'**
+  String assistantMakeJobDraft(String source, String destination);
 }
 
 class _AppLocalizationsDelegate

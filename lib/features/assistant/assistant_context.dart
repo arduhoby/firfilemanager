@@ -1,4 +1,5 @@
 import '../../core/storage/storage_provider.dart';
+import '../file_operations/sync_job_models.dart';
 
 /// A panel as the assistant sees it: the storage it shows and its folder.
 class AssistantPanel {
@@ -15,6 +16,8 @@ class AssistantContext {
     required this.active,
     required this.local,
     this.other,
+    this.syncJobs = const [],
+    this.syncReports = const [],
   });
 
   final AssistantPanel active;
@@ -22,4 +25,10 @@ class AssistantContext {
 
   /// This computer's file system, for "~" and the home folders.
   final StorageProvider local;
+
+  /// The saved synchronization jobs, for running and reporting on them.
+  final List<SyncJob> syncJobs;
+
+  /// Their run reports, newest first.
+  final List<SyncRunReport> syncReports;
 }
