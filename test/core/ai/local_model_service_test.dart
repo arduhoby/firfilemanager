@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fir_file_manager/core/ai/ai_models.dart';
@@ -157,5 +158,40 @@ void main() {
 
       expect(locator.locate(), isNull);
     });
+  });
+
+  test('a quit signal stops the server, then ends the app', () async {
+    final signals = StreamController<ProcessSignal>();
+    addTearDown(signals.close);
+    final events = <String>[];
+    final subscription = stopOnSignals(
+      () async => events.add('stop'),
+      signals.stream,
+      exitApp: (code) => events.add('exit $code'),
+    );
+    addTearDown(subscription.cancel);
+
+    signals.add(ProcessSignal.sigterm);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(events, ['stop', 'exit 143']);
+  });
+
+  test('a server that will not stop does not keep the app open', () async {
+    final signals = StreamController<ProcessSignal>();
+    addTearDown(signals.close);
+    final exits = <int>[];
+    final subscription = stopOnSignals(
+      () => Completer<void>().future,
+      signals.stream,
+      exitApp: exits.add,
+      timeout: const Duration(milliseconds: 20),
+    );
+    addTearDown(subscription.cancel);
+
+    signals.add(ProcessSignal.sighup);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    expect(exits, [129]);
   });
 }

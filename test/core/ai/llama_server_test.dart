@@ -53,20 +53,31 @@ void main() {
       expect(fake.argument('--host'), '127.0.0.1');
       expect(fake.argument('--model'), modelPath);
       expect(fake.starts.last, contains('--jinja'));
-      expect(fake.argument('--api-key'), matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(fake.apiKey, matches(RegExp(r'^[0-9a-f]{64}$')));
       expect(server.isRunning, isTrue);
+    },
+  );
+
+  test(
+    'the key is not on the command line, where any process could read it',
+    () async {
+      final server = await start();
+      addTearDown(server.stop);
+
+      expect(fake.starts.last, isNot(contains('--api-key')));
+      expect(fake.starts.last.join(' '), isNot(contains(fake.apiKey)));
     },
   );
 
   test('each start has a new key', () async {
     final first = await start();
-    final firstKey = fake.argument('--api-key');
+    final firstKey = fake.apiKey;
     await first.stop();
     await fake.close();
     final second = await start();
     addTearDown(second.stop);
 
-    expect(fake.argument('--api-key'), isNot(firstKey));
+    expect(fake.apiKey, isNot(firstKey));
   });
 
   test('the client sends the key and reads tool calls', () async {
@@ -132,7 +143,7 @@ void main() {
       expect(error!.code, AiErrorCode.startFailed);
       expect(error.message, contains('unknown architecture'));
       expect(error.message, contains('<key>'));
-      expect(error.message, isNot(contains(fake.argument('--api-key'))));
+      expect(error.message, isNot(contains(fake.apiKey)));
     },
   );
 

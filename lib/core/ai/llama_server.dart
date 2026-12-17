@@ -27,10 +27,17 @@ class LlamaServerConfig {
 }
 
 typedef ProcessStarter =
-    Future<Process> Function(String executable, List<String> arguments);
+    Future<Process> Function(
+      String executable,
+      List<String> arguments, {
+      Map<String, String>? environment,
+    });
 
-Future<Process> _startProcess(String executable, List<String> arguments) =>
-    Process.start(executable, arguments);
+Future<Process> _startProcess(
+  String executable,
+  List<String> arguments, {
+  Map<String, String>? environment,
+}) => Process.start(executable, arguments, environment: environment);
 
 /// A llama-server process that serves the local model to this app only.
 ///
@@ -93,8 +100,6 @@ class LlamaServer {
       '127.0.0.1',
       '--port',
       '$port',
-      '--api-key',
-      apiKey,
       '--ctx-size',
       '${config.contextSize}',
       '--n-gpu-layers',
@@ -112,7 +117,13 @@ class LlamaServer {
     );
     final Process process;
     try {
-      process = await starter(config.serverPath, arguments);
+      // The key goes in the environment: arguments are visible to every
+      // process on the computer (`ps`), the environment is not.
+      process = await starter(
+        config.serverPath,
+        arguments,
+        environment: {'LLAMA_API_KEY': apiKey},
+      );
     } on ProcessException catch (error) {
       throw AiException(
         AiErrorCode.serverMissing,

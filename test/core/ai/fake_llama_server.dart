@@ -62,6 +62,10 @@ class FakeLlamaServer {
   Map<String, Object?>? reply;
 
   final List<List<String>> starts = [];
+  final List<Map<String, String>?> environments = [];
+
+  /// The key the last start was given, through its environment.
+  String get apiKey => environments.last!['LLAMA_API_KEY']!;
   final List<Map<String, Object?>> chatBodies = [];
   final List<String?> chatAuthorizations = [];
   FakeLlamaProcess? process;
@@ -79,12 +83,17 @@ class FakeLlamaServer {
     return arguments[arguments.indexOf(name) + 1];
   }
 
-  Future<Process> start(String executable, List<String> arguments) async {
+  Future<Process> start(
+    String executable,
+    List<String> arguments, {
+    Map<String, String>? environment,
+  }) async {
     starts.add(arguments);
+    environments.add(environment);
     final fake = FakeLlamaProcess(_nextPid++);
     process = fake;
     final port = int.parse(arguments[arguments.indexOf('--port') + 1]);
-    final key = arguments[arguments.indexOf('--api-key') + 1];
+    final key = environment?['LLAMA_API_KEY'] ?? '';
     fake.printErr('main: server is listening, api key $key');
     if (crashWhileLoading) {
       fake.printErr('error loading model: unknown architecture');

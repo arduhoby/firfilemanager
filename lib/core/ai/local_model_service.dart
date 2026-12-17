@@ -187,9 +187,38 @@ LocalModelService localModelService(Ref ref) {
       return AppExitResponse.exit;
     },
   );
+  // `kill` and a logout end the app with a signal, which skips the exit
+  // request above; the server is stopped on those too.
+  final signals = Platform.isWindows
+      ? const <StreamSubscription<ProcessSignal>>[]
+      : [
+          for (final signal in [ProcessSignal.sigterm, ProcessSignal.sighup])
+            stopOnSignals(service.stop, signal.watch()),
+        ];
   ref.onDispose(() {
     lifecycle.dispose();
+    for (final subscription in signals) {
+      unawaited(subscription.cancel());
+    }
     unawaited(service.stop());
   });
   return service;
 }
+
+/// Stops the server when one of [signals] arrives, then ends the app as
+/// the signal would have.
+StreamSubscription<ProcessSignal> stopOnSignals(
+  Future<void> Function() stop,
+  Stream<ProcessSignal> signals, {
+  void Function(int code) exitApp = exit,
+  Duration timeout = const Duration(seconds: 5),
+}) => signals.listen((signal) async {
+  try {
+    await stop().timeout(timeout);
+  } on TimeoutException {
+    debugPrint('AI SERVER STOP TIMED OUT on ${signal.name}');
+  } finally {
+    // 128 + the signal number, as a shell reports a killed program.
+    exitApp(128 + (signal == ProcessSignal.sighup ? 1 : 15));
+  }
+});
