@@ -1410,4 +1410,97 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantValueSystemLanguage => 'Sistem dili';
+
+  @override
+  String get assistantRefusalEmptySearch =>
+      'Ne arayayım? Bir ad, tür (fotoğraf, video, belge…), boyut ya da tarih söyle.';
+
+  @override
+  String get assistantSearchTitle => 'Dosya arama';
+
+  @override
+  String get assistantAnalysisTitle => 'Disk analizi';
+
+  @override
+  String assistantTaskScanned(String count) {
+    return '$count dosya tarandı';
+  }
+
+  @override
+  String get assistantTaskStop => 'Durdur';
+
+  @override
+  String assistantSearchFound(String count) {
+    return '$count dosya bulundu';
+  }
+
+  @override
+  String get assistantSearchNone => 'Eşleşen dosya yok.';
+
+  @override
+  String assistantSearchShowing(String count) {
+    return 'En yeni $count tanesi gösteriliyor.';
+  }
+
+  @override
+  String get assistantRevealHint => 'Klasörünü açmak için bir dosyaya tıkla.';
+
+  @override
+  String assistantGapUnreadable(String count) {
+    return '$count öğe okunamadı ve atlandı.';
+  }
+
+  @override
+  String get assistantGapLimit =>
+      'Klasörde çok fazla öğe var; yalnızca bir kısmı tarandı.';
+
+  @override
+  String get assistantGapStopped => 'Durduruldu; o ana kadar bulunanlar bu.';
+
+  @override
+  String assistantTaskFailed(String error) {
+    return 'Tamamlanamadı: $error';
+  }
+
+  @override
+  String assistantAnalysisTotal(String size, String count) {
+    return '$count dosyada $size';
+  }
+
+  @override
+  String assistantAnalysisDisk(String free, String total) {
+    return 'Disk: $total alanın $free kadarı boş';
+  }
+
+  @override
+  String get assistantAnalysisBiggest => 'En büyük öğeler';
+
+  @override
+  String get assistantAnalysisLargestFiles => 'En büyük dosyalar';
+
+  @override
+  String get assistantAnalysisKinds => 'Türe göre';
+
+  @override
+  String assistantAnalysisHidden(String size) {
+    return 'Gizli dosyalar: $size';
+  }
+
+  @override
+  String get assistantKindImage => 'Fotoğraflar';
+
+  @override
+  String get assistantKindVideo => 'Videolar';
+
+  @override
+  String get assistantKindAudio => 'Ses';
+
+  @override
+  String get assistantKindDocument => 'Belgeler';
+
+  @override
+  String get assistantKindArchive => 'Arşivler';
+
+  @override
+  String get assistantKindOther => 'Diğer';
 }

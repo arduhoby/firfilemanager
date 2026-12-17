@@ -2538,6 +2538,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'System language'**
   String get assistantValueSystemLanguage;
+
+  /// No description provided for @assistantRefusalEmptySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'What should I look for? Give a name, a kind (photo, video, document…), a size or a date.'**
+  String get assistantRefusalEmptySearch;
+
+  /// No description provided for @assistantSearchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'File search'**
+  String get assistantSearchTitle;
+
+  /// No description provided for @assistantAnalysisTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk analysis'**
+  String get assistantAnalysisTitle;
+
+  /// No description provided for @assistantTaskScanned.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} files checked'**
+  String assistantTaskScanned(String count);
+
+  /// No description provided for @assistantTaskStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get assistantTaskStop;
+
+  /// No description provided for @assistantSearchFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} files found'**
+  String assistantSearchFound(String count);
+
+  /// No description provided for @assistantSearchNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No file matches.'**
+  String get assistantSearchNone;
+
+  /// No description provided for @assistantSearchShowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the newest {count}.'**
+  String assistantSearchShowing(String count);
+
+  /// No description provided for @assistantRevealHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click a file to open its folder.'**
+  String get assistantRevealHint;
+
+  /// No description provided for @assistantGapUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items could not be read and were skipped.'**
+  String assistantGapUnreadable(String count);
+
+  /// No description provided for @assistantGapLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'The folder holds too many items; only part was checked.'**
+  String get assistantGapLimit;
+
+  /// No description provided for @assistantGapStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped; this is what was found until then.'**
+  String get assistantGapStopped;
+
+  /// No description provided for @assistantTaskFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not finish: {error}'**
+  String assistantTaskFailed(String error);
+
+  /// No description provided for @assistantAnalysisTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} in {count} files'**
+  String assistantAnalysisTotal(String size, String count);
+
+  /// No description provided for @assistantAnalysisDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk: {free} free of {total}'**
+  String assistantAnalysisDisk(String free, String total);
+
+  /// No description provided for @assistantAnalysisBiggest.
+  ///
+  /// In en, this message translates to:
+  /// **'Biggest items'**
+  String get assistantAnalysisBiggest;
+
+  /// No description provided for @assistantAnalysisLargestFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest files'**
+  String get assistantAnalysisLargestFiles;
+
+  /// No description provided for @assistantAnalysisKinds.
+  ///
+  /// In en, this message translates to:
+  /// **'By kind'**
+  String get assistantAnalysisKinds;
+
+  /// No description provided for @assistantAnalysisHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden files: {size}'**
+  String assistantAnalysisHidden(String size);
+
+  /// No description provided for @assistantKindImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get assistantKindImage;
+
+  /// No description provided for @assistantKindVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos'**
+  String get assistantKindVideo;
+
+  /// No description provided for @assistantKindAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get assistantKindAudio;
+
+  /// No description provided for @assistantKindDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get assistantKindDocument;
+
+  /// No description provided for @assistantKindArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archives'**
+  String get assistantKindArchive;
+
+  /// No description provided for @assistantKindOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get assistantKindOther;
 }
 
 class _AppLocalizationsDelegate

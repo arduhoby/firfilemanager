@@ -16,6 +16,7 @@ import 'assistant_connection_cards.dart';
 import 'assistant_job_cards.dart';
 import 'assistant_planner.dart';
 import 'assistant_settings_text.dart';
+import 'assistant_task_cards.dart';
 import 'model_setup_controller.dart';
 import 'model_setup_tile.dart';
 
@@ -193,6 +194,7 @@ class _Conversation extends ConsumerWidget {
             AssistantScanResultItem(:final services) => AssistantScanResultCard(
               services: services,
             ),
+            AssistantTaskItem() => AssistantTaskCard(item: item),
           },
         );
       },
@@ -269,6 +271,7 @@ String refusalText(gen.AppLocalizations l10n, AssistantRefusal refusal) {
       l10n.assistantRefusalInvalidSettingValue(detail),
     AssistantRefusalReason.settingUnchanged =>
       l10n.assistantRefusalSettingUnchanged(detail),
+    AssistantRefusalReason.emptySearch => l10n.assistantRefusalEmptySearch,
   };
 }
 

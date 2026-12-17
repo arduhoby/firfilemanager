@@ -329,4 +329,39 @@ void main() {
       expect(find.textContaining('Bağlantı kaydedildi'), findsOneWidget);
     },
   );
+
+  testWidgets('a disk analysis shows its biggest items in the panel', (
+    tester,
+  ) async {
+    File(
+      '${home.path}/Documents/buyuk.bin',
+    ).writeAsBytesSync(List.filled(4096, 0));
+    model.replies.add(
+      const AiReply(
+        text: '',
+        toolCalls: [AiToolCall(id: 'c', name: 'analyze_disk', arguments: {})],
+      ),
+    );
+    await pumpPanel(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-question')),
+      'yerim neyle dolu',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    for (
+      var i = 0;
+      i < 50 && find.text('En büyük öğeler').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text('Disk analizi'), findsOneWidget);
+    expect(find.text('En büyük öğeler'), findsOneWidget);
+    expect(find.text('Documents'), findsOneWidget);
+    expect(find.text('buyuk.bin'), findsOneWidget);
+  });
 }

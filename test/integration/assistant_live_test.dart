@@ -14,6 +14,7 @@ import 'package:fir_file_manager/features/assistant/assistant_executor.dart';
 import 'package:fir_file_manager/features/assistant/assistant_planner.dart';
 import 'package:fir_file_manager/core/storage/models/connection_profile.dart';
 import 'package:fir_file_manager/features/assistant/assistant_tools.dart';
+import 'package:fir_file_manager/features/assistant/assistant_file_search.dart';
 import 'package:fir_file_manager/features/assistant/assistant_settings.dart';
 import 'package:fir_file_manager/core/theme/app_theme.dart';
 import 'package:fir_file_manager/features/file_operations/sync_job_models.dart';
@@ -61,7 +62,7 @@ void main() {
         final reply = await service.chat([
           const AiMessage.system(AssistantTools.systemPrompt),
           AiMessage.user(request),
-        ], tools: AssistantTools.all);
+        ], tools: AssistantTools.forQuestion(request));
         // ignore: avoid_print
         print(
           'LIVE "$request" -> ${[for (final c in reply.toolCalls) '${c.name} ${c.arguments}']} ${reply.text}',
@@ -199,7 +200,7 @@ void main() {
         final reply = await service.chat([
           AiMessage.system(AssistantTools.systemPromptFor(now)),
           AiMessage.user(request),
-        ], tools: AssistantTools.all);
+        ], tools: AssistantTools.forQuestion(request));
         // ignore: avoid_print
         print(
           'LIVE ${watch.elapsedMilliseconds} ms "$request" -> '
@@ -276,7 +277,7 @@ void main() {
         final reply = await service.chat([
           AiMessage.system(AssistantTools.systemPromptFor(now)),
           AiMessage.user(request),
-        ], tools: AssistantTools.all);
+        ], tools: AssistantTools.forQuestion(request));
         // ignore: avoid_print
         print(
           'LIVE ${watch.elapsedMilliseconds} ms "$request" -> '
@@ -419,7 +420,7 @@ void main() {
         final reply = await service.chat([
           AiMessage.system(AssistantTools.systemPromptFor(now)),
           AiMessage.user(request),
-        ], tools: AssistantTools.all);
+        ], tools: AssistantTools.forQuestion(request));
         final plan = reply.toolCalls.isEmpty
             ? null
             : await AssistantPlanner(
@@ -449,6 +450,77 @@ void main() {
       );
       expect(sort?.value, 'date');
       expect(english?.value, 'en');
+    },
+    skip: Platform.environment['FIR_AI_MODEL'] == null
+        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
+        : false,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'Turkish search and analysis requests become checked tasks',
+    () async {
+      final home = Directory.systemTemp.createTempSync('fir-assistant-find-');
+      addTearDown(() => home.deleteSync(recursive: true));
+      for (final folder in ['Documents', 'Pictures', 'Downloads']) {
+        Directory('${home.path}/$folder').createSync();
+      }
+      final local = LocalProvider(homePathOverride: home.path);
+      final context = AssistantContext(
+        active: AssistantPanel(provider: local, path: home.path),
+        local: local,
+      );
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
+      addTearDown(service.stop);
+      final now = DateTime(2026, 12, 17, 15);
+
+      Future<AssistantPlan?> ask(String request) async {
+        final watch = Stopwatch()..start();
+        final reply = await service.chat([
+          AiMessage.system(AssistantTools.systemPromptFor(now)),
+          AiMessage.user(request),
+        ], tools: AssistantTools.forQuestion(request));
+        final plan = reply.toolCalls.isEmpty
+            ? null
+            : await AssistantPlanner(
+                context,
+                now: () => now,
+              ).plan(reply.toolCalls.first);
+        // ignore: avoid_print
+        print(
+          'LIVE ${watch.elapsedMilliseconds} ms "$request" -> '
+          '${[for (final c in reply.toolCalls) '${c.name} ${c.arguments}']} '
+          '$plan ${reply.text}',
+        );
+        return plan;
+      }
+
+      final pdf = await ask('Belgeler klasöründeki PDF dosyalarını bul');
+      final big = await ask(
+        'İndirilenler de 500 MB tan büyük dosyalar hangileri',
+      );
+      final week = await ask('Geçen hafta değiştirdiğim fotoğrafları bul');
+      final named = await ask('adında fatura geçen dosyaları ara');
+      final disk = await ask('Diskimde yer kalmadı, ne kaplıyor bak');
+      final folder = await ask('Resimler klasörü neden bu kadar büyük');
+
+      final first = pdf! as FileSearchTask;
+      expect(first.root, '${home.path}/Documents');
+      expect(first.query.name?.toLowerCase(), contains('pdf'));
+      final second = big! as FileSearchTask;
+      expect(second.root, '${home.path}/Downloads');
+      expect(second.query.minBytes, 500 * 1024 * 1024);
+      final third = week! as FileSearchTask;
+      expect(third.query.kind, FileKind.image);
+      expect(third.query.modifiedAfter, now.subtract(const Duration(days: 7)));
+      expect(
+        (named! as FileSearchTask).query.name?.toLowerCase(),
+        contains('fatura'),
+      );
+      expect(disk, isA<DiskAnalysisTask>());
+      expect((folder! as DiskAnalysisTask).root, '${home.path}/Pictures');
     },
     skip: Platform.environment['FIR_AI_MODEL'] == null
         ? 'FIR_AI_MODEL is not set; the live model test is opt-in'

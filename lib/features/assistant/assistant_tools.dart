@@ -18,6 +18,8 @@ abstract final class AssistantTools {
   static const listConnections = 'list_connections';
   static const scanNetwork = 'scan_network';
   static const changeSetting = 'change_setting';
+  static const findFiles = 'find_files';
+  static const analyzeDisk = 'analyze_disk';
 
   static const _stringList = {
     'type': 'array',
@@ -222,6 +224,66 @@ abstract final class AssistantTools {
       },
     ),
     AiToolSpec(
+      name: findFiles,
+      description:
+          'Kullanıcı dosya bulmak isterse, bir klasörde ve alt klasörlerinde '
+          'dosya arar. Bir klasörün var olduğunu denetlemek için kullanma. '
+          'Bir uzantı söylenirse (PDF, ZIP, MP3, DOCX) name olarak *.pdf gibi '
+          'desen ver. Yalnızca istenen '
+          'koşulları ver; en az biri gerekir. Tarihleri bugüne göre gün '
+          'sayısına çevir (geçen hafta: 7, geçen ay: 30).',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'folder': {
+            'type': 'string',
+            'description': 'Aranacak klasör; verilmezse açık klasör.',
+          },
+          'name': {
+            'type': 'string',
+            'description':
+                'Adın bir parçası veya desen. Belirli bir uzantı istenirse '
+                '(PDF, ZIP, MP3) *.pdf gibi desen ver, kind verme.',
+          },
+          'kind': {
+            'type': 'string',
+            'enum': ['image', 'video', 'audio', 'document', 'archive'],
+            'description':
+                'image: fotoğraf/resim, video, audio: müzik/ses, document: '
+                'her tür belge, archive: her tür arşiv. Yalnızca genel tür '
+                'istenince kullan.',
+          },
+          'min_size_mb': {'type': 'number'},
+          'max_size_mb': {'type': 'number'},
+          'modified_within_days': {
+            'type': 'number',
+            'description': 'Son bu kadar günde değişenler.',
+          },
+          'older_than_days': {
+            'type': 'number',
+            'description': 'Bu kadar günden eski olanlar.',
+          },
+        },
+      },
+    ),
+    AiToolSpec(
+      name: analyzeDisk,
+      description:
+          'Yalnızca kullanıcı yer, boyut veya disk doluluğunu sorarsa: bir '
+          'klasörün neyle dolduğunu çıkarır (toplam boyut, en büyük klasör ve '
+          'dosyalar, türlere göre dağılım, boş yer). Yedekleme, kopyalama '
+          'veya bir klasörün var olduğunu denetlemek için kullanma.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'folder': {
+            'type': 'string',
+            'description': 'İncelenecek klasör; verilmezse açık klasör.',
+          },
+        },
+      },
+    ),
+    AiToolSpec(
       name: scanNetwork,
       description:
           'Yerel ağda dosya sunucularını (FTP, SFTP, WebDAV, SMB) arar; '
@@ -255,8 +317,84 @@ abstract final class AssistantTools {
       'Drive, OneDrive ve Dropbox için yalnızca type yeter. Adres '
       'bilinmiyorsa scan_network çağır. Tema, dil, yazı boyutu, sıralama '
       'veya gizli dosyalar gibi bir ayar istenirse change_setting çağır. '
+      'Dosya bulmak için find_files, yerin neyle dolduğunu görmek için '
+      'analyze_disk çağır. '
       'Soru, hata açıklaması veya sohbet '
       'için araç çağırma, cevap yaz.';
+
+  /// Tools that change files; offered with every question.
+  static const _fileTools = {copy, move, rename, createFolder};
+
+  /// The other tools in groups, each with the words that call for it.
+  /// Words are matched folded (ı→i, ş→s …) at the start of a word.
+  static final _groups = <(Set<String>, RegExp)>[
+    (
+      {saveJob, runJob, listJobs, showReport},
+      RegExp(
+        r'\b(yedek|esitle|senkron|sync|her (gun|gece|hafta|sabah|aksam|ay)|'
+        r'gunluk|haftalik|zamanla|kayitli is|islerim|rapor|tekrarla|otomatik|'
+        r'bir kez|yarin)',
+      ),
+    ),
+    (
+      {prepareConnection, listConnections, scanNetwork},
+      RegExp(
+        r'\b(bagla|baglan|sunucu|server|nas\b|smb|ftp|sftp|ssh|webdav|dav\b|'
+        r'nextcloud|owncloud|google drive|drive|dropbox|onedrive|paylasim|'
+        r'ag\b|agda|agdaki|ip\b|adres)',
+      ),
+    ),
+    (
+      {changeSetting},
+      RegExp(
+        r'\b(tema|koyu|karanlik|aydinlik|dil\b|dili|ingilizce|turkce|'
+        r'english|yazi|font|punto|sirala|siralama|gizli|ses|tek panel|'
+        r'ayar|surucu dugme|parca boyut)',
+      ),
+    ),
+    (
+      {findFiles},
+      RegExp(r'\b(bul|ara\b|ara[mny]|nerede|hangi|listele|goster|var mi)'),
+    ),
+    (
+      {analyzeDisk},
+      RegExp(
+        r'\b(yer\b|yer kal|disk|kapl|boyut|buyuk|dolu|doldu|alan\b|'
+        r'neyle|ne kadar)',
+      ),
+    ),
+  ];
+
+  static String _fold(String text) => text
+      .replaceAll('I', 'ı')
+      .replaceAll('İ', 'i')
+      .toLowerCase()
+      .replaceAll('ı', 'i')
+      .replaceAll('ş', 's')
+      .replaceAll('ğ', 'g')
+      .replaceAll('ü', 'u')
+      .replaceAll('ö', 'o')
+      .replaceAll('ç', 'c');
+
+  /// The tools for [question]: the file tools and the groups its words call
+  /// for, or every tool when no group fits. A small model chooses better
+  /// from fewer tools.
+  static List<AiToolSpec> forQuestion(String question) {
+    final text = _fold(question);
+    final names = {..._fileTools};
+    var matched = false;
+    for (final (group, words) in _groups) {
+      if (words.hasMatch(text)) {
+        names.addAll(group);
+        matched = true;
+      }
+    }
+    if (!matched) return all;
+    return [
+      for (final tool in all)
+        if (names.contains(tool.name)) tool,
+    ];
+  }
 
   /// The system prompt with today's date, so "yarın" and "cuma" resolve.
   static String systemPromptFor(DateTime now) {

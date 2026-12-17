@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +22,7 @@ import '../shell_adaptive/panel_storage_provider.dart';
 import 'assistant_context.dart';
 import 'assistant_error_report.dart';
 import 'assistant_executor.dart';
+import 'assistant_file_search.dart';
 import 'assistant_planner.dart';
 import 'assistant_settings.dart';
 import 'assistant_sync_jobs.dart';
@@ -121,6 +123,44 @@ class AssistantProposalItem extends AssistantItem {
       );
 }
 
+enum TaskStatus { running, done, cancelled, failed }
+
+/// A search or disk analysis: running with its progress, then its result.
+class AssistantTaskItem extends AssistantItem {
+  const AssistantTaskItem(
+    super.id,
+    this.task, {
+    this.status = TaskStatus.running,
+    this.progress,
+    this.search,
+    this.analysis,
+    this.error,
+  });
+
+  final AssistantTask task;
+  final TaskStatus status;
+  final ScanProgress? progress;
+  final FileSearchResult? search;
+  final DiskAnalysis? analysis;
+  final String? error;
+
+  AssistantTaskItem copyWith({
+    TaskStatus? status,
+    ScanProgress? progress,
+    FileSearchResult? search,
+    DiskAnalysis? analysis,
+    String? error,
+  }) => AssistantTaskItem(
+    id,
+    task,
+    status: status ?? this.status,
+    progress: progress ?? this.progress,
+    search: search ?? this.search,
+    analysis: analysis ?? this.analysis,
+    error: error ?? this.error,
+  );
+}
+
 @immutable
 class AssistantState {
   const AssistantState({
@@ -208,6 +248,24 @@ final assistantNetworkScanProvider =
       (ref) => ref.read(networkScannerProvider.notifier).scanNetwork,
     );
 
+/// Searches and measures folders. Tests replace it.
+final assistantFileSearchProvider = Provider<FileSearch>(
+  (ref) => const FileSearch(),
+);
+
+/// Opens [folder] of [provider] in the active panel. Tests replace it.
+final assistantRevealProvider =
+    Provider<Future<void> Function(StorageProvider provider, String folder)>(
+      (ref) =>
+          (provider, folder) => ref
+              .read(panelControllerProvider.notifier)
+              .navigate(
+                ref.read(activePanelProvider),
+                folder,
+                providerId: provider.profile?.id ?? 'local',
+              ),
+    );
+
 /// Shows the result of an operation in the panels. Tests replace it.
 final assistantRefreshPanelsProvider = Provider<Future<void> Function()>((ref) {
   return () async {
@@ -246,7 +304,87 @@ class AssistantController extends Notifier<AssistantState> {
 
   void close() => state = state.copyWith(open: false);
 
-  void clear() => state = state.copyWith(items: const []);
+  void clear() {
+    stopAllTasks();
+    state = state.copyWith(items: const []);
+  }
+
+  final Map<int, CancelToken> _tasks = {};
+
+  /// Stops search or analysis [id]; what it found so far is kept.
+  void stopTask(int id) => _tasks[id]?.cancel();
+
+  void stopAllTasks() {
+    for (final token in _tasks.values) {
+      token.cancel();
+    }
+  }
+
+  Future<void> _runTask(AssistantTaskItem item) async {
+    final cancel = CancelToken();
+    _tasks[item.id] = cancel;
+    final search = ref.read(assistantFileSearchProvider);
+    var current = item;
+    void update(AssistantTaskItem next) {
+      current = next;
+      // The item may have been cleared away meanwhile.
+      if (state.items.any((existing) => existing.id == next.id)) {
+        _replace(next);
+      }
+    }
+
+    void progress(ScanProgress progress) {
+      if (current.status == TaskStatus.running) {
+        update(current.copyWith(progress: progress));
+      }
+    }
+
+    try {
+      switch (item.task) {
+        case FileSearchTask(:final provider, :final root, :final query):
+          final result = await search.search(
+            provider,
+            root,
+            query,
+            cancel: cancel,
+            onProgress: progress,
+          );
+          update(
+            current.copyWith(
+              status: result.gaps.cancelled
+                  ? TaskStatus.cancelled
+                  : TaskStatus.done,
+              search: result,
+            ),
+          );
+        case DiskAnalysisTask(:final provider, :final root):
+          final result = await search.analyze(
+            provider,
+            root,
+            cancel: cancel,
+            onProgress: progress,
+          );
+          update(
+            current.copyWith(
+              status: result.gaps.cancelled
+                  ? TaskStatus.cancelled
+                  : TaskStatus.done,
+              analysis: result,
+            ),
+          );
+      }
+    } on StorageException catch (error) {
+      debugPrint('ASSISTANT TASK FAILED: ${error.code}: ${error.message}');
+      update(
+        current.copyWith(
+          status: TaskStatus.failed,
+          error: redactSecrets(error.message),
+        ),
+      );
+    } finally {
+      _tasks.remove(item.id);
+    }
+  }
 
   Future<void> send(String text) async {
     final question = redactSecrets(text.trim());
@@ -255,7 +393,7 @@ class AssistantController extends Notifier<AssistantState> {
       shown: question,
       question: question,
       system: AssistantTools.systemPromptFor(DateTime.now()),
-      tools: AssistantTools.all,
+      tools: AssistantTools.forQuestion(question),
     );
   }
 
@@ -348,6 +486,7 @@ class AssistantController extends Notifier<AssistantState> {
   static const readRounds = 1;
 
   void _showPlan(AssistantPlan plan) => _add(switch (plan) {
+    AssistantTask() => _startTask(plan),
     AssistantProposal() => AssistantProposalItem(_nextId++, plan),
     AssistantRefusal() => AssistantRefusalItem(_nextId++, plan),
     SyncJobListInfo(:final jobs) => AssistantJobListItem(_nextId++, jobs),
@@ -512,6 +651,13 @@ class AssistantController extends Notifier<AssistantState> {
     return messages.length > keep
         ? messages.sublist(messages.length - keep)
         : messages;
+  }
+
+  AssistantTaskItem _startTask(AssistantTask task) {
+    final item = AssistantTaskItem(_nextId++, task);
+    // The caller adds the item first; the run then updates it in place.
+    scheduleMicrotask(() => unawaited(_runTask(item)));
+    return item;
   }
 
   AssistantProposalItem? _proposal(int id) {

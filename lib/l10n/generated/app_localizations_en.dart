@@ -1411,4 +1411,98 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantValueSystemLanguage => 'System language';
+
+  @override
+  String get assistantRefusalEmptySearch =>
+      'What should I look for? Give a name, a kind (photo, video, document…), a size or a date.';
+
+  @override
+  String get assistantSearchTitle => 'File search';
+
+  @override
+  String get assistantAnalysisTitle => 'Disk analysis';
+
+  @override
+  String assistantTaskScanned(String count) {
+    return '$count files checked';
+  }
+
+  @override
+  String get assistantTaskStop => 'Stop';
+
+  @override
+  String assistantSearchFound(String count) {
+    return '$count files found';
+  }
+
+  @override
+  String get assistantSearchNone => 'No file matches.';
+
+  @override
+  String assistantSearchShowing(String count) {
+    return 'Showing the newest $count.';
+  }
+
+  @override
+  String get assistantRevealHint => 'Click a file to open its folder.';
+
+  @override
+  String assistantGapUnreadable(String count) {
+    return '$count items could not be read and were skipped.';
+  }
+
+  @override
+  String get assistantGapLimit =>
+      'The folder holds too many items; only part was checked.';
+
+  @override
+  String get assistantGapStopped =>
+      'Stopped; this is what was found until then.';
+
+  @override
+  String assistantTaskFailed(String error) {
+    return 'Could not finish: $error';
+  }
+
+  @override
+  String assistantAnalysisTotal(String size, String count) {
+    return '$size in $count files';
+  }
+
+  @override
+  String assistantAnalysisDisk(String free, String total) {
+    return 'Disk: $free free of $total';
+  }
+
+  @override
+  String get assistantAnalysisBiggest => 'Biggest items';
+
+  @override
+  String get assistantAnalysisLargestFiles => 'Largest files';
+
+  @override
+  String get assistantAnalysisKinds => 'By kind';
+
+  @override
+  String assistantAnalysisHidden(String size) {
+    return 'Hidden files: $size';
+  }
+
+  @override
+  String get assistantKindImage => 'Photos';
+
+  @override
+  String get assistantKindVideo => 'Videos';
+
+  @override
+  String get assistantKindAudio => 'Audio';
+
+  @override
+  String get assistantKindDocument => 'Documents';
+
+  @override
+  String get assistantKindArchive => 'Archives';
+
+  @override
+  String get assistantKindOther => 'Other';
 }

@@ -5,6 +5,7 @@ import '../../core/storage/storage_provider.dart';
 import '../file_operations/sync_job_models.dart';
 import 'assistant_connection.dart';
 import 'assistant_context.dart';
+import 'assistant_file_search.dart';
 import 'assistant_path_resolver.dart';
 import 'assistant_schedule.dart';
 import 'assistant_settings.dart';
@@ -59,6 +60,9 @@ enum AssistantRefusalReason {
 
   /// The setting already has this value.
   settingUnchanged,
+
+  /// A search with nothing to look for.
+  emptySearch,
 }
 
 class AssistantRefusal extends AssistantPlan {
@@ -181,6 +185,29 @@ class SettingProposal extends AssistantProposal {
   final SettingChange change;
 }
 
+/// Reading that takes a while (it walks a folder tree). It changes nothing,
+/// so it starts at once; the user can stop it.
+sealed class AssistantTask extends AssistantPlan {
+  const AssistantTask({required this.provider, required this.root});
+
+  final StorageProvider provider;
+  final String root;
+}
+
+class FileSearchTask extends AssistantTask {
+  const FileSearchTask({
+    required super.provider,
+    required super.root,
+    required this.query,
+  });
+
+  final FileQuery query;
+}
+
+class DiskAnalysisTask extends AssistantTask {
+  const DiskAnalysisTask({required super.provider, required super.root});
+}
+
 /// What the app can show at once: it reads, it changes nothing.
 sealed class AssistantInfo extends AssistantPlan {
   const AssistantInfo();
@@ -239,6 +266,8 @@ class AssistantPlanner {
       ),
       AssistantTools.scanNetwork => Future.value(const ScanNetworkProposal()),
       AssistantTools.changeSetting => Future.value(_changeSetting(arguments)),
+      AssistantTools.findFiles => _findFiles(arguments),
+      AssistantTools.analyzeDisk => _analyzeDisk(arguments),
       _ => AssistantRefusal(AssistantRefusalReason.unknownTool, call.name),
     };
   }
@@ -436,6 +465,51 @@ class AssistantPlanner {
     );
   }
 
+  /// The folder a search or analysis looks in: the one named, or the
+  /// active panel's.
+  Future<Object> _scope(Map<String, Object?> arguments) async {
+    final text = arguments['folder'];
+    if (text is! String || text.trim().isEmpty) {
+      return AssistantTaskScope(context.active.provider, context.active.path);
+    }
+    final refusal = _remoteRefusal(text);
+    if (refusal != null) return refusal;
+    final resolved = await _paths.existing(text);
+    if (resolved == null) {
+      return AssistantRefusal(AssistantRefusalReason.notFound, text);
+    }
+    if (resolved.entry?.isDirectory == false) {
+      return AssistantRefusal(AssistantRefusalReason.notAFolder, text);
+    }
+    return AssistantTaskScope(resolved.provider, resolved.path);
+  }
+
+  Future<AssistantPlan> _findFiles(Map<String, Object?> arguments) async {
+    final query = parseFileQuery(arguments, _now());
+    if (query.isEmpty) {
+      return const AssistantRefusal(AssistantRefusalReason.emptySearch);
+    }
+    return switch (await _scope(arguments)) {
+      final AssistantRefusal refusal => refusal,
+      AssistantTaskScope(:final provider, :final path) => FileSearchTask(
+        provider: provider,
+        root: path,
+        query: query,
+      ),
+      _ => const AssistantRefusal(AssistantRefusalReason.missingArgument),
+    };
+  }
+
+  Future<AssistantPlan> _analyzeDisk(Map<String, Object?> arguments) async =>
+      switch (await _scope(arguments)) {
+        final AssistantRefusal refusal => refusal,
+        AssistantTaskScope(:final provider, :final path) => DiskAnalysisTask(
+          provider: provider,
+          root: path,
+        ),
+        _ => const AssistantRefusal(AssistantRefusalReason.missingArgument),
+      };
+
   AssistantPlan _changeSetting(Map<String, Object?> arguments) {
     final settings = context.settings;
     if (settings == null) {
@@ -540,4 +614,59 @@ class AssistantPlanner {
       rethrow;
     }
   }
+}
+
+/// Where a search or analysis looks.
+class AssistantTaskScope {
+  const AssistantTaskScope(this.provider, this.path);
+
+  final StorageProvider provider;
+  final String path;
+}
+
+/// Reads `find_files`' conditions: name, kind, min_size_mb, max_size_mb,
+/// modified_within_days and older_than_days, against [now].
+FileQuery parseFileQuery(Map<String, Object?> arguments, DateTime now) {
+  String? text(String key) {
+    final value = arguments[key];
+    return value is String && value.trim().isNotEmpty ? value.trim() : null;
+  }
+
+  double? number(String key) {
+    final value = arguments[key];
+    final parsed = switch (value) {
+      final num number => number.toDouble(),
+      final String text => double.tryParse(text.trim().replaceAll(',', '.')),
+      _ => null,
+    };
+    return parsed != null && parsed >= 0 ? parsed : null;
+  }
+
+  int? megabytes(String key) {
+    final value = number(key);
+    return value == null ? null : (value * 1024 * 1024).round();
+  }
+
+  DateTime? daysAgo(String key) {
+    final value = number(key);
+    return value == null
+        ? null
+        : now.subtract(Duration(minutes: (value * 24 * 60).round()));
+  }
+
+  final kindText = text('kind');
+  final kind = kindText == null
+      ? null
+      : FileKind.values.where((kind) => kind.name == kindText).firstOrNull;
+  var name = text('name');
+  // "*" alone or "*.*" is no condition.
+  if (name != null && RegExp(r'^[*.?\s]*$').hasMatch(name)) name = null;
+  return FileQuery(
+    name: name,
+    kind: kind == FileKind.other ? null : kind,
+    minBytes: megabytes('min_size_mb'),
+    maxBytes: megabytes('max_size_mb'),
+    modifiedAfter: daysAgo('modified_within_days'),
+    modifiedBefore: daysAgo('older_than_days'),
+  );
 }
