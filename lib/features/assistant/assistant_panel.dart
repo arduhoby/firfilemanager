@@ -12,6 +12,7 @@ import '../../core/storage/storage_provider.dart';
 import '../../core/theme/fir_colors.dart';
 import '../../l10n/generated/app_localizations.dart' as gen;
 import 'assistant_controller.dart';
+import 'assistant_error_report.dart';
 import 'assistant_connection_cards.dart';
 import 'assistant_job_cards.dart';
 import 'assistant_package_cards.dart';
@@ -178,6 +179,11 @@ class _Conversation extends ConsumerWidget {
             AssistantRefusalItem(:final refusal) => _Notice(
               icon: Icons.info_outline,
               text: refusalText(l10n, refusal),
+              guidance: [
+                if (refusal.suggestions.isNotEmpty)
+                  l10n.assistantDidYouMean(refusal.suggestions.join(', ')),
+                ?refusalHint(l10n, refusal.reason),
+              ],
             ),
             AssistantErrorItem(:final code) => _Notice(
               icon: Icons.error_outline,
@@ -295,8 +301,50 @@ String refusalText(gen.AppLocalizations l10n, AssistantRefusal refusal) {
     AssistantRefusalReason.notAnArchive => l10n.assistantRefusalNotAnArchive(
       detail,
     ),
+    AssistantRefusalReason.cannotDelete => l10n.assistantRefusalCannotDelete,
+    AssistantRefusalReason.needsPassword => l10n.assistantRefusalNeedsPassword,
   };
 }
+
+/// What to do instead, where the reason's own text does not already say.
+String? refusalHint(
+  gen.AppLocalizations l10n,
+  AssistantRefusalReason reason,
+) => switch (reason) {
+  AssistantRefusalReason.unknownTool => l10n.assistantHintUnknownTool,
+  AssistantRefusalReason.missingArgument => l10n.assistantHintMissingArgument,
+  AssistantRefusalReason.notFound => l10n.assistantHintNotFound,
+  AssistantRefusalReason.notAFolder => l10n.assistantHintNotAFolder,
+  AssistantRefusalReason.mixedSources => l10n.assistantHintMixedSources,
+  AssistantRefusalReason.alreadyExists => l10n.assistantHintAlreadyExists,
+  AssistantRefusalReason.invalidName => l10n.assistantHintInvalidName,
+  AssistantRefusalReason.jobNotFound => l10n.assistantHintJobNotFound,
+  AssistantRefusalReason.jobNameTaken => l10n.assistantHintJobNameTaken,
+  AssistantRefusalReason.sameFolder => l10n.assistantHintSameFolder,
+  AssistantRefusalReason.invalidAddress => l10n.assistantHintInvalidAddress,
+  AssistantRefusalReason.connectionExists => l10n.assistantHintConnectionExists,
+  AssistantRefusalReason.invalidSettingValue =>
+    l10n.assistantHintInvalidSettingValue,
+  AssistantRefusalReason.packageNotFound => l10n.assistantHintPackageNotFound,
+  AssistantRefusalReason.appNotFound => l10n.assistantHintAppNotFound,
+  AssistantRefusalReason.archiveNotLocal => l10n.assistantHintArchiveNotLocal,
+  AssistantRefusalReason.nothingToArchive => l10n.assistantHintNothingToArchive,
+  AssistantRefusalReason.notAnArchive => l10n.assistantHintNotAnArchive,
+  AssistantRefusalReason.cannotDelete => l10n.assistantHintCannotDelete,
+  AssistantRefusalReason.needsPassword => l10n.assistantHintNeedsPassword,
+  // These reasons already say what to do.
+  AssistantRefusalReason.remoteNotSupported ||
+  AssistantRefusalReason.invalidSchedule ||
+  AssistantRefusalReason.unknownConnectionType ||
+  AssistantRefusalReason.invalidPort ||
+  AssistantRefusalReason.unknownSetting ||
+  AssistantRefusalReason.settingUnchanged ||
+  AssistantRefusalReason.emptySearch ||
+  AssistantRefusalReason.noPackageManager ||
+  AssistantRefusalReason.alreadyInstalled ||
+  AssistantRefusalReason.noMole ||
+  AssistantRefusalReason.appAmbiguous => null,
+};
 
 String errorText(gen.AppLocalizations l10n, AiErrorCode code) => switch (code) {
   AiErrorCode.modelMissing => l10n.assistantErrorModelMissing,
@@ -372,11 +420,19 @@ class _Bubble extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice({required this.icon, required this.text, this.error = false});
+  const _Notice({
+    required this.icon,
+    required this.text,
+    this.error = false,
+    this.guidance = const [],
+  });
 
   final IconData icon;
   final String text;
   final bool error;
+
+  /// What the user can do instead, one line each.
+  final List<String> guidance;
 
   @override
   Widget build(BuildContext context) {
@@ -390,9 +446,32 @@ class _Notice extends StatelessWidget {
         Icon(icon, size: 16, color: color),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            text,
-            style: theme.textTheme.bodySmall?.copyWith(color: color),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                text,
+                style: theme.textTheme.bodySmall?.copyWith(color: color),
+              ),
+              for (final line in guidance)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.lightbulb_outline,
+                        size: 14,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(line, style: theme.textTheme.bodySmall),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
       ],
@@ -745,10 +824,30 @@ class _ProposalCard extends ConsumerWidget {
                     ),
                 ],
               ),
-              ProposalStatus.failed => _Status(
-                text: l10n.assistantStatusFailed(item.error ?? ''),
-                color: scheme.error,
-                icon: Icons.error_outline,
+              ProposalStatus.failed => Row(
+                children: [
+                  Expanded(
+                    child: _Status(
+                      text: l10n.assistantStatusFailed(item.error ?? ''),
+                      color: scheme.error,
+                      icon: Icons.error_outline,
+                    ),
+                  ),
+                  if (item.error case final error? when error.isNotEmpty)
+                    TextButton.icon(
+                      key: ValueKey('assistant-explain-${item.id}'),
+                      onPressed: () => unawaited(
+                        controller.explain(
+                          AssistantErrorReport(
+                            message: error,
+                            operation: title,
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.help_outline, size: 18),
+                      label: Text(l10n.assistantExplainFailure),
+                    ),
+                ],
               ),
               ProposalStatus.declined => _Status(
                 text: l10n.assistantStatusDeclined,

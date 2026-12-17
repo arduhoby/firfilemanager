@@ -294,6 +294,45 @@ void main() {
     expect(find.text('geç cevap'), findsNothing);
   });
 
+  testWidgets('a refusal says why and what to do instead', (tester) async {
+    model.replies.add(
+      const AiReply(
+        text: '',
+        toolCalls: [
+          AiToolCall(
+            id: 'c',
+            name: 'copy_items',
+            arguments: {
+              'sources': ['Masaüstü/rapr.pdf'],
+              'destination': 'Belgeler',
+            },
+          ),
+        ],
+      ),
+    );
+    await pumpPanel(tester);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-question')),
+      'rapr.pdf yi belgelere kopyala',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    // Looking for close names reads real folders; let it finish.
+    for (var i = 0; i < 100; i++) {
+      if (find.textContaining('Bulunamadı').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Bulunamadı: Masaüstü/rapr.pdf'), findsOneWidget);
+    expect(
+      find.text('Bunu mu demek istedin: ~/Desktop/rapor.pdf'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('“panel 1”, “panel 2”'), findsOneWidget);
+  });
+
   testWidgets('a proposal shows the full paths and runs only on approval', (
     tester,
   ) async {

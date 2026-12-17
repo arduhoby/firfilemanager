@@ -1,3 +1,4 @@
+import 'package:fir_file_manager/features/assistant/assistant_planner.dart';
 import 'package:fir_file_manager/features/assistant/assistant_tools.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,6 +42,30 @@ void main() {
     );
     expect(offered, isNot(contains(AssistantTools.analyzeDisk)));
     expect(offered, isNot(contains(AssistantTools.changeSetting)));
+  });
+
+  test('deleting files and password archives are turned down at once', () {
+    for (final (question, expected) in [
+      (
+        'Masaüstündeki eski fotoğrafları sil',
+        AssistantRefusalReason.cannotDelete,
+      ),
+      (
+        'rapor.pdf dosyasını silmek istiyorum',
+        AssistantRefusalReason.cannotDelete,
+      ),
+      (
+        'bu klasördeki dosyaların hepsini şifreli zip yap',
+        AssistantRefusalReason.needsPassword,
+      ),
+      ('Projeleri parolalı arşivle', AssistantRefusalReason.needsPassword),
+      ('VLC uygulamasını sil', null),
+      ('gereksiz önbellekleri temizle', null),
+      ('Projeler klasörünü zip le', null),
+      ('Belgeleri silmeden yedekle', null),
+    ]) {
+      expect(AssistantTools.knownLimit(question), expected, reason: question);
+    }
   });
 
   test('a question no group fits gets every tool', () {

@@ -93,15 +93,29 @@ enum AssistantRefusalReason {
 
   /// The file is not a zip, tar or tar.gz archive.
   notAnArchive,
+
+  /// Deleting files is left to the user.
+  cannotDelete,
+
+  /// A password-protected archive needs a password the assistant never
+  /// takes.
+  needsPassword,
 }
 
 class AssistantRefusal extends AssistantPlan {
-  const AssistantRefusal(this.reason, [this.detail = '']);
+  const AssistantRefusal(
+    this.reason, [
+    this.detail = '',
+    this.suggestions = const [],
+  ]);
 
   final AssistantRefusalReason reason;
 
   /// The path or name the reason is about.
   final String detail;
+
+  /// What the user may have meant, such as similar names nearby.
+  final List<String> suggestions;
 
   @override
   String toString() => 'AssistantRefusal(${reason.name}: $detail)';
@@ -435,7 +449,7 @@ class AssistantPlanner {
       if (refusal != null) return refusal;
       final source = await _paths.existing(text);
       if (source == null) {
-        return AssistantRefusal(AssistantRefusalReason.notFound, text);
+        return _notFound(text);
       }
       sources.add(source);
     }
@@ -443,7 +457,7 @@ class AssistantPlanner {
     if (refusal != null) return refusal;
     final destination = await _paths.existing(destinationText);
     if (destination == null) {
-      return AssistantRefusal(AssistantRefusalReason.notFound, destinationText);
+      return _notFound(destinationText);
     }
     if (!destination.entry!.isDirectory) {
       return AssistantRefusal(
@@ -478,7 +492,7 @@ class AssistantPlanner {
       if (refusal != null) return refusal;
       final source = await _paths.existing(text);
       if (source == null) {
-        return AssistantRefusal(AssistantRefusalReason.notFound, text);
+        return _notFound(text);
       }
       if (!identical(source.provider, context.local)) {
         return AssistantRefusal(AssistantRefusalReason.archiveNotLocal, text);
@@ -513,10 +527,7 @@ class AssistantPlanner {
     if (destinationText is String && destinationText.trim().isNotEmpty) {
       final destination = await _paths.existing(destinationText);
       if (destination == null) {
-        return AssistantRefusal(
-          AssistantRefusalReason.notFound,
-          destinationText,
-        );
+        return _notFound(destinationText);
       }
       if (!identical(destination.provider, provider)) {
         return AssistantRefusal(
@@ -592,7 +603,7 @@ class AssistantPlanner {
     if (refusal != null) return refusal;
     final archive = await _paths.existing(archiveText);
     if (archive == null) {
-      return AssistantRefusal(AssistantRefusalReason.notFound, archiveText);
+      return _notFound(archiveText);
     }
     if (!identical(archive.provider, context.local)) {
       return AssistantRefusal(
@@ -614,10 +625,7 @@ class AssistantPlanner {
     if (destinationText is String && destinationText.trim().isNotEmpty) {
       final destination = await _paths.existing(destinationText);
       if (destination == null) {
-        return AssistantRefusal(
-          AssistantRefusalReason.notFound,
-          destinationText,
-        );
+        return _notFound(destinationText);
       }
       if (!identical(destination.provider, provider)) {
         return AssistantRefusal(
@@ -694,7 +702,7 @@ class AssistantPlanner {
     if (refusal != null) return refusal;
     final target = await _paths.existing(pathText);
     if (target == null) {
-      return AssistantRefusal(AssistantRefusalReason.notFound, pathText);
+      return _notFound(pathText);
     }
     final provider = target.provider;
     final newPath = provider.joinPath(provider.dirname(target.path), name);
@@ -720,7 +728,7 @@ class AssistantPlanner {
     if (refusal != null) return refusal;
     final target = await _paths.creatable(pathText);
     if (target == null) {
-      return AssistantRefusal(AssistantRefusalReason.notFound, pathText);
+      return _notFound(pathText);
     }
     if (target.entry != null) {
       return AssistantRefusal(AssistantRefusalReason.alreadyExists, pathText);
@@ -765,7 +773,7 @@ class AssistantPlanner {
       if (refusal != null) return refusal;
       final folder = await _paths.existing(text);
       if (folder == null) {
-        return AssistantRefusal(AssistantRefusalReason.notFound, text);
+        return _notFound(text);
       }
       if (!folder.entry!.isDirectory) {
         return AssistantRefusal(AssistantRefusalReason.notAFolder, text);
@@ -816,7 +824,7 @@ class AssistantPlanner {
     if (refusal != null) return refusal;
     final resolved = await _paths.existing(text);
     if (resolved == null) {
-      return AssistantRefusal(AssistantRefusalReason.notFound, text);
+      return _notFound(text);
     }
     if (resolved.entry?.isDirectory == false) {
       return AssistantRefusal(AssistantRefusalReason.notAFolder, text);
@@ -1047,6 +1055,13 @@ class AssistantPlanner {
         .toList();
     return partial.length == 1 ? partial.single : null;
   }
+
+  /// [text] was not found; similar names nearby are offered instead.
+  Future<AssistantRefusal> _notFound(String text) async => AssistantRefusal(
+    AssistantRefusalReason.notFound,
+    text,
+    await _paths.similar(text),
+  );
 
   static AssistantRefusal? _remoteRefusal(String text) =>
       AssistantPathResolver.isRemoteAddress(text)

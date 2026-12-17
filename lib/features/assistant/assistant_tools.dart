@@ -1,4 +1,5 @@
 import '../../core/ai/ai_models.dart';
+import 'assistant_planner.dart' show AssistantRefusalReason;
 
 /// The tools the assistant offers the model.
 ///
@@ -454,7 +455,34 @@ abstract final class AssistantTools {
       'uninstall_app çağır. Sıkıştırmak veya zip için compress_items, '
       'arşivi açmak için extract_archive çağır. '
       'Soru, hata açıklaması veya sohbet '
-      'için araç çağırma, cevap yaz.';
+      'için araç çağırma, cevap yaz. Bir isteği araçlarınla yapamıyorsan '
+      '"yapamıyorum" deyip bırakma: önce nedenini bir cümleyle söyle, sonra '
+      'uygulamada nasıl yapılacağını kısa adımlarla göster. Yalnızca '
+      'aşağıdaki rehberdeki adları kullan, menü veya düğme uydurma; araç '
+      'adlarını (copy_items gibi) kullanıcıya yazma. '
+      'Silme aracın yok: silmek istenirse silemeyeceğini söyle, dosyaları '
+      'göstermek için find_files çağır ve F8 Sil ile nasıl silineceğini '
+      'anlat. Şifreli ZIP için parola gerekir ve parolayı sen alamazsın: '
+      'öğeye sağ tıklayıp Sıkıştır > Şifreli ZIP seçmesini söyle. Kullanıcı '
+      '"bu klasör" veya "burası" derse yol olarak "." yaz; bu, açık '
+      'paneldeki klasördür.\n'
+      '$appGuide';
+
+  /// Where things are in the app, for the model to point at. Keep it in
+  /// step with the UI's Turkish labels.
+  static const appGuide =
+      'Uygulama rehberi: İki panel var; Panel 1 solda, Panel 2 sağda. Alttaki '
+      'düğmeler: Yeni Klasör, F5 Kopyala, F6 Taşı, Yeniden Adlandır, F8 Sil, '
+      'Yapıştır, Asistan. Bir öğeye sağ tıklayınca açılan menüde: Aç, '
+      'Kopyala, Taşı, Yeniden Adlandır, Sil, Sıkıştır (ZIP, tar, tar.gz, '
+      'Şifreli ZIP), Buraya Çıkar, Parçala / Birleştir, Özellikler. Sol kenar '
+      'çubuğunda: Bağlantılar (sunucu ve bulut bağlantıları ekleme), Sunucu '
+      '(bu bilgisayarı FTP / WebDAV sunucusu yapar), Fir SmartSync (kayıtlı '
+      'eşitleme işleri), İşlemler (süren ve bekleyen işler), Network. '
+      'Ayarlar sol alt köşede. Her panelin altında komut satırı var: başına '
+      '! koyulan komut (örn. !ls) o panelin klasöründe terminalde çalışır; '
+      'help yazınca uygulamanın kendi komutları listelenir. Asistan '
+      'dosya silmez; silmek için öğeyi seçip F8 Sil düğmesine basılır.';
 
   /// Tools that change files; offered with every question.
   static const _fileTools = {copy, move, rename, createFolder};
@@ -519,6 +547,35 @@ abstract final class AssistantTools {
       ),
     ),
   ];
+
+  /// Requests the assistant turns down without asking the model: it has
+  /// no tool for them, and a small model asked anyway may make up a path
+  /// or ask for a password.
+  static AssistantRefusalReason? knownLimit(String question) {
+    final text = _fold(question);
+    if (_password.hasMatch(text) && _archive.hasMatch(text)) {
+      return AssistantRefusalReason.needsPassword;
+    }
+    if (_delete.hasMatch(text) &&
+        _fileWords.hasMatch(text) &&
+        !_appWords.hasMatch(text)) {
+      return AssistantRefusalReason.cannotDelete;
+    }
+    return null;
+  }
+
+  static final _password = RegExp(r'\b(sifre|parola|password|kilitli)');
+  static final _archive = RegExp(r'\b(zip|ars?iv|sikistir|rar\b|7z)');
+  static final _delete = RegExp(
+    r'\b(sil|silin|silinsin|silmek|silsene|silelim|delete)\b',
+  );
+  static final _fileWords = RegExp(
+    r'\b(dosya|klasor|dizin|fotograf|foto\b|resim|belge|video|muzik|pdf|'
+    r'masaust|indirilen|panel)|\.[a-z0-9]{2,4}\b',
+  );
+  static final _appWords = RegExp(
+    r'\b(uygulama|program|onbellek|cache|gecici|log\b|cop\b|copu)',
+  );
 
   static String _fold(String text) => text
       .replaceAll('I', 'ı')

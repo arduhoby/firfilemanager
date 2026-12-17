@@ -63,6 +63,105 @@ class AssistantPathResolver {
     return null;
   }
 
+  /// Up to three existing paths whose names are close to the last name in
+  /// [raw]: in the folder [raw] names when that exists, else in the panels
+  /// and the home folder. Paths under home are shown with "~".
+  Future<List<String>> similar(String raw) async {
+    final names = _names(_clean(raw).replaceFirst(_trailingNoun, ''));
+    if (names.isEmpty) return const [];
+    final wanted = _fold(names.last);
+    if (wanted.isEmpty) return const [];
+    final places = <(StorageProvider, String)>[];
+    if (names.length > 1) {
+      final parent = await existing(
+        _rejoin(names.sublist(0, names.length - 1), raw),
+      );
+      if (parent != null && (parent.entry?.isDirectory ?? false)) {
+        places.add((parent.provider, parent.path));
+      }
+    }
+    if (places.isEmpty) {
+      for (final panel in [context.active, ?context.other]) {
+        places.add((panel.provider, panel.path));
+      }
+      if (_home case final home?) places.add((context.local, home));
+    }
+    final found = <(int, String)>[];
+    final seen = <String>{};
+    for (final (provider, folder) in places) {
+      final List<FileEntry> entries;
+      try {
+        entries = await provider.list(folder);
+      } on StorageException {
+        continue;
+      }
+      for (final entry in entries) {
+        final score = _closeness(wanted, _fold(entry.name));
+        if (score == null || !seen.add(entry.path)) continue;
+        found.add((score, _shown(provider, entry.path)));
+      }
+    }
+    found.sort((a, b) => a.$1.compareTo(b.$1));
+    return [for (final (_, path) in found.take(3)) path];
+  }
+
+  /// How far [name] is from [wanted]; null when it is not close. Equal
+  /// apart from case and Turkish letters is 0, one inside the other 1,
+  /// a typo or two 2 or 3.
+  static int? _closeness(String wanted, String name) {
+    if (name == wanted) return 0;
+    if (wanted.length >= 3 &&
+        (name.contains(wanted) || wanted.contains(name) && name.length >= 3)) {
+      return 1;
+    }
+    if (wanted.length < 4) return null;
+    final distance = _distance(wanted, name, limit: 2);
+    return distance == null ? null : 1 + distance;
+  }
+
+  /// Edit distance, or null when it is above [limit].
+  static int? _distance(String a, String b, {required int limit}) {
+    if ((a.length - b.length).abs() > limit) return null;
+    var previous = List<int>.generate(b.length + 1, (i) => i);
+    for (var i = 1; i <= a.length; i++) {
+      final current = List<int>.filled(b.length + 1, 0)..[0] = i;
+      var best = current[0];
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+        current[j] = [
+          previous[j] + 1,
+          current[j - 1] + 1,
+          previous[j - 1] + cost,
+        ].reduce((x, y) => x < y ? x : y);
+        if (current[j] < best) best = current[j];
+      }
+      if (best > limit) return null;
+      previous = current;
+    }
+    return previous[b.length] <= limit ? previous[b.length] : null;
+  }
+
+  /// Lower case without Turkish letters, for comparing names.
+  static String _fold(String name) => _folderKey(name)
+      .replaceAll('ı', 'i')
+      .replaceAll('ş', 's')
+      .replaceAll('ğ', 'g')
+      .replaceAll('ü', 'u')
+      .replaceAll('ö', 'o')
+      .replaceAll('ç', 'c');
+
+  String _shown(StorageProvider provider, String path) {
+    final home = _home;
+    if (identical(provider, context.local) &&
+        home != null &&
+        path.startsWith(home) &&
+        path.length > home.length &&
+        (path[home.length] == '/' || path[home.length] == r'\')) {
+      return '~${path.substring(home.length)}';
+    }
+    return path;
+  }
+
   /// Where [raw] would be created: its folder must exist, its last name
   /// must not. Null when the folder is missing.
   Future<ResolvedPath?> creatable(String raw) async {
@@ -104,6 +203,11 @@ class AssistantPathResolver {
 
   Iterable<ResolvedPath> _candidatesFor(String text) sync* {
     final local = context.local;
+    // "." alone is the folder the active panel shows.
+    if (text == '.' || text == './') {
+      yield ResolvedPath(context.active.provider, context.active.path);
+      return;
+    }
     final names = _names(text);
     // "." and ".." would let a path climb out of the folder it names.
     if (names.isEmpty || names.any((name) => name == '.' || name == '..')) {

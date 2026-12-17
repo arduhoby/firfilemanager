@@ -1666,4 +1666,96 @@ class AppLocalizationsTr extends AppLocalizations {
   String assistantRefusalNotAnArchive(String detail) {
     return 'Zip, tar veya tar.gz arşivi değil: $detail';
   }
+
+  @override
+  String get assistantHintUnknownTool =>
+      'Bunu uygulamanın kendisinden yapabilirsin: öğeye sağ tıklayıp menüyü aç ya da alttaki düğmeleri kullan.';
+
+  @override
+  String get assistantHintMissingArgument =>
+      'Neyi ve nereye istediğini tek cümlede yaz; örneğin “Masaüstündeki rapor.pdf\'i Belgeler\'e kopyala”.';
+
+  @override
+  String get assistantHintNotFound =>
+      'Adı panelde göründüğü gibi yaz ya da tam yolu ver (örn. ~/Belgeler/rapor.pdf). “panel 1”, “panel 2” diyerek paneli seçebilirsin.';
+
+  @override
+  String get assistantHintNotAFolder => 'Hedef olarak bir klasör adı yaz.';
+
+  @override
+  String get assistantHintMixedSources => 'Her yer için ayrı bir istek yaz.';
+
+  @override
+  String get assistantHintAlreadyExists =>
+      'Başka bir ad söyle ya da önce var olanın adını değiştir.';
+
+  @override
+  String get assistantHintInvalidName =>
+      'Adda / \\ : * ? \" < > | işaretleri olmasın.';
+
+  @override
+  String get assistantHintJobNotFound =>
+      'Adlarını görmek için “Kayıtlı işlerimi göster” de.';
+
+  @override
+  String get assistantHintJobNameTaken => 'İşe başka bir ad ver.';
+
+  @override
+  String get assistantHintSameFolder =>
+      'Hedef olarak kaynak klasörün dışında bir yer seç.';
+
+  @override
+  String get assistantHintInvalidAddress =>
+      'Adresi 192.168.1.10 ya da nas.local gibi yaz.';
+
+  @override
+  String get assistantHintConnectionExists =>
+      'Sol kenar çubuğundaki Bağlantılar\'dan açabilirsin.';
+
+  @override
+  String get assistantHintInvalidSettingValue =>
+      'Bu ayarın alabileceği değerleri sol alttaki Ayarlar\'da görebilirsin.';
+
+  @override
+  String get assistantHintPackageNotFound =>
+      '“… programını ara” dersen benzer adlı programları listelerim.';
+
+  @override
+  String get assistantHintAppNotFound =>
+      'Uygulamanın adını Uygulamalar klasöründe göründüğü gibi yaz.';
+
+  @override
+  String get assistantHintArchiveNotLocal =>
+      'Önce öğeleri bu bilgisayara kopyala, sonra sıkıştır.';
+
+  @override
+  String get assistantHintNothingToArchive => 'Daha az öğeyi hariç tut.';
+
+  @override
+  String get assistantHintNotAnArchive =>
+      'Bir .zip, .tar ya da .tar.gz dosyası seç.';
+
+  @override
+  String assistantDidYouMean(String names) {
+    return 'Bunu mu demek istedin: $names';
+  }
+
+  @override
+  String get assistantExplainFailure => 'Neden?';
+
+  @override
+  String get assistantRefusalCannotDelete =>
+      'Dosya silmem: yanlış bir silme geri alınamayabilir.';
+
+  @override
+  String get assistantHintCannotDelete =>
+      'Silmek istediklerini panelde seç ve alttaki F8 Sil düğmesine bas. Önce görmek istersen “Masaüstündeki fotoğrafları bul” de, listeleyeyim.';
+
+  @override
+  String get assistantRefusalNeedsPassword =>
+      'Şifreli ZIP için parola gerekir; ben parola sormam ve almam.';
+
+  @override
+  String get assistantHintNeedsPassword =>
+      'Öğeleri seç, sağ tıkla ve Sıkıştır > Şifreli ZIP... seçeneğini kullan; parolayı orada kendin girersin.';
 }

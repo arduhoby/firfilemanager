@@ -469,6 +469,11 @@ class AssistantController extends Notifier<AssistantState> {
   Future<void> send(String text) async {
     final question = redactSecrets(text.trim());
     if (question.isEmpty || state.busy) return;
+    if (AssistantTools.knownLimit(question) case final reason?) {
+      _add(AssistantUserItem(_nextId++, question));
+      _add(AssistantRefusalItem(_nextId++, AssistantRefusal(reason)));
+      return;
+    }
     await _ask(
       shown: question,
       question: question,

@@ -202,6 +202,34 @@ void main() {
     },
   );
 
+  test('"." is the folder the active panel shows', () async {
+    final result = await plan(
+      AssistantTools.compress,
+      {
+        'sources': ['.'],
+        'contents_only': true,
+      },
+      active: AssistantPanel(provider: local, path: at('Projeler')),
+    );
+
+    final proposal = result as CompressProposal;
+    expect(names(proposal), {'a.txt', 'b.log', 'eski', 'yeni'});
+    expect(proposal.destPath, at('Projeler'));
+  });
+
+  test('a name that is not found comes with the close ones', () async {
+    final typo = await plan(AssistantTools.compress, {
+      'sources': ['Projeler/yen'],
+    });
+    final elsewhere = await plan(AssistantTools.compress, {
+      'sources': ['projelr'],
+    });
+
+    expect((typo as AssistantRefusal).reason, AssistantRefusalReason.notFound);
+    expect(typo.suggestions, ['~/Projeler/yeni']);
+    expect((elsewhere as AssistantRefusal).suggestions, ['~/Projeler']);
+  });
+
   group('extract', () {
     setUp(() {
       final archive = Archive()..addFile(ArchiveFile.string('x.txt', 'x'));

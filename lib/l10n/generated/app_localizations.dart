@@ -2958,6 +2958,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not a zip, tar or tar.gz archive: {detail}'**
   String assistantRefusalNotAnArchive(String detail);
+
+  /// No description provided for @assistantHintUnknownTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Do it from the app: right-click an item for its menu, or use the buttons along the bottom.'**
+  String get assistantHintUnknownTool;
+
+  /// No description provided for @assistantHintMissingArgument.
+  ///
+  /// In en, this message translates to:
+  /// **'Say what and where in one sentence, e.g. “Copy report.pdf on the Desktop to Documents”.'**
+  String get assistantHintMissingArgument;
+
+  /// No description provided for @assistantHintNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the name as the panel shows it or give the full path (e.g. ~/Documents/report.pdf). “panel 1” and “panel 2” pick a panel.'**
+  String get assistantHintNotFound;
+
+  /// No description provided for @assistantHintNotAFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Name a folder as the destination.'**
+  String get assistantHintNotAFolder;
+
+  /// No description provided for @assistantHintMixedSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Send one request for each place.'**
+  String get assistantHintMixedSources;
+
+  /// No description provided for @assistantHintAlreadyExists.
+  ///
+  /// In en, this message translates to:
+  /// **'Give another name, or rename the existing one first.'**
+  String get assistantHintAlreadyExists;
+
+  /// No description provided for @assistantHintInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave out / \\ : * ? \" < > | in the name.'**
+  String get assistantHintInvalidName;
+
+  /// No description provided for @assistantHintJobNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Say “show my saved jobs” to see their names.'**
+  String get assistantHintJobNotFound;
+
+  /// No description provided for @assistantHintJobNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the job another name.'**
+  String get assistantHintJobNameTaken;
+
+  /// No description provided for @assistantHintSameFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a destination outside the source folder.'**
+  String get assistantHintSameFolder;
+
+  /// No description provided for @assistantHintInvalidAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the address like 192.168.1.10 or nas.local.'**
+  String get assistantHintInvalidAddress;
+
+  /// No description provided for @assistantHintConnectionExists.
+  ///
+  /// In en, this message translates to:
+  /// **'Open it from Connections in the left sidebar.'**
+  String get assistantHintConnectionExists;
+
+  /// No description provided for @assistantHintInvalidSettingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings (bottom left) shows the values this setting takes.'**
+  String get assistantHintInvalidSettingValue;
+
+  /// No description provided for @assistantHintPackageNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Say “search for …” and I list programs with similar names.'**
+  String get assistantHintPackageNotFound;
+
+  /// No description provided for @assistantHintAppNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the app\'s name as it appears in the Applications folder.'**
+  String get assistantHintAppNotFound;
+
+  /// No description provided for @assistantHintArchiveNotLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the items to this computer first, then compress them.'**
+  String get assistantHintArchiveNotLocal;
+
+  /// No description provided for @assistantHintNothingToArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave out fewer items.'**
+  String get assistantHintNothingToArchive;
+
+  /// No description provided for @assistantHintNotAnArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a .zip, .tar or .tar.gz file.'**
+  String get assistantHintNotAnArchive;
+
+  /// No description provided for @assistantDidYouMean.
+  ///
+  /// In en, this message translates to:
+  /// **'Did you mean: {names}'**
+  String assistantDidYouMean(String names);
+
+  /// No description provided for @assistantExplainFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Why?'**
+  String get assistantExplainFailure;
+
+  /// No description provided for @assistantRefusalCannotDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'I don\'t delete files: a wrong deletion may not be undone.'**
+  String get assistantRefusalCannotDelete;
+
+  /// No description provided for @assistantHintCannotDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Select them in the panel and press F8 Delete at the bottom. To see them first, say “find the photos on the Desktop” and I list them.'**
+  String get assistantHintCannotDelete;
+
+  /// No description provided for @assistantRefusalNeedsPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'A password-protected ZIP needs a password, and I never ask for or take passwords.'**
+  String get assistantRefusalNeedsPassword;
+
+  /// No description provided for @assistantHintNeedsPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the items, right-click and choose Compress > Encrypted ZIP…; you type the password there yourself.'**
+  String get assistantHintNeedsPassword;
 }
 
 class _AppLocalizationsDelegate

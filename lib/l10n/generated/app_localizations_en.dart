@@ -1668,4 +1668,95 @@ class AppLocalizationsEn extends AppLocalizations {
   String assistantRefusalNotAnArchive(String detail) {
     return 'Not a zip, tar or tar.gz archive: $detail';
   }
+
+  @override
+  String get assistantHintUnknownTool =>
+      'Do it from the app: right-click an item for its menu, or use the buttons along the bottom.';
+
+  @override
+  String get assistantHintMissingArgument =>
+      'Say what and where in one sentence, e.g. “Copy report.pdf on the Desktop to Documents”.';
+
+  @override
+  String get assistantHintNotFound =>
+      'Write the name as the panel shows it or give the full path (e.g. ~/Documents/report.pdf). “panel 1” and “panel 2” pick a panel.';
+
+  @override
+  String get assistantHintNotAFolder => 'Name a folder as the destination.';
+
+  @override
+  String get assistantHintMixedSources => 'Send one request for each place.';
+
+  @override
+  String get assistantHintAlreadyExists =>
+      'Give another name, or rename the existing one first.';
+
+  @override
+  String get assistantHintInvalidName =>
+      'Leave out / \\ : * ? \" < > | in the name.';
+
+  @override
+  String get assistantHintJobNotFound =>
+      'Say “show my saved jobs” to see their names.';
+
+  @override
+  String get assistantHintJobNameTaken => 'Give the job another name.';
+
+  @override
+  String get assistantHintSameFolder =>
+      'Choose a destination outside the source folder.';
+
+  @override
+  String get assistantHintInvalidAddress =>
+      'Write the address like 192.168.1.10 or nas.local.';
+
+  @override
+  String get assistantHintConnectionExists =>
+      'Open it from Connections in the left sidebar.';
+
+  @override
+  String get assistantHintInvalidSettingValue =>
+      'Settings (bottom left) shows the values this setting takes.';
+
+  @override
+  String get assistantHintPackageNotFound =>
+      'Say “search for …” and I list programs with similar names.';
+
+  @override
+  String get assistantHintAppNotFound =>
+      'Write the app\'s name as it appears in the Applications folder.';
+
+  @override
+  String get assistantHintArchiveNotLocal =>
+      'Copy the items to this computer first, then compress them.';
+
+  @override
+  String get assistantHintNothingToArchive => 'Leave out fewer items.';
+
+  @override
+  String get assistantHintNotAnArchive => 'Pick a .zip, .tar or .tar.gz file.';
+
+  @override
+  String assistantDidYouMean(String names) {
+    return 'Did you mean: $names';
+  }
+
+  @override
+  String get assistantExplainFailure => 'Why?';
+
+  @override
+  String get assistantRefusalCannotDelete =>
+      'I don\'t delete files: a wrong deletion may not be undone.';
+
+  @override
+  String get assistantHintCannotDelete =>
+      'Select them in the panel and press F8 Delete at the bottom. To see them first, say “find the photos on the Desktop” and I list them.';
+
+  @override
+  String get assistantRefusalNeedsPassword =>
+      'A password-protected ZIP needs a password, and I never ask for or take passwords.';
+
+  @override
+  String get assistantHintNeedsPassword =>
+      'Select the items, right-click and choose Compress > Encrypted ZIP…; you type the password there yourself.';
 }

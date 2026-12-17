@@ -221,6 +221,16 @@ void main() {
     expect((state().items.last as AssistantReplyItem).text, 'Tamam');
   });
 
+  test('a delete request is turned down without asking the model', () async {
+    await controller().send('Masaüstündeki eski fotoğrafları sil');
+
+    expect(model.asked, isEmpty);
+    expect(
+      (state().items.last as AssistantRefusalItem).refusal.reason,
+      AssistantRefusalReason.cannotDelete,
+    );
+  });
+
   test('an empty question is ignored', () async {
     await controller().send('   ');
 
