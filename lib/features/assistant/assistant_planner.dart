@@ -7,6 +7,7 @@ import 'assistant_connection.dart';
 import 'assistant_context.dart';
 import 'assistant_path_resolver.dart';
 import 'assistant_schedule.dart';
+import 'assistant_settings.dart';
 import 'assistant_tools.dart';
 
 /// What the app makes of one tool call: an operation to show for approval,
@@ -49,6 +50,15 @@ enum AssistantRefusalReason {
 
   /// The same connection is already saved.
   connectionExists,
+
+  /// Not a setting the assistant can change.
+  unknownSetting,
+
+  /// A value the setting cannot take.
+  invalidSettingValue,
+
+  /// The setting already has this value.
+  settingUnchanged,
 }
 
 class AssistantRefusal extends AssistantPlan {
@@ -164,6 +174,13 @@ class ScanNetworkProposal extends ConnectionProposal {
   const ScanNetworkProposal();
 }
 
+/// A change to one of the app's settings.
+class SettingProposal extends AssistantProposal {
+  const SettingProposal(this.change);
+
+  final SettingChange change;
+}
+
 /// What the app can show at once: it reads, it changes nothing.
 sealed class AssistantInfo extends AssistantPlan {
   const AssistantInfo();
@@ -221,6 +238,7 @@ class AssistantPlanner {
         ConnectionListInfo(context.connections),
       ),
       AssistantTools.scanNetwork => Future.value(const ScanNetworkProposal()),
+      AssistantTools.changeSetting => Future.value(_changeSetting(arguments)),
       _ => AssistantRefusal(AssistantRefusalReason.unknownTool, call.name),
     };
   }
@@ -416,6 +434,29 @@ class AssistantPlanner {
       destinationPath: destination.path,
       schedule: schedule,
     );
+  }
+
+  AssistantPlan _changeSetting(Map<String, Object?> arguments) {
+    final settings = context.settings;
+    if (settings == null) {
+      return const AssistantRefusal(
+        AssistantRefusalReason.unknownTool,
+        AssistantTools.changeSetting,
+      );
+    }
+    return switch (parseAssistantSetting(arguments, settings)) {
+      ValidSetting(:final change) => SettingProposal(change),
+      InvalidSetting(:final problem, :final detail) => AssistantRefusal(
+        switch (problem) {
+          SettingProblem.unknownSetting =>
+            AssistantRefusalReason.unknownSetting,
+          SettingProblem.invalidValue =>
+            AssistantRefusalReason.invalidSettingValue,
+          SettingProblem.unchanged => AssistantRefusalReason.settingUnchanged,
+        },
+        detail,
+      ),
+    };
   }
 
   AssistantPlan _prepareConnection(Map<String, Object?> arguments) {

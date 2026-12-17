@@ -1318,4 +1318,97 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantScanWebHint =>
       'Ports 443 and 8080 are open on any web server; it may not be WebDAV.';
+
+  @override
+  String assistantRefusalUnknownSetting(String detail) {
+    return 'The assistant cannot change this setting: $detail. Open Settings for it.';
+  }
+
+  @override
+  String assistantRefusalInvalidSettingValue(String detail) {
+    return 'This setting cannot take this value: $detail';
+  }
+
+  @override
+  String assistantRefusalSettingUnchanged(String detail) {
+    return 'The setting already has this value: $detail';
+  }
+
+  @override
+  String get assistantProposalSetting => 'Change a setting';
+
+  @override
+  String get assistantFieldSetting => 'Setting';
+
+  @override
+  String get assistantFieldNow => 'Now';
+
+  @override
+  String get assistantFieldNew => 'New';
+
+  @override
+  String get assistantSettingSinglePanel => 'Single panel';
+
+  @override
+  String get assistantSettingShowHidden => 'Show hidden files';
+
+  @override
+  String get assistantSettingVerifyCopies => 'Verify copies';
+
+  @override
+  String get assistantSettingAnimationSounds => 'Animation sounds';
+
+  @override
+  String get assistantSettingMenuFontSize => 'Menu font size';
+
+  @override
+  String get assistantSettingPanelFontSize => 'Panel font size';
+
+  @override
+  String get assistantSettingSortBy => 'Sort files by';
+
+  @override
+  String get assistantSettingSortAscending => 'Sort order';
+
+  @override
+  String get assistantSettingDriveDisplay => 'Drive buttons';
+
+  @override
+  String get assistantSettingFilePartSize => 'Split file part size (MB)';
+
+  @override
+  String get assistantValueOn => 'On';
+
+  @override
+  String get assistantValueOff => 'Off';
+
+  @override
+  String get assistantValueAscending => 'Ascending';
+
+  @override
+  String get assistantValueDescending => 'Descending';
+
+  @override
+  String get assistantValueSortName => 'Name';
+
+  @override
+  String get assistantValueSortDate => 'Date';
+
+  @override
+  String get assistantValueSortSize => 'Size';
+
+  @override
+  String get assistantValueSortType => 'Type';
+
+  @override
+  String get assistantValueIconOnly => 'Icon only';
+
+  @override
+  String get assistantValueLabelOnly => 'Name only';
+
+  @override
+  String get assistantValueIconAndLabel => 'Icon and name';
+
+  @override
+  String get assistantValueSystemLanguage => 'System language';
 }

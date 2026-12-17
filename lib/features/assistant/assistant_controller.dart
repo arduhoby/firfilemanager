@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/ai/ai_exception.dart';
 import '../../core/ai/ai_models.dart';
 import '../../core/ai/local_model_service.dart';
+import '../../core/settings/settings_provider.dart';
 import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/models/transfer_progress.dart';
 import '../../core/storage/storage_provider.dart';
@@ -21,6 +22,7 @@ import 'assistant_context.dart';
 import 'assistant_error_report.dart';
 import 'assistant_executor.dart';
 import 'assistant_planner.dart';
+import 'assistant_settings.dart';
 import 'assistant_sync_jobs.dart';
 import 'assistant_tools.dart';
 
@@ -195,6 +197,7 @@ final assistantContextProvider = Provider<Future<AssistantContext> Function()>((
       syncJobs: ref.read(syncJobRepositoryProvider),
       syncReports: reports,
       connections: ref.read(connectionRepositoryProvider),
+      settings: ref.read(settingsProvider),
     );
   };
 });
@@ -375,6 +378,9 @@ class AssistantController extends Notifier<AssistantState> {
         await _runSyncJob(item, proposal);
       case ScanNetworkProposal():
         await _scanNetwork(item);
+      case SettingProposal(:final change):
+        await ref.read(assistantSettingsWriterProvider)(change);
+        _replace(item.copyWith(status: ProposalStatus.done));
       case ConnectionDraftProposal():
         break;
     }

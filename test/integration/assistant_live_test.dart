@@ -14,10 +14,13 @@ import 'package:fir_file_manager/features/assistant/assistant_executor.dart';
 import 'package:fir_file_manager/features/assistant/assistant_planner.dart';
 import 'package:fir_file_manager/core/storage/models/connection_profile.dart';
 import 'package:fir_file_manager/features/assistant/assistant_tools.dart';
+import 'package:fir_file_manager/features/assistant/assistant_settings.dart';
+import 'package:fir_file_manager/core/theme/app_theme.dart';
 import 'package:fir_file_manager/features/file_operations/sync_job_models.dart';
 import 'package:fir_file_manager/features/file_operations/sync_models.dart';
 import 'package:fir_file_manager/features/file_operations/file_operations_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 
 class _NoVerification extends Settings {
@@ -387,6 +390,65 @@ void main() {
       expect((nightly as SaveSyncJobProposal).schedule.hour, 2);
       expect(results.values.elementAt(1).first, isA<AssistantJobListItem>());
       expect(results.values.last.first, isA<AssistantConnectionListItem>());
+    },
+    skip: Platform.environment['FIR_AI_MODEL'] == null
+        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
+        : false,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'Turkish setting requests become setting cards',
+    () async {
+      final home = Directory.systemTemp.createTempSync('fir-assistant-set-');
+      addTearDown(() => home.deleteSync(recursive: true));
+      final local = LocalProvider(homePathOverride: home.path);
+      final context = AssistantContext(
+        active: AssistantPanel(provider: local, path: home.path),
+        local: local,
+        settings: const SettingsState(loaded: true, locale: Locale('tr')),
+      );
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
+      addTearDown(service.stop);
+      final now = DateTime(2026, 12, 17, 15);
+
+      Future<SettingChange?> ask(String request) async {
+        final watch = Stopwatch()..start();
+        final reply = await service.chat([
+          AiMessage.system(AssistantTools.systemPromptFor(now)),
+          AiMessage.user(request),
+        ], tools: AssistantTools.all);
+        final plan = reply.toolCalls.isEmpty
+            ? null
+            : await AssistantPlanner(
+                context,
+                now: () => now,
+              ).plan(reply.toolCalls.first);
+        // ignore: avoid_print
+        print(
+          'LIVE ${watch.elapsedMilliseconds} ms "$request" -> '
+          '${[for (final c in reply.toolCalls) '${c.name} ${c.arguments}']} '
+          '$plan ${reply.text}',
+        );
+        return plan is SettingProposal ? plan.change : null;
+      }
+
+      final dark = await ask('Koyu temaya geç');
+      final hidden = await ask('Gizli dosyaları da göster');
+      final font = await ask('Dosya listesindeki yazılar küçük, 16 yap');
+      final sort = await ask('Dosyaları tarihe göre sırala');
+      final english = await ask('Uygulamanın dilini İngilizce yap');
+
+      expect(dark?.value, AppThemeMode.dark);
+      expect(hidden?.value, isTrue);
+      expect(
+        (font?.setting, font?.value),
+        (AssistantSetting.panelFontSize, 16.0),
+      );
+      expect(sort?.value, 'date');
+      expect(english?.value, 'en');
     },
     skip: Platform.environment['FIR_AI_MODEL'] == null
         ? 'FIR_AI_MODEL is not set; the live model test is opt-in'

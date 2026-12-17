@@ -2364,6 +2364,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ports 443 and 8080 are open on any web server; it may not be WebDAV.'**
   String get assistantScanWebHint;
+
+  /// No description provided for @assistantRefusalUnknownSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant cannot change this setting: {detail}. Open Settings for it.'**
+  String assistantRefusalUnknownSetting(String detail);
+
+  /// No description provided for @assistantRefusalInvalidSettingValue.
+  ///
+  /// In en, this message translates to:
+  /// **'This setting cannot take this value: {detail}'**
+  String assistantRefusalInvalidSettingValue(String detail);
+
+  /// No description provided for @assistantRefusalSettingUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The setting already has this value: {detail}'**
+  String assistantRefusalSettingUnchanged(String detail);
+
+  /// No description provided for @assistantProposalSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Change a setting'**
+  String get assistantProposalSetting;
+
+  /// No description provided for @assistantFieldSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting'**
+  String get assistantFieldSetting;
+
+  /// No description provided for @assistantFieldNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get assistantFieldNow;
+
+  /// No description provided for @assistantFieldNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get assistantFieldNew;
+
+  /// No description provided for @assistantSettingSinglePanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Single panel'**
+  String get assistantSettingSinglePanel;
+
+  /// No description provided for @assistantSettingShowHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Show hidden files'**
+  String get assistantSettingShowHidden;
+
+  /// No description provided for @assistantSettingVerifyCopies.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify copies'**
+  String get assistantSettingVerifyCopies;
+
+  /// No description provided for @assistantSettingAnimationSounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Animation sounds'**
+  String get assistantSettingAnimationSounds;
+
+  /// No description provided for @assistantSettingMenuFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Menu font size'**
+  String get assistantSettingMenuFontSize;
+
+  /// No description provided for @assistantSettingPanelFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel font size'**
+  String get assistantSettingPanelFontSize;
+
+  /// No description provided for @assistantSettingSortBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort files by'**
+  String get assistantSettingSortBy;
+
+  /// No description provided for @assistantSettingSortAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort order'**
+  String get assistantSettingSortAscending;
+
+  /// No description provided for @assistantSettingDriveDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Drive buttons'**
+  String get assistantSettingDriveDisplay;
+
+  /// No description provided for @assistantSettingFilePartSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Split file part size (MB)'**
+  String get assistantSettingFilePartSize;
+
+  /// No description provided for @assistantValueOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get assistantValueOn;
+
+  /// No description provided for @assistantValueOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get assistantValueOff;
+
+  /// No description provided for @assistantValueAscending.
+  ///
+  /// In en, this message translates to:
+  /// **'Ascending'**
+  String get assistantValueAscending;
+
+  /// No description provided for @assistantValueDescending.
+  ///
+  /// In en, this message translates to:
+  /// **'Descending'**
+  String get assistantValueDescending;
+
+  /// No description provided for @assistantValueSortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get assistantValueSortName;
+
+  /// No description provided for @assistantValueSortDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get assistantValueSortDate;
+
+  /// No description provided for @assistantValueSortSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get assistantValueSortSize;
+
+  /// No description provided for @assistantValueSortType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get assistantValueSortType;
+
+  /// No description provided for @assistantValueIconOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon only'**
+  String get assistantValueIconOnly;
+
+  /// No description provided for @assistantValueLabelOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Name only'**
+  String get assistantValueLabelOnly;
+
+  /// No description provided for @assistantValueIconAndLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon and name'**
+  String get assistantValueIconAndLabel;
+
+  /// No description provided for @assistantValueSystemLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'System language'**
+  String get assistantValueSystemLanguage;
 }
 
 class _AppLocalizationsDelegate

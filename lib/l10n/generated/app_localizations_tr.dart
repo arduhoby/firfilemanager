@@ -1317,4 +1317,97 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get assistantScanWebHint =>
       '443 ve 8080 her web sunucusunda açıktır; WebDAV olmayabilir.';
+
+  @override
+  String assistantRefusalUnknownSetting(String detail) {
+    return 'Asistan bu ayarı değiştiremiyor: $detail. Bunun için Ayarlar\'ı aç.';
+  }
+
+  @override
+  String assistantRefusalInvalidSettingValue(String detail) {
+    return 'Bu ayar bu değeri alamıyor: $detail';
+  }
+
+  @override
+  String assistantRefusalSettingUnchanged(String detail) {
+    return 'Ayar zaten bu değerde: $detail';
+  }
+
+  @override
+  String get assistantProposalSetting => 'Ayarı değiştir';
+
+  @override
+  String get assistantFieldSetting => 'Ayar';
+
+  @override
+  String get assistantFieldNow => 'Şu an';
+
+  @override
+  String get assistantFieldNew => 'Yeni';
+
+  @override
+  String get assistantSettingSinglePanel => 'Tek panel';
+
+  @override
+  String get assistantSettingShowHidden => 'Gizli dosyaları göster';
+
+  @override
+  String get assistantSettingVerifyCopies => 'Kopyaları doğrula';
+
+  @override
+  String get assistantSettingAnimationSounds => 'Animasyon sesleri';
+
+  @override
+  String get assistantSettingMenuFontSize => 'Menü yazı boyutu';
+
+  @override
+  String get assistantSettingPanelFontSize => 'Panel yazı boyutu';
+
+  @override
+  String get assistantSettingSortBy => 'Dosya sıralaması';
+
+  @override
+  String get assistantSettingSortAscending => 'Sıralama yönü';
+
+  @override
+  String get assistantSettingDriveDisplay => 'Sürücü düğmeleri';
+
+  @override
+  String get assistantSettingFilePartSize => 'Dosya bölme parça boyutu (MB)';
+
+  @override
+  String get assistantValueOn => 'Açık';
+
+  @override
+  String get assistantValueOff => 'Kapalı';
+
+  @override
+  String get assistantValueAscending => 'Artan';
+
+  @override
+  String get assistantValueDescending => 'Azalan';
+
+  @override
+  String get assistantValueSortName => 'Ad';
+
+  @override
+  String get assistantValueSortDate => 'Tarih';
+
+  @override
+  String get assistantValueSortSize => 'Boyut';
+
+  @override
+  String get assistantValueSortType => 'Tür';
+
+  @override
+  String get assistantValueIconOnly => 'Yalnız simge';
+
+  @override
+  String get assistantValueLabelOnly => 'Yalnız ad';
+
+  @override
+  String get assistantValueIconAndLabel => 'Simge ve ad';
+
+  @override
+  String get assistantValueSystemLanguage => 'Sistem dili';
 }

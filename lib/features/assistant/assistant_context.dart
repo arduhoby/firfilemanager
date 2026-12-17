@@ -1,3 +1,4 @@
+import '../../core/settings/settings_provider.dart';
 import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/storage_provider.dart';
 import '../file_operations/sync_job_models.dart';
@@ -20,6 +21,7 @@ class AssistantContext {
     this.syncJobs = const [],
     this.syncReports = const [],
     this.connections = const [],
+    this.settings,
   });
 
   final AssistantPanel active;
@@ -36,4 +38,7 @@ class AssistantContext {
 
   /// The saved connections; their passwords stay in the keychain.
   final List<ConnectionProfile> connections;
+
+  /// The app's settings now; null where none are known (tests).
+  final SettingsState? settings;
 }

@@ -15,6 +15,7 @@ import 'assistant_controller.dart';
 import 'assistant_connection_cards.dart';
 import 'assistant_job_cards.dart';
 import 'assistant_planner.dart';
+import 'assistant_settings_text.dart';
 import 'model_setup_controller.dart';
 import 'model_setup_tile.dart';
 
@@ -262,6 +263,12 @@ String refusalText(gen.AppLocalizations l10n, AssistantRefusal refusal) {
     ),
     AssistantRefusalReason.connectionExists =>
       l10n.assistantRefusalConnectionExists(detail),
+    AssistantRefusalReason.unknownSetting =>
+      l10n.assistantRefusalUnknownSetting(detail),
+    AssistantRefusalReason.invalidSettingValue =>
+      l10n.assistantRefusalInvalidSettingValue(detail),
+    AssistantRefusalReason.settingUnchanged =>
+      l10n.assistantRefusalSettingUnchanged(detail),
   };
 }
 
@@ -473,6 +480,21 @@ class _ProposalCard extends ConsumerWidget {
           if (draft.username case final user?) (l10n.assistantFieldUser, user),
           if (draft.type.requiresHost && draft.defaultPath != '/')
             (l10n.assistantFieldFolder, draft.defaultPath),
+        ],
+      ),
+      SettingProposal(:final change) => (
+        Icons.tune,
+        l10n.assistantProposalSetting,
+        [
+          (l10n.assistantFieldSetting, settingLabel(l10n, change.setting)),
+          (
+            l10n.assistantFieldNow,
+            settingValueText(l10n, change.setting, change.current),
+          ),
+          (
+            l10n.assistantFieldNew,
+            settingValueText(l10n, change.setting, change.value),
+          ),
         ],
       ),
       ScanNetworkProposal() => (

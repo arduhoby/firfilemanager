@@ -17,6 +17,7 @@ abstract final class AssistantTools {
   static const prepareConnection = 'prepare_connection';
   static const listConnections = 'list_connections';
   static const scanNetwork = 'scan_network';
+  static const changeSetting = 'change_setting';
 
   static const _stringList = {
     'type': 'array',
@@ -186,6 +187,41 @@ abstract final class AssistantTools {
       parameters: {'type': 'object', 'properties': <String, Object?>{}},
     ),
     AiToolSpec(
+      name: changeSetting,
+      description:
+          'Uygulamanın bir ayarını değiştirir. theme: dark, light veya '
+          'system; language: tr veya en; single_panel, show_hidden (gizli '
+          'dosyalar), verify_copies (kopya doğrulama), animation_sounds: '
+          'true veya false; menu_font_size, panel_font_size: 10-20 arası; '
+          'sort_by: name, date, size veya type; sort_ascending: true '
+          '(artan) veya false (azalan); drive_display: icon, label veya '
+          'icon_label; file_part_size_mb: 1-99.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'setting': {
+            'type': 'string',
+            'enum': [
+              'theme',
+              'language',
+              'single_panel',
+              'show_hidden',
+              'verify_copies',
+              'animation_sounds',
+              'menu_font_size',
+              'panel_font_size',
+              'sort_by',
+              'sort_ascending',
+              'drive_display',
+              'file_part_size_mb',
+            ],
+          },
+          'value': {'type': 'string'},
+        },
+        'required': ['setting', 'value'],
+      },
+    ),
+    AiToolSpec(
       name: scanNetwork,
       description:
           'Yerel ağda dosya sunucularını (FTP, SFTP, WebDAV, SMB) arar; '
@@ -217,7 +253,9 @@ abstract final class AssistantTools {
       'bağlamak istenirse prepare_connection çağır; parola hiçbir zaman '
       'sorma, parolayı ve bulut girişini kullanıcı kendisi yapar. Google '
       'Drive, OneDrive ve Dropbox için yalnızca type yeter. Adres '
-      'bilinmiyorsa scan_network çağır. Soru, hata açıklaması veya sohbet '
+      'bilinmiyorsa scan_network çağır. Tema, dil, yazı boyutu, sıralama '
+      'veya gizli dosyalar gibi bir ayar istenirse change_setting çağır. '
+      'Soru, hata açıklaması veya sohbet '
       'için araç çağırma, cevap yaz.';
 
   /// The system prompt with today's date, so "yarın" and "cuma" resolve.
