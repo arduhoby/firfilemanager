@@ -3,6 +3,12 @@
 > Kural: her oturum sürümün yama numarasını +1 büyütür. Görünür sürüm `pubspec.yaml`
 > içindedir ve **Ayarlar → Sürüm** satırında gösterilir.
 
+## v1.4.4 (2026-12-17) — Kopya Hemen Başlar
+
+**Hata:** Klasör kopyası, hedefte bütün klasör ağacını oluşturmadan tek bir dosyayı kopyalamaya başlamıyordu. USB (FAT) diskte binlerce klasör dakikalar sürdüğü için ilerleme %0–2'de bekliyor, uygulama durmuş gibi görünüyordu. Artık her dosya yalnızca kendi klasörünün oluşmasını bekliyor; kopya hemen başlıyor. Boşta bekleyen kopyalama işçileri de artık sürekli işlemci harcamıyor.
+
+**Doğrulanmayan:** Gerçek USB diskte yeni sürümle denenmedi. FAT disk binlerce küçük dosyada yine yavaştır; fark, ilerlemenin baştan görünmesidir.
+
 ## v1.4.3 (2026-12-17) — USB'ye Kopyalarken Donma
 
 **Hata:** USB (FAT) diske çok dosyalı bir klasör kopyalanırken pencere donuyordu. Hedef klasörler ekranı çizen iş parçacığında, bekleyerek oluşturuluyordu; bu disklerde her klasör oluşturma yavaş olduğu için arayüz o süre boyunca hiç güncellenmiyordu. Klasör oluşturma, dosya bilgisi okuma ve listeleme artık arayüzü bekletmiyor. Bir test bunu koruyor.
