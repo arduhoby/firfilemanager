@@ -1015,6 +1015,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get assistantErrorTimeout => 'Model zamanında cevap vermedi.';
 
   @override
+  String get assistantErrorCancelled => 'Durduruldu.';
+
+  @override
+  String get assistantStop => 'Durdur';
+
+  @override
   String get assistantErrorServer =>
       'Modelle konuşurken hata oluştu. Ayrıntı logda.';
 
@@ -1633,5 +1639,31 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String assistantMoreFiles(String count) {
     return 've $count tane daha';
+  }
+
+  @override
+  String get assistantProposalCompress => 'Sıkıştır';
+
+  @override
+  String get assistantProposalExtract => 'Arşivi aç';
+
+  @override
+  String get assistantFieldExcluded => 'Hariç';
+
+  @override
+  String get assistantFieldArchive => 'Arşiv';
+
+  @override
+  String assistantRefusalArchiveNotLocal(String detail) {
+    return 'Arşiv yalnızca bu bilgisayarda oluşturulur ve açılır: $detail';
+  }
+
+  @override
+  String get assistantRefusalNothingToArchive =>
+      'Hariç tutulanlardan sonra arşivlenecek bir şey kalmadı.';
+
+  @override
+  String assistantRefusalNotAnArchive(String detail) {
+    return 'Zip, tar veya tar.gz arşivi değil: $detail';
   }
 }

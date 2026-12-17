@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fir_file_manager/core/ai/ai_models.dart';
@@ -41,12 +42,19 @@ class _ScriptedModel extends LocalModelService {
 
   final List<AiReply> replies = [];
 
+  /// When set, the model thinks until this completes.
+  Completer<AiReply>? thinking;
+  int cancels = 0;
+
   @override
   Future<AiReply> chat(
     List<AiMessage> messages, {
     List<AiToolSpec> tools = const [],
     bool thinking = false,
-  }) async => replies.removeAt(0);
+  }) => this.thinking?.future ?? Future.value(replies.removeAt(0));
+
+  @override
+  void cancel() => cancels++;
 }
 
 /// Connections in memory; records what the form saved.
@@ -259,6 +267,31 @@ void main() {
     await tester.pump();
 
     expect(fired, isEmpty);
+  });
+
+  testWidgets('a question that takes long can be stopped', (tester) async {
+    model.thinking = Completer<AiReply>();
+    await pumpPanel(tester);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-question')),
+      'Projeleri zip le',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Düşünüyor…'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('assistant-stop')));
+    await tester.pump();
+
+    expect(model.cancels, 1);
+    expect(find.text('Durduruldu.'), findsOneWidget);
+    expect(find.text('Düşünüyor…'), findsNothing);
+    expect(find.byKey(const ValueKey('assistant-stop')), findsNothing);
+    model.thinking!.complete(const AiReply(text: 'geç cevap', toolCalls: []));
+    await tester.pump();
+    expect(find.text('geç cevap'), findsNothing);
   });
 
   testWidgets('a proposal shows the full paths and runs only on approval', (

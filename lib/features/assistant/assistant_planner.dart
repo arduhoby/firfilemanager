@@ -4,6 +4,7 @@ import '../../core/platform/package_manager.dart';
 import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/storage_provider.dart';
+import '../file_operations/archive_models.dart';
 import '../file_operations/sync_job_models.dart';
 import 'assistant_connection.dart';
 import 'assistant_context.dart';
@@ -83,6 +84,15 @@ enum AssistantRefusalReason {
 
   /// Several installed apps fit the name; the detail lists them.
   appAmbiguous,
+
+  /// Archives are made and opened only on this computer.
+  archiveNotLocal,
+
+  /// After the exclusions nothing is left to archive.
+  nothingToArchive,
+
+  /// The file is not a zip, tar or tar.gz archive.
+  notAnArchive,
 }
 
 class AssistantRefusal extends AssistantPlan {
@@ -151,6 +161,50 @@ class CreateFolderProposal extends FileOperationProposal {
   final String parentPath;
   final String name;
 }
+
+/// Packs [sources] into [destPath]/[archiveName] with [format]'s extension.
+class CompressProposal extends FileOperationProposal {
+  const CompressProposal({
+    required this.provider,
+    required this.sources,
+    required this.destPath,
+    required this.archiveName,
+    required this.format,
+    this.excluded = const [],
+  });
+
+  final StorageProvider provider;
+  final List<FileEntry> sources;
+  final String destPath;
+
+  /// Without the extension.
+  final String archiveName;
+  final ArchiveFormat format;
+
+  /// The names left out of the folder, for the card.
+  final List<String> excluded;
+
+  String get fileName => '$archiveName${archiveExtension(format)}';
+}
+
+/// Opens [archive] into a new folder named after it inside [destPath].
+class ExtractProposal extends FileOperationProposal {
+  const ExtractProposal({
+    required this.provider,
+    required this.archive,
+    required this.destPath,
+  });
+
+  final StorageProvider provider;
+  final FileEntry archive;
+  final String destPath;
+}
+
+String archiveExtension(ArchiveFormat format) => switch (format) {
+  ArchiveFormat.zip => '.zip',
+  ArchiveFormat.tar => '.tar',
+  ArchiveFormat.tarGz => '.tar.gz',
+};
 
 /// A saved job that synchronizes [sourcePath] into [destinationPath], by
 /// hand or on [schedule].
@@ -321,6 +375,8 @@ class AssistantPlanner {
       AssistantTools.move => _transfer(arguments, isMove: true),
       AssistantTools.rename => _rename(arguments),
       AssistantTools.createFolder => _createFolder(arguments),
+      AssistantTools.compress => _compress(arguments),
+      AssistantTools.extract => _extract(arguments),
       AssistantTools.saveJob => _saveJob(arguments),
       AssistantTools.runJob => Future.value(_runJob(arguments)),
       AssistantTools.listJobs => Future.value(
@@ -402,6 +458,239 @@ class AssistantPlanner {
       destProvider: destination.provider,
       destPath: destination.path,
     );
+  }
+
+  Future<AssistantPlan> _compress(Map<String, Object?> arguments) async {
+    final sourceTexts = _strings(arguments['sources']);
+    if (sourceTexts.isEmpty) {
+      return const AssistantRefusal(
+        AssistantRefusalReason.missingArgument,
+        'sources',
+      );
+    }
+    final sources = <ResolvedPath>[];
+    for (final text in sourceTexts) {
+      final refusal = _remoteRefusal(text);
+      if (refusal != null) return refusal;
+      final source = await _paths.existing(text);
+      if (source == null) {
+        return AssistantRefusal(AssistantRefusalReason.notFound, text);
+      }
+      if (!identical(source.provider, context.local)) {
+        return AssistantRefusal(AssistantRefusalReason.archiveNotLocal, text);
+      }
+      sources.add(source);
+    }
+    final provider = context.local;
+    // Each exclusion as written, and without a "klasörü" the model added.
+    final patterns = [
+      for (final text in _strings(arguments['exclude']))
+        if (_excludedForms(text) case final forms when forms.isNotEmpty)
+          (text.trim(), forms),
+    ];
+    // "The files in the folder": its items, so some can be left out.
+    final contents = arguments['contents_only'] == true || patterns.isNotEmpty;
+    final entries = <FileEntry>[];
+    final excluded = <String>[];
+    final unused = {for (final (text, _) in patterns) text};
+    for (final source in sources) {
+      if (!contents || !source.entry!.isDirectory) {
+        entries.add(source.entry!);
+        continue;
+      }
+      for (final child in await provider.list(source.path)) {
+        final hits = [
+          for (final (text, forms) in patterns)
+            if (forms.any((form) => _matches(form, child.name))) text,
+        ];
+        if (hits.isEmpty) {
+          entries.add(child);
+        } else {
+          excluded.add(child.name);
+          unused.removeAll(hits);
+        }
+      }
+    }
+    if (unused.isNotEmpty) {
+      return AssistantRefusal(AssistantRefusalReason.notFound, unused.first);
+    }
+    if (entries.isEmpty) {
+      return const AssistantRefusal(AssistantRefusalReason.nothingToArchive);
+    }
+    final first = sources.first;
+    final String destPath;
+    final destinationText = arguments['destination'];
+    if (destinationText is String && destinationText.trim().isNotEmpty) {
+      final destination = await _paths.existing(destinationText);
+      if (destination == null) {
+        return AssistantRefusal(
+          AssistantRefusalReason.notFound,
+          destinationText,
+        );
+      }
+      if (!identical(destination.provider, provider)) {
+        return AssistantRefusal(
+          AssistantRefusalReason.archiveNotLocal,
+          destinationText,
+        );
+      }
+      if (!destination.entry!.isDirectory) {
+        return AssistantRefusal(
+          AssistantRefusalReason.notAFolder,
+          destinationText,
+        );
+      }
+      destPath = destination.path;
+    } else if (contents && first.entry!.isDirectory) {
+      // "Into the same folder": beside the files it holds.
+      destPath = first.path;
+    } else {
+      destPath = provider.dirname(first.path);
+    }
+    final format = switch (arguments['format']) {
+      'tar' => ArchiveFormat.tar,
+      'tar.gz' || 'tgz' || 'targz' => ArchiveFormat.tarGz,
+      _ => ArchiveFormat.zip,
+    };
+    var name = arguments['name'] is String
+        ? (arguments['name']! as String).trim()
+        : '';
+    if (name.isEmpty) {
+      name = sources.length == 1
+          ? _withoutExtension(first.entry!.name, first.entry!.isDirectory)
+          : 'arsiv';
+    }
+    for (final extension in ['.tar.gz', '.tgz', '.zip', '.tar']) {
+      if (name.toLowerCase().endsWith(extension)) {
+        name = name.substring(0, name.length - extension.length);
+        break;
+      }
+    }
+    if (name.isEmpty || !_isPlainName(name)) {
+      return AssistantRefusal(AssistantRefusalReason.invalidName, name);
+    }
+    final proposal = CompressProposal(
+      provider: provider,
+      sources: entries,
+      destPath: destPath,
+      archiveName: name,
+      format: format,
+      excluded: excluded,
+    );
+    if (await _exists(
+      provider,
+      provider.joinPath(destPath, proposal.fileName),
+    )) {
+      return AssistantRefusal(
+        AssistantRefusalReason.alreadyExists,
+        proposal.fileName,
+      );
+    }
+    return proposal;
+  }
+
+  Future<AssistantPlan> _extract(Map<String, Object?> arguments) async {
+    final archiveText = arguments['archive'];
+    if (archiveText is! String || archiveText.trim().isEmpty) {
+      return const AssistantRefusal(
+        AssistantRefusalReason.missingArgument,
+        'archive',
+      );
+    }
+    final refusal = _remoteRefusal(archiveText);
+    if (refusal != null) return refusal;
+    final archive = await _paths.existing(archiveText);
+    if (archive == null) {
+      return AssistantRefusal(AssistantRefusalReason.notFound, archiveText);
+    }
+    if (!identical(archive.provider, context.local)) {
+      return AssistantRefusal(
+        AssistantRefusalReason.archiveNotLocal,
+        archiveText,
+      );
+    }
+    final lower = archive.entry!.name.toLowerCase();
+    if (archive.entry!.isDirectory ||
+        !['.zip', '.tar', '.tar.gz', '.tgz'].any(lower.endsWith)) {
+      return AssistantRefusal(
+        AssistantRefusalReason.notAnArchive,
+        archive.entry!.name,
+      );
+    }
+    final provider = context.local;
+    var destPath = provider.dirname(archive.path);
+    final destinationText = arguments['destination'];
+    if (destinationText is String && destinationText.trim().isNotEmpty) {
+      final destination = await _paths.existing(destinationText);
+      if (destination == null) {
+        return AssistantRefusal(
+          AssistantRefusalReason.notFound,
+          destinationText,
+        );
+      }
+      if (!identical(destination.provider, provider)) {
+        return AssistantRefusal(
+          AssistantRefusalReason.archiveNotLocal,
+          destinationText,
+        );
+      }
+      if (!destination.entry!.isDirectory) {
+        return AssistantRefusal(
+          AssistantRefusalReason.notAFolder,
+          destinationText,
+        );
+      }
+      destPath = destination.path;
+    }
+    return ExtractProposal(
+      provider: provider,
+      archive: archive.entry!,
+      destPath: destPath,
+    );
+  }
+
+  static List<String> _strings(Object? raw) => [
+    if (raw is List)
+      for (final item in raw)
+        if (item is String && item.trim().isNotEmpty) item,
+    if (raw is String && raw.trim().isNotEmpty) raw,
+  ];
+
+  /// A name, or a pattern with "*" and "?", compared without case.
+  static bool _matches(String pattern, String name) {
+    final wanted = pattern.toLowerCase();
+    final actual = name.toLowerCase();
+    if (!wanted.contains('*') && !wanted.contains('?')) {
+      return wanted == actual;
+    }
+    final regex = RegExp(
+      '^${RegExp.escape(wanted).replaceAll(r'\*', '.*').replaceAll(r'\?', '.')}\$',
+    );
+    return regex.hasMatch(actual);
+  }
+
+  /// The names an exclusion may mean: "eski/" or "'eski'" is "eski", and
+  /// "eski klasörü" is that name or, more likely, "eski".
+  static List<String> _excludedForms(String raw) {
+    final name = raw
+        .trim()
+        .replaceAll(RegExp(r'''^["'“”]+|["'“”]+$'''), '')
+        .replaceAll(RegExp(r'[\\/]+$'), '');
+    if (name.isEmpty) return const [];
+    final stripped = name.replaceFirst(
+      RegExp(
+        r'\s+(klasör|klasor|dizin|dosya|folder|file)\S*$',
+        caseSensitive: false,
+      ),
+      '',
+    );
+    return {name, if (stripped.isNotEmpty) stripped}.toList();
+  }
+
+  static String _withoutExtension(String name, bool isDirectory) {
+    if (isDirectory) return name;
+    final dot = name.lastIndexOf('.');
+    return dot > 0 ? name.substring(0, dot) : name;
   }
 
   Future<AssistantPlan> _rename(Map<String, Object?> arguments) async {

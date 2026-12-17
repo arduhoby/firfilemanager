@@ -10,6 +10,8 @@ abstract final class AssistantTools {
   static const move = 'move_items';
   static const rename = 'rename_item';
   static const createFolder = 'create_folder';
+  static const compress = 'compress_items';
+  static const extract = 'extract_archive';
   static const saveJob = 'save_sync_job';
   static const runJob = 'run_sync_job';
   static const listJobs = 'list_sync_jobs';
@@ -31,6 +33,69 @@ abstract final class AssistantTools {
   };
 
   static const List<AiToolSpec> all = [
+    AiToolSpec(
+      name: compress,
+      description:
+          'Dosya veya klasörleri zip (ya da tar, tar.gz) arşivine sıkıştırır. '
+          'Kullanıcının hariç tuttuğu her şeyi exclude listesine, istediği '
+          'hedef klasörü destination alanına mutlaka yaz.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'sources': {
+            ..._stringList,
+            'description': 'Arşivlenecek dosya veya klasörler.',
+          },
+          'exclude': {
+            ..._stringList,
+            'description':
+                'Arşive katılmayacak dosya veya alt klasör adları. Örnek: '
+                '"eski klasörünü katma" → ["eski"], "log dosyaları hariç" → '
+                '["*.log"], "tmp olmadan" → ["tmp"].',
+          },
+          'destination': {
+            'type': 'string',
+            'description':
+                'Arşivin yazılacağı klasör ("Belgeler klasörüne" denirse '
+                'Belgeler). Söylenmediyse yazma.',
+          },
+          'contents_only': {
+            'type': 'boolean',
+            'description':
+                'Yalnızca "klasördeki dosyalar" veya "klasörün içindekiler" '
+                'denirse true; "klasörü sıkıştır" denirse yazma.',
+          },
+          'name': {
+            'type': 'string',
+            'description': 'Arşivin adı, söylendiyse.',
+          },
+          'format': {
+            'type': 'string',
+            'enum': ['zip', 'tar', 'tar.gz'],
+          },
+        },
+        'required': ['sources'],
+      },
+    ),
+    AiToolSpec(
+      name: extract,
+      description:
+          'Bir zip, tar veya tar.gz arşivini açar. İçindekiler arşivle aynı '
+          'adlı yeni bir klasöre çıkarılır.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'archive': {'type': 'string'},
+          'destination': {
+            'type': 'string',
+            'description':
+                'Açılacağı klasör ("Belgeler\'e aç" denirse Belgeler). '
+                'Söylenmediyse yazma; arşivin yanına açılır.',
+          },
+        },
+        'required': ['archive'],
+      },
+    ),
     AiToolSpec(
       name: copy,
       description:
@@ -385,7 +450,8 @@ abstract final class AssistantTools {
       'analyze_disk çağır. Program kurmak için install_program, program '
       'aramak için search_programs çağır; terminal komutu önerme. '
       'Önbellek temizliği için clean_up, uygulama kaldırmak için '
-      'uninstall_app çağır. '
+      'uninstall_app çağır. Sıkıştırmak veya zip için compress_items, '
+      'arşivi açmak için extract_archive çağır. '
       'Soru, hata açıklaması veya sohbet '
       'için araç çağırma, cevap yaz.';
 
@@ -435,6 +501,13 @@ abstract final class AssistantTools {
       RegExp(
         r'\b(temizl|onbellek|cache|gereksiz|cop\b|kaldir|sil\b|silmek|'
         r'uninstall|yer ac|mole)',
+      ),
+    ),
+    (
+      {compress, extract},
+      RegExp(
+        r'\b(zip|unzip|tar\b|tgz|gz\b|ars?iv|sikistir|ac\b|acar|cikar|'
+        r'paketle|rar\b|7z)',
       ),
     ),
     (

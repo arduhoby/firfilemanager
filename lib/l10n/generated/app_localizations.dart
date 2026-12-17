@@ -1874,6 +1874,18 @@ abstract class AppLocalizations {
   /// **'The model did not answer in time.'**
   String get assistantErrorTimeout;
 
+  /// No description provided for @assistantErrorCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped.'**
+  String get assistantErrorCancelled;
+
+  /// No description provided for @assistantStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get assistantStop;
+
   /// No description provided for @assistantErrorServer.
   ///
   /// In en, this message translates to:
@@ -2904,6 +2916,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'and {count} more'**
   String assistantMoreFiles(String count);
+
+  /// No description provided for @assistantProposalCompress.
+  ///
+  /// In en, this message translates to:
+  /// **'Compress'**
+  String get assistantProposalCompress;
+
+  /// No description provided for @assistantProposalExtract.
+  ///
+  /// In en, this message translates to:
+  /// **'Open an archive'**
+  String get assistantProposalExtract;
+
+  /// No description provided for @assistantFieldExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Left out'**
+  String get assistantFieldExcluded;
+
+  /// No description provided for @assistantFieldArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get assistantFieldArchive;
+
+  /// No description provided for @assistantRefusalArchiveNotLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Archives are made and opened only on this computer: {detail}'**
+  String assistantRefusalArchiveNotLocal(String detail);
+
+  /// No description provided for @assistantRefusalNothingToArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is left to archive after the exclusions.'**
+  String get assistantRefusalNothingToArchive;
+
+  /// No description provided for @assistantRefusalNotAnArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a zip, tar or tar.gz archive: {detail}'**
+  String assistantRefusalNotAnArchive(String detail);
 }
 
 class _AppLocalizationsDelegate

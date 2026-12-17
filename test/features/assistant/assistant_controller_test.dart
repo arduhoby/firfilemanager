@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fir_file_manager/core/ai/ai_exception.dart';
@@ -42,8 +43,14 @@ class _ScriptedModel extends LocalModelService {
     toolsOffered.add(tools);
     final next = replies.removeAt(0);
     if (next is AiException) throw next;
+    if (next is Completer<AiReply>) return next.future;
     return next as AiReply;
   }
+
+  int cancels = 0;
+
+  @override
+  void cancel() => cancels++;
 }
 
 AiReply _call(String name, Map<String, Object?> arguments) => AiReply(
@@ -189,6 +196,30 @@ void main() {
       expect(state().busy, isFalse);
     },
   );
+
+  test('a question can be stopped while the model thinks', () async {
+    final late = Completer<AiReply>();
+    model.replies.add(late);
+    final asking = controller().send('Belgeleri zip le');
+    await Future<void>.delayed(Duration.zero);
+    expect(state().busy, isTrue);
+
+    controller().stopAsking();
+
+    expect(state().busy, isFalse);
+    expect(model.cancels, 1);
+    expect(
+      (state().items.last as AssistantErrorItem).code,
+      AiErrorCode.cancelled,
+    );
+    // An answer that still arrives is dropped, and a new question works.
+    late.complete(copyReport);
+    await asking;
+    expect(state().items.whereType<AssistantProposalItem>(), isEmpty);
+    model.replies.add(const AiReply(text: 'Tamam', toolCalls: []));
+    await controller().send('merhaba');
+    expect((state().items.last as AssistantReplyItem).text, 'Tamam');
+  });
 
   test('an empty question is ignored', () async {
     await controller().send('   ');

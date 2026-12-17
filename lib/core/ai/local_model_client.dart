@@ -11,12 +11,30 @@ class LocalModelClient {
     required this.baseUri,
     required String authorization,
     this.timeout = const Duration(minutes: 3),
+    this.maxTokens = 1024,
   }) : _authorization = authorization;
 
   final Uri baseUri;
   final String _authorization;
   final Duration timeout;
+
+  /// The longest answer: tool calls and short replies fit easily; a model
+  /// that rambles is cut off instead of writing for minutes.
+  final int maxTokens;
   final HttpClient _http = HttpClient();
+  final Set<HttpClientRequest> _open = {};
+
+  /// Drops every request still waiting for an answer; each throws
+  /// [AiErrorCode.cancelled]. Closing the connection also makes llama-server
+  /// stop generating.
+  void cancel() {
+    for (final request in _open.toList()) {
+      request.abort(
+        const AiException(AiErrorCode.cancelled, 'stopped by the user'),
+      );
+    }
+    _open.clear();
+  }
 
   /// One reply to [messages]. With [tools] the model may answer with tool
   /// calls instead of text; nothing runs here, the caller decides.
@@ -33,6 +51,7 @@ class LocalModelClient {
       'messages': [for (final message in messages) message.toJson()],
       if (tools.isNotEmpty) 'tools': [for (final tool in tools) tool.toJson()],
       'temperature': temperature,
+      'max_tokens': maxTokens,
       // Reuse the cached prompt prefix: the tool definitions are the same
       // on every request and are most of the prompt.
       'cache_prompt': true,
@@ -64,12 +83,19 @@ class LocalModelClient {
     final request = await _http.postUrl(
       baseUri.resolve('/v1/chat/completions'),
     );
-    request.headers
-      ..contentType = ContentType.json
-      ..set(HttpHeaders.authorizationHeader, _authorization);
-    request.add(utf8.encode(body));
-    final response = await request.close();
-    final text = await response.transform(utf8.decoder).join();
+    _open.add(request);
+    final String text;
+    final HttpClientResponse response;
+    try {
+      request.headers
+        ..contentType = ContentType.json
+        ..set(HttpHeaders.authorizationHeader, _authorization);
+      request.add(utf8.encode(body));
+      response = await request.close();
+      text = await response.transform(utf8.decoder).join();
+    } finally {
+      _open.remove(request);
+    }
     if (response.statusCode != 200) {
       throw AiException(
         AiErrorCode.serverError,

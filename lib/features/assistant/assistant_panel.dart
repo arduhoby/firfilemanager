@@ -288,6 +288,13 @@ String refusalText(gen.AppLocalizations l10n, AssistantRefusal refusal) {
     AssistantRefusalReason.appAmbiguous => l10n.assistantRefusalAppAmbiguous(
       detail,
     ),
+    AssistantRefusalReason.archiveNotLocal =>
+      l10n.assistantRefusalArchiveNotLocal(detail),
+    AssistantRefusalReason.nothingToArchive =>
+      l10n.assistantRefusalNothingToArchive,
+    AssistantRefusalReason.notAnArchive => l10n.assistantRefusalNotAnArchive(
+      detail,
+    ),
   };
 }
 
@@ -297,6 +304,7 @@ String errorText(gen.AppLocalizations l10n, AiErrorCode code) => switch (code) {
   AiErrorCode.startFailed => l10n.assistantErrorStartFailed,
   AiErrorCode.timeout => l10n.assistantErrorTimeout,
   AiErrorCode.serverError => l10n.assistantErrorServer,
+  AiErrorCode.cancelled => l10n.assistantErrorCancelled,
 };
 
 class _Bubble extends StatelessWidget {
@@ -466,6 +474,37 @@ class _ProposalCard extends ConsumerWidget {
             _place(proposal.provider, proposal.parentPath),
           ),
           (l10n.assistantFieldNewName, proposal.name),
+        ],
+      ),
+      CompressProposal(:final provider, :final sources, :final excluded) => (
+        Icons.folder_zip_outlined,
+        l10n.assistantProposalCompress,
+        [
+          (
+            l10n.assistantFieldSource,
+            [
+              for (final entry in sources.take(8)) _where(provider, entry),
+              if (sources.length > 8)
+                l10n.assistantMoreFiles('${sources.length - 8}'),
+            ].join('\n'),
+          ),
+          if (excluded.isNotEmpty)
+            (l10n.assistantFieldExcluded, excluded.join(', ')),
+          (
+            l10n.assistantFieldArchive,
+            _place(
+              provider,
+              provider.joinPath(proposal.destPath, proposal.fileName),
+            ),
+          ),
+        ],
+      ),
+      ExtractProposal(:final provider, :final archive) => (
+        Icons.unarchive_outlined,
+        l10n.assistantProposalExtract,
+        [
+          (l10n.assistantFieldArchive, _where(provider, archive)),
+          (l10n.assistantFieldTarget, _place(provider, proposal.destPath)),
         ],
       ),
       SaveSyncJobProposal() => (
@@ -887,11 +926,20 @@ class _QuestionFieldState extends ConsumerState<_QuestionField> {
               ),
             ),
           ),
-          IconButton(
-            tooltip: l10n.assistantSend,
-            icon: const Icon(Icons.send_rounded, size: 20),
-            onPressed: busy ? null : _send,
-          ),
+          if (busy)
+            IconButton(
+              key: const ValueKey('assistant-stop'),
+              tooltip: l10n.assistantStop,
+              icon: const Icon(Icons.stop_circle_outlined, size: 20),
+              onPressed: () =>
+                  ref.read(assistantControllerProvider.notifier).stopAsking(),
+            )
+          else
+            IconButton(
+              tooltip: l10n.assistantSend,
+              icon: const Icon(Icons.send_rounded, size: 20),
+              onPressed: _send,
+            ),
         ],
       ),
     );

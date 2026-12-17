@@ -25,6 +25,9 @@ void main() {
       ('Belgelerdeki PDF dosyalarını bul', AssistantTools.findFiles),
       ('Diskimde yer kalmadı', AssistantTools.analyzeDisk),
       ('İNDİRİLENLER de büyük dosyalar', AssistantTools.analyzeDisk),
+      ('Projeler klasörünü zip le', AssistantTools.compress),
+      ('Bu klasörü sıkıştır', AssistantTools.compress),
+      ('paket.zip arşivini aç', AssistantTools.extract),
     ]) {
       final offered = tools(question);
       expect(offered, contains(expected), reason: question);

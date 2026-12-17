@@ -15,6 +15,9 @@ enum AiErrorCode {
 
   /// llama-server answered with an error or something unreadable.
   serverError,
+
+  /// The user stopped the question.
+  cancelled,
 }
 
 class AiException implements Exception {

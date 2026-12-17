@@ -368,8 +368,22 @@ class AssistantController extends Notifier<AssistantState> {
   void close() => state = state.copyWith(open: false);
 
   void clear() {
+    stopAsking();
     stopAllTasks();
     state = state.copyWith(items: const []);
+  }
+
+  /// Counts questions; an answer to an older (stopped) one is dropped.
+  var _question = 0;
+
+  /// Stops the question the model is working on. Whatever it still answers
+  /// is thrown away, and a new question can be asked at once.
+  void stopAsking() {
+    if (!state.busy) return;
+    _question++;
+    ref.read(localModelServiceProvider).cancel();
+    _add(AssistantErrorItem(_nextId++, AiErrorCode.cancelled));
+    state = state.copyWith(busy: false);
   }
 
   final Map<int, CancelToken> _tasks = {};
@@ -484,6 +498,8 @@ class AssistantController extends Notifier<AssistantState> {
     final history = _history();
     _add(AssistantUserItem(_nextId++, shown, kind: kind));
     state = state.copyWith(busy: true);
+    final asked = ++_question;
+    bool stopped() => asked != _question;
     try {
       final messages = [
         AiMessage.system(system),
@@ -498,9 +514,11 @@ class AssistantController extends Notifier<AssistantState> {
         final reply = await ref
             .read(localModelServiceProvider)
             .chat(messages, tools: tools);
+        if (stopped()) return;
         // Without tools offered (an explanation) no call becomes a proposal.
         final calls = tools.isEmpty ? const <AiToolCall>[] : reply.toolCalls;
         final plans = [for (final call in calls) await planner.plan(call)];
+        if (stopped()) return;
         for (final (index, plan) in plans.indexed) {
           // A list the model asks for again is already on screen.
           if (plan is AssistantInfo && !shownInfo.add(calls[index].name)) {
@@ -535,13 +553,15 @@ class AssistantController extends Notifier<AssistantState> {
         break;
       }
     } on AiException catch (error) {
+      if (stopped()) return;
       debugPrint('ASSISTANT FAILED: ${error.code.name}: ${error.message}');
       _add(AssistantErrorItem(_nextId++, error.code));
     } on StorageException catch (error) {
+      if (stopped()) return;
       debugPrint('ASSISTANT PLAN FAILED: ${error.code}: ${error.message}');
       _add(AssistantErrorItem(_nextId++, AiErrorCode.serverError));
     } finally {
-      state = state.copyWith(busy: false);
+      if (!stopped()) state = state.copyWith(busy: false);
     }
   }
 
@@ -736,6 +756,17 @@ class AssistantController extends Notifier<AssistantState> {
     } on StorageException catch (error) {
       _replace(
         item.copyWith(status: ProposalStatus.failed, error: error.message),
+      );
+    } on Exception catch (error) {
+      // The archive engine reports an unreadable or locked archive this way.
+      debugPrint('ASSISTANT FILE OPERATION FAILED: $error');
+      _replace(
+        item.copyWith(
+          status: ProposalStatus.failed,
+          error: redactSecrets(
+            error.toString().replaceFirst('Exception: ', ''),
+          ),
+        ),
       );
     }
   }

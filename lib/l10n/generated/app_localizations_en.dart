@@ -1016,6 +1016,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantErrorTimeout => 'The model did not answer in time.';
 
   @override
+  String get assistantErrorCancelled => 'Stopped.';
+
+  @override
+  String get assistantStop => 'Stop';
+
+  @override
   String get assistantErrorServer =>
       'Talking to the model failed. The log has the details.';
 
@@ -1635,5 +1641,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String assistantMoreFiles(String count) {
     return 'and $count more';
+  }
+
+  @override
+  String get assistantProposalCompress => 'Compress';
+
+  @override
+  String get assistantProposalExtract => 'Open an archive';
+
+  @override
+  String get assistantFieldExcluded => 'Left out';
+
+  @override
+  String get assistantFieldArchive => 'Archive';
+
+  @override
+  String assistantRefusalArchiveNotLocal(String detail) {
+    return 'Archives are made and opened only on this computer: $detail';
+  }
+
+  @override
+  String get assistantRefusalNothingToArchive =>
+      'Nothing is left to archive after the exclusions.';
+
+  @override
+  String assistantRefusalNotAnArchive(String detail) {
+    return 'Not a zip, tar or tar.gz archive: $detail';
   }
 }

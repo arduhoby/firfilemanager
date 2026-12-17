@@ -648,6 +648,8 @@
   "assistantErrorServerMissing": "llama-server was not found. Choose it under Settings → Assistant.",
   "assistantErrorStartFailed": "The model could not be started. The log has the details.",
   "assistantErrorTimeout": "The model did not answer in time.",
+  "assistantErrorCancelled": "Stopped.",
+  "assistantStop": "Stop",
   "assistantErrorServer": "Talking to the model failed. The log has the details.",
   "assistantSettingsTitle": "Assistant (experimental)",
   "assistantSettingsEnable": "Show the assistant",
@@ -858,5 +860,14 @@
   "assistantUninstallNote": "The app and its leftovers go to the Trash, so they can be put back. An app that needs an administrator password cannot be removed from here.",
   "assistantUninstallDone": "Removed; it is in the Trash.",
   "assistantMoreFiles": "and {count} more",
-  "@assistantMoreFiles": {"placeholders": {"count": {"type": "String"}}}
+  "@assistantMoreFiles": {"placeholders": {"count": {"type": "String"}}},
+  "assistantProposalCompress": "Compress",
+  "assistantProposalExtract": "Open an archive",
+  "assistantFieldExcluded": "Left out",
+  "assistantFieldArchive": "Archive",
+  "assistantRefusalArchiveNotLocal": "Archives are made and opened only on this computer: {detail}",
+  "@assistantRefusalArchiveNotLocal": {"placeholders": {"detail": {"type": "String"}}},
+  "assistantRefusalNothingToArchive": "Nothing is left to archive after the exclusions.",
+  "assistantRefusalNotAnArchive": "Not a zip, tar or tar.gz archive: {detail}",
+  "@assistantRefusalNotAnArchive": {"placeholders": {"detail": {"type": "String"}}}
 }

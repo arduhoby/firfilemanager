@@ -79,6 +79,9 @@ class LocalModelService {
     );
   }
 
+  /// Stops the question being answered; the server keeps running.
+  void cancel() => _client?.cancel();
+
   Future<void> stop() async {
     final starting = _starting;
     if (starting != null) {

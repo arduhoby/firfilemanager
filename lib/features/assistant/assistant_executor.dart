@@ -1,5 +1,6 @@
 import '../../core/storage/models/transfer_progress.dart';
 import '../file_operations/file_operations_service.dart';
+import '../file_operations/file_operations_state.dart';
 import 'assistant_planner.dart';
 
 /// Runs an approved proposal through the single operation engine, so it is
@@ -44,6 +45,33 @@ class AssistantExecutor {
           name: proposal.name,
         );
         return null;
+      case CompressProposal():
+        // One target: the engine's multi-panel compress with a single
+        // destination folder, named by a panel id the assistant owns.
+        const target = PanelId('assistant');
+        final result = await _service.compressToPanels(
+          entries: proposal.sources,
+          sourceProvider: proposal.provider,
+          destinationPanelIds: const [target],
+          destinationPaths: {target: proposal.destPath},
+          archiveName: proposal.archiveName,
+          format: proposal.format,
+        );
+        final outcome = result.targets.single;
+        return TransferProgress(
+          operation: TransferOperation.zip,
+          state: outcome.isSuccessful
+              ? TransferState.completed
+              : result.wasCancelled
+              ? TransferState.cancelled
+              : TransferState.failed,
+          error: outcome.error,
+        );
+      case ExtractProposal():
+        return _service.extractArchive(
+          archivePath: proposal.archive.path,
+          destDir: proposal.destPath,
+        );
     }
   }
 }

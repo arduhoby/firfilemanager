@@ -425,6 +425,8 @@
   "assistantErrorServerMissing": "llama-server bulunamadı. Ayarlar → Asistan bölümünden programın yerini seç.",
   "assistantErrorStartFailed": "Model başlatılamadı. Ayrıntı logda.",
   "assistantErrorTimeout": "Model zamanında cevap vermedi.",
+  "assistantErrorCancelled": "Durduruldu.",
+  "assistantStop": "Durdur",
   "assistantErrorServer": "Modelle konuşurken hata oluştu. Ayrıntı logda.",
   "assistantSettingsTitle": "Asistan (deneysel)",
   "assistantSettingsEnable": "Asistanı göster",
@@ -595,5 +597,14 @@
   "assistantFieldFiles": "Dosyalar",
   "assistantUninstallNote": "Uygulama ve kalıntıları çöp kutusuna taşınır, oradan geri alınabilir. Yönetici parolası isteyen bir uygulama buradan kaldırılamaz.",
   "assistantUninstallDone": "Kaldırıldı, çöp kutusunda.",
-  "assistantMoreFiles": "ve {count} tane daha"
+  "assistantMoreFiles": "ve {count} tane daha",
+  "assistantProposalCompress": "Sıkıştır",
+  "assistantProposalExtract": "Arşivi aç",
+  "assistantFieldExcluded": "Hariç",
+  "assistantFieldArchive": "Arşiv",
+  "assistantRefusalArchiveNotLocal": "Arşiv yalnızca bu bilgisayarda oluşturulur ve açılır: {detail}",
+  "@assistantRefusalArchiveNotLocal": {"placeholders": {"detail": {"type": "String"}}},
+  "assistantRefusalNothingToArchive": "Hariç tutulanlardan sonra arşivlenecek bir şey kalmadı.",
+  "assistantRefusalNotAnArchive": "Zip, tar veya tar.gz arşivi değil: {detail}",
+  "@assistantRefusalNotAnArchive": {"placeholders": {"detail": {"type": "String"}}}
 }

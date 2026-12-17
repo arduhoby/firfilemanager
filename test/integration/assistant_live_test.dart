@@ -678,4 +678,73 @@ void main() {
         : false,
     timeout: const Timeout(Duration(minutes: 5)),
   );
+
+  test(
+    'Turkish zip requests keep what is left out and where it goes',
+    () async {
+      final home = Directory.systemTemp.createTempSync('fir-assistant-zip-');
+      addTearDown(() => home.deleteSync(recursive: true));
+      Directory('${home.path}/Projeler/eski').createSync(recursive: true);
+      Directory('${home.path}/Documents').createSync();
+      File('${home.path}/Projeler/a.txt').writeAsStringSync('a');
+      File('${home.path}/paket.zip').writeAsStringSync('x');
+      final local = LocalProvider(homePathOverride: home.path);
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
+      addTearDown(service.stop);
+      final container = ProviderContainer(
+        overrides: [
+          localModelServiceProvider.overrideWithValue(service),
+          assistantContextProvider.overrideWithValue(
+            () async => AssistantContext(
+              active: AssistantPanel(provider: local, path: home.path),
+              local: local,
+            ),
+          ),
+          assistantRefreshPanelsProvider.overrideWithValue(() async {}),
+        ],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(assistantControllerProvider.notifier);
+      Future<FileOperationProposal> ask(String request) async {
+        controller.clear();
+        await controller.send(request);
+        return container
+                .read(assistantControllerProvider)
+                .items
+                .whereType<AssistantProposalItem>()
+                .single
+                .proposal
+            as FileOperationProposal;
+      }
+
+      final without =
+          await ask(
+                'Projeler klasöründeki dosyaları aynı dizine zip le ama eski '
+                'klasörünü katma',
+              )
+              as CompressProposal;
+      expect(without.excluded, ['eski']);
+      expect(without.destPath, '${home.path}/Projeler');
+
+      final named =
+          await ask(
+                'Projeler klasörünü Belgeler klasörüne yedek adıyla tar.gz olarak '
+                'sıkıştır',
+              )
+              as CompressProposal;
+      expect(named.destPath, '${home.path}/Documents');
+      expect(named.fileName, 'yedek.tar.gz');
+
+      final open =
+          await ask('paket.zip arşivini Belgeler klasörüne aç')
+              as ExtractProposal;
+      expect(open.destPath, '${home.path}/Documents');
+    },
+    skip: Platform.environment['FIR_AI_MODEL'] == null
+        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
+        : false,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 }

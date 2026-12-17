@@ -105,8 +105,32 @@ void main() {
     expect(reply.cachedPromptTokens, 1350);
     final body = fake.chatBodies.single;
     expect(body['cache_prompt'], isTrue);
+    expect(body['max_tokens'], 1024);
     expect(body['chat_template_kwargs'], {'enable_thinking': false});
     expect((body['tools']! as List).single, isA<Map<String, Object?>>());
+  });
+
+  test('a question that is stopped ends at once', () async {
+    // A server that reads the request and never answers.
+    final silent = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => silent.close(force: true));
+    silent.listen((request) => request.drain<void>());
+    final client = LocalModelClient(
+      baseUri: Uri.parse('http://127.0.0.1:${silent.port}'),
+      authorization: 'Bearer x',
+    );
+    addTearDown(client.close);
+
+    final asking = client.chat(const [AiMessage.user('zip le')]);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    client.cancel();
+
+    await expectLater(
+      asking.timeout(const Duration(seconds: 2)),
+      throwsA(
+        isA<AiException>().having((e) => e.code, 'code', AiErrorCode.cancelled),
+      ),
+    );
   });
 
   test('a request without the key is refused', () async {
