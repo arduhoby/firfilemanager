@@ -20,6 +20,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Note: AGENTS.md describes a `FakeStorageProvider` and a `StorageCapabilities` class. Those names don't exist in the code. The test double is `MockStorageProvider` (`test/core/storage/mock_storage_provider.dart`). Optional capabilities are modelled as interfaces/mixins such as `ParallelTransferCapable` and `SecureEraseCapable` in `lib/core/storage/`.
 
+## Editing: minimal and non-breaking
+
+Every code change follows the `minimal-safe-edit` skill (`.claude/skills/minimal-safe-edit/SKILL.md`). Load it before editing. In this repository that means:
+
+- **Smallest diff that solves the request.** No speculative abstractions, extra settings or unrequested features. A fix goes into the one shared step that has the bug (AGENTS.md §3A), not around it.
+- **Keep existing behaviour.** Don't refactor working code or change the shared contract (`StorageProvider`, `FileEntry`, `TransferProgress`, `StorageException`) unless asked. If a fix has to change it, say so and list the affected adapters first.
+- **Reformat only your own lines.** Run `dart format` only on files you created or that were already formatted at `HEAD`. Never format a whole folder. If the formatter touches lines you didn't change, restore them before committing.
+- **Stay in scope.** Unrelated bugs, dead code or debt found on the way are reported to the user, not fixed in the same change.
+- **Ask when unclear.** Ask a short question before editing when an edge case could break existing behaviour.
+- **Prove the fix, then prove nothing broke.**
+  - A bug fix starts with a test that fails for the same reason the user saw. Check that it fails without the fix.
+  - Then run the whole suite (`flutter test`) and `flutter analyze`. The analyzer issue count must not grow.
+  - A passing test only covers the conditions it sets up. Slow disks (FAT USB), real servers and other platforms are reported as **not verified** unless they were actually run.
+
 ## Commands
 
 ```bash
