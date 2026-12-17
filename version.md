@@ -3,6 +3,26 @@
 > Kural: her oturum sürümün yama numarasını +1 büyütür. Görünür sürüm `pubspec.yaml`
 > içindedir ve **Ayarlar → Sürüm** satırında gösterilir.
 
+## v1.4.0 (2026-12-17) — Yerel Asistan ve Yeni İkon
+
+**Yerel asistan (isteğe bağlı):** Uygulamanın içinde çalışan bir yapay zekâ asistanı (Qwen3.5 4B, llama.cpp). Yalnızca uygulama açıkken çalışır; internete bir şey göndermez. Model pakete girmez: kullanıcı asistanı açınca, seçtiği klasöre indirilir. İstemeyen için asistan kapalı kalır, uygulama eskisi gibi çalışır.
+- Türkçe isteği dosya işlemine çevirir (kopyala, taşı, yeniden adlandır, klasör aç); her işlem onay kartından sonra uygulamanın kendi işlem motoruyla yapılır.
+- Başarısız bir işlemin nedenini açıklar.
+- Yedekleme ve eşitleme işlerini kaydeder, zamanlar (macOS'ta launchd), çalıştırır ve raporunu gösterir.
+- Bağlantı kurmaya yardım eder (SMB, SFTP, FTP, WebDAV, bulut); formu doldurur, parolayı kullanıcı girer. Ağdaki sunucuları tarar.
+- Ayarları değiştirir (tema, dil, yazı boyutu, sıralama, gizli dosyalar…).
+- Dosya arar (ad, tür, boyut, tarih) ve bir klasörün neyle dolduğunu gösterir.
+- Program arar ve kurar (macOS: Homebrew, Windows: winget).
+- Mole ile önbellek temizliği yapar ve uygulama kaldırır; her şey çöp kutusuna gider, geri alınabilir.
+
+**Güvenlik:** Parolalar modele gitmez. Asistan hiçbir şeyi kalıcı silmez. Yerel model sunucusunun anahtarı artık komut satırında görünmüyor; uygulama `kill` ile kapatılınca sunucu da kapanıyor.
+
+**Dağıtım:** llama-server macOS (Apple Silicon) paketine ve Windows ZIP'ine ekleniyor; sabit SHA-256 özetiyle doğrulanıyor. Intel Mac'te asistan, bilgisayarda kurulu bir llama-server ile çalışır.
+
+**Yeni ikon:** turkuaz klasör, içinde köknar, köşede asistanın yıldızı. Tüm platformlar için tek kaynaktan çiziliyor (`tool/app_icon/generate_app_icon.dart`).
+
+**Doğrulanmayan:** Windows ve Linux'ta hiç denenmedi. Program kurulumu, Mole temizliği ve uygulama kaldırma gerçek modelle önizleme düzeyinde denendi; gerçek kurulum ve silme yapılmadı. Windows'ta Mole bağlı değil.
+
 ## v1.3.2 (2026-12-17) — Büyük Klasör Kopyası
 
 **Hatalar:**
