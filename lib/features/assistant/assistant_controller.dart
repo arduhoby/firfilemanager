@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/ai/ai_exception.dart';
 import '../../core/ai/ai_models.dart';
 import '../../core/ai/local_model_service.dart';
+import '../../core/platform/package_manager.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/models/transfer_progress.dart';
@@ -106,6 +107,7 @@ class AssistantProposalItem extends AssistantItem {
     this.proposal, {
     this.status = ProposalStatus.pending,
     this.error,
+    this.output = const [],
   });
 
   final AssistantProposal proposal;
@@ -114,16 +116,30 @@ class AssistantProposalItem extends AssistantItem {
   /// Why the operation failed, when it did.
   final String? error;
 
-  AssistantProposalItem copyWith({ProposalStatus? status, String? error}) =>
-      AssistantProposalItem(
-        id,
-        proposal,
-        status: status ?? this.status,
-        error: error ?? this.error,
-      );
+  /// The last lines an installer printed.
+  final List<String> output;
+
+  AssistantProposalItem copyWith({
+    ProposalStatus? status,
+    String? error,
+    List<String>? output,
+  }) => AssistantProposalItem(
+    id,
+    proposal,
+    status: status ?? this.status,
+    error: error ?? this.error,
+    output: output ?? this.output,
+  );
 }
 
 enum TaskStatus { running, done, cancelled, failed }
+
+/// Programs found for a search, each with a way to install it.
+class AssistantPackageListItem extends AssistantItem {
+  const AssistantPackageListItem(super.id, this.info);
+
+  final PackageListInfo info;
+}
 
 /// A search or disk analysis: running with its progress, then its result.
 class AssistantTaskItem extends AssistantItem {
@@ -238,6 +254,7 @@ final assistantContextProvider = Provider<Future<AssistantContext> Function()>((
       syncReports: reports,
       connections: ref.read(connectionRepositoryProvider),
       settings: ref.read(settingsProvider),
+      packageManager: ref.read(assistantPackageManagerProvider),
     );
   };
 });
@@ -247,6 +264,13 @@ final assistantNetworkScanProvider =
     Provider<Future<List<DiscoveredService>> Function()>(
       (ref) => ref.read(networkScannerProvider.notifier).scanNetwork,
     );
+
+/// This computer's package manager, looked up once. Tests replace it.
+final assistantPackageManagerProvider =
+    Provider<Future<PackageManager?> Function()>((ref) {
+      Future<PackageManager?>? found;
+      return () => found ??= findPackageManager();
+    });
 
 /// Searches and measures folders. Tests replace it.
 final assistantFileSearchProvider = Provider<FileSearch>(
@@ -487,6 +511,7 @@ class AssistantController extends Notifier<AssistantState> {
 
   void _showPlan(AssistantPlan plan) => _add(switch (plan) {
     AssistantTask() => _startTask(plan),
+    PackageListInfo() => AssistantPackageListItem(_nextId++, plan),
     AssistantProposal() => AssistantProposalItem(_nextId++, plan),
     AssistantRefusal() => AssistantRefusalItem(_nextId++, plan),
     SyncJobListInfo(:final jobs) => AssistantJobListItem(_nextId++, jobs),
@@ -517,6 +542,8 @@ class AssistantController extends Notifier<AssistantState> {
         await _runSyncJob(item, proposal);
       case ScanNetworkProposal():
         await _scanNetwork(item);
+      case final InstallPackageProposal proposal:
+        await _install(item, proposal);
       case SettingProposal(:final change):
         await ref.read(assistantSettingsWriterProvider)(change);
         _replace(item.copyWith(status: ProposalStatus.done));
@@ -536,6 +563,79 @@ class AssistantController extends Notifier<AssistantState> {
         item.copyWith(status: ProposalStatus.failed, error: error.message),
       );
     }
+  }
+
+  static const _shownOutput = 8;
+
+  Future<void> _install(
+    AssistantProposalItem item,
+    InstallPackageProposal proposal,
+  ) async {
+    var current = item;
+    final lines = <String>[];
+    void show(AssistantProposalItem next) {
+      current = next;
+      if (state.items.any((existing) => existing.id == next.id)) {
+        _replace(next);
+      }
+    }
+
+    try {
+      await proposal.manager.install(
+        proposal.package,
+        onLine: (line) {
+          final text = redactSecrets(line.trimRight());
+          if (text.trim().isEmpty) return;
+          lines.add(text);
+          if (lines.length > _shownOutput) lines.removeAt(0);
+          show(current.copyWith(output: List.unmodifiable(lines)));
+        },
+      );
+      // Trust what is on the computer, not the installer's exit code alone.
+      final after = await proposal.manager.info(proposal.package.id);
+      final ok = after?.installed ?? true;
+      show(
+        current.copyWith(
+          status: ok ? ProposalStatus.done : ProposalStatus.failed,
+          error: ok ? null : proposal.package.id,
+        ),
+      );
+    } on PackageManagerException catch (error) {
+      debugPrint('ASSISTANT INSTALL FAILED: $error');
+      show(
+        current.copyWith(
+          status: ProposalStatus.failed,
+          error: lines.isEmpty ? error.message : lines.last,
+        ),
+      );
+    } on ProcessException catch (error) {
+      debugPrint('ASSISTANT INSTALL FAILED: ${error.message}');
+      show(
+        current.copyWith(status: ProposalStatus.failed, error: error.message),
+      );
+    }
+  }
+
+  /// Offers to install [package], chosen from a search result.
+  void proposeInstall(PackageManager manager, PackageInfo package) {
+    if (package.installed) {
+      _add(
+        AssistantRefusalItem(
+          _nextId++,
+          AssistantRefusal(
+            AssistantRefusalReason.alreadyInstalled,
+            package.name,
+          ),
+        ),
+      );
+      return;
+    }
+    _add(
+      AssistantProposalItem(
+        _nextId++,
+        InstallPackageProposal(manager, package),
+      ),
+    );
   }
 
   /// The connection form opened from proposal [id] was closed; [saved] is
@@ -719,6 +819,17 @@ String describeInfoForModel(AssistantInfo info) {
       for (final profile in connections)
         '- ${profile.name}: ${profile.type.name}'
             '${profile.host == null ? '' : ' ${profile.host}'}',
+    ],
+    PackageListInfo(:final packages) when packages.isEmpty => [
+      'Bu adla program bulunamadı.',
+    ],
+    PackageListInfo(:final packages) => [
+      'Bulunan programlar:',
+      for (final package in packages)
+        '- ${package.name} (${package.id})'
+            '${package.installed ? ', kurulu' : ''}'
+            '${package.description == null ? '' : ': ${package.description}'}',
+      'Kullanıcı birini kurmak isterse install_program çağır.',
     ],
     SyncReportInfo(report: null) => ['Henüz rapor yok.'],
     SyncReportInfo(:final report?) => [

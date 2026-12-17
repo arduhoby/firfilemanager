@@ -14,6 +14,7 @@ import '../../l10n/generated/app_localizations.dart' as gen;
 import 'assistant_controller.dart';
 import 'assistant_connection_cards.dart';
 import 'assistant_job_cards.dart';
+import 'assistant_package_cards.dart';
 import 'assistant_planner.dart';
 import 'assistant_settings_text.dart';
 import 'assistant_task_cards.dart';
@@ -195,6 +196,7 @@ class _Conversation extends ConsumerWidget {
               services: services,
             ),
             AssistantTaskItem() => AssistantTaskCard(item: item),
+            AssistantPackageListItem() => AssistantPackageListCard(item: item),
           },
         );
       },
@@ -272,6 +274,12 @@ String refusalText(gen.AppLocalizations l10n, AssistantRefusal refusal) {
     AssistantRefusalReason.settingUnchanged =>
       l10n.assistantRefusalSettingUnchanged(detail),
     AssistantRefusalReason.emptySearch => l10n.assistantRefusalEmptySearch,
+    AssistantRefusalReason.noPackageManager =>
+      l10n.assistantRefusalNoPackageManager,
+    AssistantRefusalReason.packageNotFound =>
+      l10n.assistantRefusalPackageNotFound(detail),
+    AssistantRefusalReason.alreadyInstalled =>
+      l10n.assistantRefusalAlreadyInstalled(detail),
   };
 }
 
@@ -500,6 +508,18 @@ class _ProposalCard extends ConsumerWidget {
           ),
         ],
       ),
+      InstallPackageProposal(:final package, :final command) => (
+        Icons.download_for_offline_outlined,
+        l10n.assistantProposalInstall,
+        [
+          (l10n.assistantFieldProgram, '${package.name} (${package.id})'),
+          if (package.description case final about?)
+            (l10n.assistantFieldAbout, about),
+          if (package.version case final version?)
+            (l10n.assistantFieldVersion, version),
+          (l10n.assistantFieldCommand, command.join(' ')),
+        ],
+      ),
       ScanNetworkProposal() => (
         Icons.radar_outlined,
         l10n.assistantProposalScan,
@@ -628,9 +648,12 @@ class _ProposalCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: _Status(
-                      text: proposal is ConnectionDraftProposal
-                          ? l10n.assistantConnectionSaved
-                          : l10n.assistantStatusDone,
+                      text: switch (proposal) {
+                        ConnectionDraftProposal() =>
+                          l10n.assistantConnectionSaved,
+                        InstallPackageProposal() => l10n.assistantInstallDone,
+                        _ => l10n.assistantStatusDone,
+                      },
                       color: FirColors.of(theme).success,
                       icon: Icons.check_circle_outline,
                     ),
@@ -656,6 +679,8 @@ class _ProposalCard extends ConsumerWidget {
                 icon: Icons.block,
               ),
             },
+            if (item.output.isNotEmpty && item.status != ProposalStatus.done)
+              InstallOutput(lines: item.output),
           ],
         ),
       ),
@@ -670,6 +695,10 @@ class _ProposalCard extends ConsumerWidget {
               ? l10n.assistantConnectionPasswordNote
               : l10n.assistantConnectionCloudNote,
         ScanNetworkProposal() => l10n.assistantScanNote,
+        InstallPackageProposal(:final manager, :final package) => [
+          l10n.assistantInstallNote(manager.name),
+          if (package.needsAdmin) l10n.assistantInstallAdminNote,
+        ].join(' '),
         _ => null,
       };
 

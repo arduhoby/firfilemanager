@@ -1503,4 +1503,65 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantKindOther => 'Diğer';
+
+  @override
+  String get assistantRefusalNoPackageManager =>
+      'Bu bilgisayarda uygulamanın kullanabileceği bir paket yöneticisi yok. Mac\'te brew.sh adresinden Homebrew\'u kur; Windows\'ta winget, Uygulama Yükleyici ile gelir.';
+
+  @override
+  String assistantRefusalPackageNotFound(String detail) {
+    return 'Bu adla program bulunamadı: $detail';
+  }
+
+  @override
+  String assistantRefusalAlreadyInstalled(String detail) {
+    return 'Bu program zaten kurulu: $detail';
+  }
+
+  @override
+  String get assistantProposalInstall => 'Program kur';
+
+  @override
+  String get assistantFieldProgram => 'Program';
+
+  @override
+  String get assistantFieldAbout => 'Ne işe yarar';
+
+  @override
+  String get assistantFieldVersion => 'Sürüm';
+
+  @override
+  String get assistantFieldCommand => 'Komut';
+
+  @override
+  String assistantInstallNote(String manager) {
+    return 'Program internetten indirilir ve $manager ile kurulur. Kurulumla birlikte lisansı da kabul edilmiş olur.';
+  }
+
+  @override
+  String get assistantInstallAdminNote =>
+      'Bu kurulum yönetici parolası isteyebilir; buradan kurulursa başarısız olabilir. Öyle olursa komutu Terminal\'de kendin çalıştır.';
+
+  @override
+  String get assistantInstallDone => 'Kuruldu.';
+
+  @override
+  String assistantPackagesTitle(String query) {
+    return '“$query” için programlar';
+  }
+
+  @override
+  String get assistantPackagesEmpty => 'Program bulunamadı.';
+
+  @override
+  String get assistantPackageInstalled => 'Kurulu';
+
+  @override
+  String get assistantPackageInstall => 'Kur';
+
+  @override
+  String get assistantPackageApp => 'Uygulama';
+
+  @override
+  String get assistantPackageTool => 'Komut satırı aracı';
 }

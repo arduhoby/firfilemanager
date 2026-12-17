@@ -2688,6 +2688,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other'**
   String get assistantKindOther;
+
+  /// No description provided for @assistantRefusalNoPackageManager.
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has no package manager the app can use. On a Mac, install Homebrew from brew.sh; on Windows, winget comes with App Installer.'**
+  String get assistantRefusalNoPackageManager;
+
+  /// No description provided for @assistantRefusalPackageNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No program with this name was found: {detail}'**
+  String assistantRefusalPackageNotFound(String detail);
+
+  /// No description provided for @assistantRefusalAlreadyInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'This program is already installed: {detail}'**
+  String assistantRefusalAlreadyInstalled(String detail);
+
+  /// No description provided for @assistantProposalInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install a program'**
+  String get assistantProposalInstall;
+
+  /// No description provided for @assistantFieldProgram.
+  ///
+  /// In en, this message translates to:
+  /// **'Program'**
+  String get assistantFieldProgram;
+
+  /// No description provided for @assistantFieldAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get assistantFieldAbout;
+
+  /// No description provided for @assistantFieldVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get assistantFieldVersion;
+
+  /// No description provided for @assistantFieldCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get assistantFieldCommand;
+
+  /// No description provided for @assistantInstallNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The program is downloaded from the internet and installed with {manager}. Its license is accepted with the install.'**
+  String assistantInstallNote(String manager);
+
+  /// No description provided for @assistantInstallAdminNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This installer may ask for an administrator password; installed from here it may fail. Then run the command in Terminal yourself.'**
+  String get assistantInstallAdminNote;
+
+  /// No description provided for @assistantInstallDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed.'**
+  String get assistantInstallDone;
+
+  /// No description provided for @assistantPackagesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Programs for “{query}”'**
+  String assistantPackagesTitle(String query);
+
+  /// No description provided for @assistantPackagesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No program was found.'**
+  String get assistantPackagesEmpty;
+
+  /// No description provided for @assistantPackageInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get assistantPackageInstalled;
+
+  /// No description provided for @assistantPackageInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get assistantPackageInstall;
+
+  /// No description provided for @assistantPackageApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get assistantPackageApp;
+
+  /// No description provided for @assistantPackageTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Command-line tool'**
+  String get assistantPackageTool;
 }
 
 class _AppLocalizationsDelegate

@@ -20,6 +20,8 @@ abstract final class AssistantTools {
   static const changeSetting = 'change_setting';
   static const findFiles = 'find_files';
   static const analyzeDisk = 'analyze_disk';
+  static const searchPackages = 'search_programs';
+  static const installPackage = 'install_program';
 
   static const _stringList = {
     'type': 'array',
@@ -284,6 +286,40 @@ abstract final class AssistantTools {
       },
     ),
     AiToolSpec(
+      name: searchPackages,
+      description:
+          'Kurulabilecek programları paket yöneticisinde (Mac: Homebrew, '
+          'Windows: winget) arar. Kullanıcı hangi programı istediğinden '
+          'emin değilse veya seçenekleri görmek isterse kullan.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'query': {
+            'type': 'string',
+            'description': 'Program adı veya ne işe yaradığı (ör. vlc, pdf).',
+          },
+        },
+        'required': ['query'],
+      },
+    ),
+    AiToolSpec(
+      name: installPackage,
+      description:
+          'Bir programı paket yöneticisiyle kurar. Kullanıcı belirli bir '
+          'programın kurulmasını isterse çağır; uygulama paketi bulur ve '
+          'kurmadan önce onay ister. Komut yazma, terminal kullanma.',
+      parameters: {
+        'type': 'object',
+        'properties': {
+          'name': {
+            'type': 'string',
+            'description': 'Programın adı (ör. Firefox, VS Code, wget).',
+          },
+        },
+        'required': ['name'],
+      },
+    ),
+    AiToolSpec(
       name: scanNetwork,
       description:
           'Yerel ağda dosya sunucularını (FTP, SFTP, WebDAV, SMB) arar; '
@@ -318,7 +354,8 @@ abstract final class AssistantTools {
       'bilinmiyorsa scan_network çağır. Tema, dil, yazı boyutu, sıralama '
       'veya gizli dosyalar gibi bir ayar istenirse change_setting çağır. '
       'Dosya bulmak için find_files, yerin neyle dolduğunu görmek için '
-      'analyze_disk çağır. '
+      'analyze_disk çağır. Program kurmak için install_program, program '
+      'aramak için search_programs çağır; terminal komutu önerme. '
       'Soru, hata açıklaması veya sohbet '
       'için araç çağırma, cevap yaz.';
 
@@ -355,6 +392,13 @@ abstract final class AssistantTools {
     (
       {findFiles},
       RegExp(r'\b(bul|ara\b|ara[mny]|nerede|hangi|listele|goster|var mi)'),
+    ),
+    (
+      {searchPackages, installPackage},
+      RegExp(
+        r'\b(kur\b|kurul|kurar|yukle|indir|program|uygulama|brew|winget|'
+        r'paket|install)',
+      ),
     ),
     (
       {analyzeDisk},

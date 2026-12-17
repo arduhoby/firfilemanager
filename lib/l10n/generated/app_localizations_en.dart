@@ -1505,4 +1505,65 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantKindOther => 'Other';
+
+  @override
+  String get assistantRefusalNoPackageManager =>
+      'This computer has no package manager the app can use. On a Mac, install Homebrew from brew.sh; on Windows, winget comes with App Installer.';
+
+  @override
+  String assistantRefusalPackageNotFound(String detail) {
+    return 'No program with this name was found: $detail';
+  }
+
+  @override
+  String assistantRefusalAlreadyInstalled(String detail) {
+    return 'This program is already installed: $detail';
+  }
+
+  @override
+  String get assistantProposalInstall => 'Install a program';
+
+  @override
+  String get assistantFieldProgram => 'Program';
+
+  @override
+  String get assistantFieldAbout => 'About';
+
+  @override
+  String get assistantFieldVersion => 'Version';
+
+  @override
+  String get assistantFieldCommand => 'Command';
+
+  @override
+  String assistantInstallNote(String manager) {
+    return 'The program is downloaded from the internet and installed with $manager. Its license is accepted with the install.';
+  }
+
+  @override
+  String get assistantInstallAdminNote =>
+      'This installer may ask for an administrator password; installed from here it may fail. Then run the command in Terminal yourself.';
+
+  @override
+  String get assistantInstallDone => 'Installed.';
+
+  @override
+  String assistantPackagesTitle(String query) {
+    return 'Programs for “$query”';
+  }
+
+  @override
+  String get assistantPackagesEmpty => 'No program was found.';
+
+  @override
+  String get assistantPackageInstalled => 'Installed';
+
+  @override
+  String get assistantPackageInstall => 'Install';
+
+  @override
+  String get assistantPackageApp => 'App';
+
+  @override
+  String get assistantPackageTool => 'Command-line tool';
 }

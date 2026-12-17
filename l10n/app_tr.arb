@@ -559,5 +559,22 @@
   "assistantKindAudio": "Ses",
   "assistantKindDocument": "Belgeler",
   "assistantKindArchive": "Arşivler",
-  "assistantKindOther": "Diğer"
+  "assistantKindOther": "Diğer",
+  "assistantRefusalNoPackageManager": "Bu bilgisayarda uygulamanın kullanabileceği bir paket yöneticisi yok. Mac'te brew.sh adresinden Homebrew'u kur; Windows'ta winget, Uygulama Yükleyici ile gelir.",
+  "assistantRefusalPackageNotFound": "Bu adla program bulunamadı: {detail}",
+  "assistantRefusalAlreadyInstalled": "Bu program zaten kurulu: {detail}",
+  "assistantProposalInstall": "Program kur",
+  "assistantFieldProgram": "Program",
+  "assistantFieldAbout": "Ne işe yarar",
+  "assistantFieldVersion": "Sürüm",
+  "assistantFieldCommand": "Komut",
+  "assistantInstallNote": "Program internetten indirilir ve {manager} ile kurulur. Kurulumla birlikte lisansı da kabul edilmiş olur.",
+  "assistantInstallAdminNote": "Bu kurulum yönetici parolası isteyebilir; buradan kurulursa başarısız olabilir. Öyle olursa komutu Terminal'de kendin çalıştır.",
+  "assistantInstallDone": "Kuruldu.",
+  "assistantPackagesTitle": "“{query}” için programlar",
+  "assistantPackagesEmpty": "Program bulunamadı.",
+  "assistantPackageInstalled": "Kurulu",
+  "assistantPackageInstall": "Kur",
+  "assistantPackageApp": "Uygulama",
+  "assistantPackageTool": "Komut satırı aracı"
 }

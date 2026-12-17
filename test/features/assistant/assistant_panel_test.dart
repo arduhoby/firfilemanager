@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
 import 'package:fir_file_manager/core/ai/llama_server.dart';
 import 'package:fir_file_manager/core/ai/local_model_service.dart';
+import 'package:fir_file_manager/core/platform/package_manager.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
+import 'package:fir_file_manager/core/storage/models/transfer_progress.dart';
 import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
 import 'package:fir_file_manager/core/theme/app_theme.dart';
 import 'package:fir_file_manager/features/assistant/assistant_context.dart';
@@ -75,10 +77,58 @@ class _ShellIntent extends Intent {
   final String name;
 }
 
+/// Two players to choose from; installing one marks it installed.
+class _FakePackages implements PackageManager {
+  final installed = <String>{};
+
+  @override
+  String get name => 'Homebrew';
+
+  @override
+  List<String> installCommand(PackageInfo package) => [
+    'brew',
+    'install',
+    '--cask',
+    package.id,
+  ];
+
+  PackageInfo _package(String id, String name) => PackageInfo(
+    id: id,
+    name: name,
+    kind: PackageKind.app,
+    description: 'Media player',
+    installed: installed.contains(id),
+  );
+
+  @override
+  Future<PackageInfo?> info(String id) async => switch (id) {
+    'vlc' => _package('vlc', 'VLC media player'),
+    'iina' => _package('iina', 'IINA'),
+    _ => null,
+  };
+
+  @override
+  Future<List<PackageInfo>> search(String query, {int limit = 8}) async => [
+    _package('vlc', 'VLC media player'),
+    _package('iina', 'IINA'),
+  ];
+
+  @override
+  Future<void> install(
+    PackageInfo package, {
+    required void Function(String line) onLine,
+    CancelToken? cancel,
+  }) async {
+    onLine('==> Installing ${package.id}');
+    installed.add(package.id);
+  }
+}
+
 void main() {
   late Directory home;
   late _ScriptedModel model;
   late _MemoryConnections connections;
+  late _FakePackages packages;
 
   setUp(() {
     home = Directory.systemTemp.createTempSync('fir-assistant-panel-');
@@ -87,6 +137,7 @@ void main() {
     File('${home.path}/Desktop/rapor.pdf').writeAsStringSync('pdf');
     model = _ScriptedModel();
     connections = _MemoryConnections();
+    packages = _FakePackages();
   });
 
   tearDown(() => home.deleteSync(recursive: true));
@@ -103,6 +154,7 @@ void main() {
           () async => AssistantContext(
             active: AssistantPanel(provider: local, path: home.path),
             local: local,
+            packageManager: () async => packages,
           ),
         ),
         assistantRefreshPanelsProvider.overrideWithValue(() async {}),
@@ -363,5 +415,44 @@ void main() {
     expect(find.text('En büyük öğeler'), findsOneWidget);
     expect(find.text('Documents'), findsOneWidget);
     expect(find.text('buyuk.bin'), findsOneWidget);
+  });
+
+  testWidgets('a program chosen from a search installs after approval', (
+    tester,
+  ) async {
+    model.replies
+      ..add(
+        const AiReply(
+          text: '',
+          toolCalls: [
+            AiToolCall(
+              id: 'c',
+              name: 'search_programs',
+              arguments: {'query': 'video player'},
+            ),
+          ],
+        ),
+      )
+      ..add(const AiReply(text: 'Birini seç.', toolCalls: []));
+    await pumpPanel(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-question')),
+      'video oynatıcı program öner',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(find.text('“video player” için programlar'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('package-install-iina')));
+    await tester.pumpAndSettle();
+    expect(find.text('Program kur'), findsOneWidget);
+    expect(find.text('brew install --cask iina'), findsOneWidget);
+    expect(packages.installed, isEmpty);
+
+    await tester.tap(find.text('Onayla'));
+    await tester.pumpAndSettle();
+
+    expect(packages.installed, {'iina'});
+    expect(find.text('Kuruldu.'), findsOneWidget);
   });
 }

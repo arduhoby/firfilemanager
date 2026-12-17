@@ -1,3 +1,4 @@
+import '../../core/platform/package_manager.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/storage_provider.dart';
@@ -22,6 +23,7 @@ class AssistantContext {
     this.syncReports = const [],
     this.connections = const [],
     this.settings,
+    this.packageManager = _none,
   });
 
   final AssistantPanel active;
@@ -41,4 +43,9 @@ class AssistantContext {
 
   /// The app's settings now; null where none are known (tests).
   final SettingsState? settings;
+
+  /// This computer's package manager, looked up when first needed.
+  final Future<PackageManager?> Function() packageManager;
+
+  static Future<PackageManager?> _none() async => null;
 }

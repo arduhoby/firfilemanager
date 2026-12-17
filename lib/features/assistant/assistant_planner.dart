@@ -1,4 +1,5 @@
 import '../../core/ai/ai_models.dart';
+import '../../core/platform/package_manager.dart';
 import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/storage_provider.dart';
@@ -63,6 +64,15 @@ enum AssistantRefusalReason {
 
   /// A search with nothing to look for.
   emptySearch,
+
+  /// This computer has no package manager the app can use.
+  noPackageManager,
+
+  /// No package has this name.
+  packageNotFound,
+
+  /// The program is already installed.
+  alreadyInstalled,
 }
 
 class AssistantRefusal extends AssistantPlan {
@@ -178,6 +188,17 @@ class ScanNetworkProposal extends ConnectionProposal {
   const ScanNetworkProposal();
 }
 
+/// Installs a program with the system's package manager.
+class InstallPackageProposal extends AssistantProposal {
+  const InstallPackageProposal(this.manager, this.package);
+
+  final PackageManager manager;
+  final PackageInfo package;
+
+  /// The exact command that will run, as the card shows it.
+  List<String> get command => manager.installCommand(package);
+}
+
 /// A change to one of the app's settings.
 class SettingProposal extends AssistantProposal {
   const SettingProposal(this.change);
@@ -217,6 +238,15 @@ class SyncJobListInfo extends AssistantInfo {
   const SyncJobListInfo(this.jobs);
 
   final List<SyncJob> jobs;
+}
+
+/// Programs a package manager offers for a search.
+class PackageListInfo extends AssistantInfo {
+  const PackageListInfo(this.manager, this.query, this.packages);
+
+  final PackageManager manager;
+  final String query;
+  final List<PackageInfo> packages;
 }
 
 /// The saved connections, without anything secret.
@@ -268,6 +298,8 @@ class AssistantPlanner {
       AssistantTools.changeSetting => Future.value(_changeSetting(arguments)),
       AssistantTools.findFiles => _findFiles(arguments),
       AssistantTools.analyzeDisk => _analyzeDisk(arguments),
+      AssistantTools.searchPackages => _searchPackages(arguments),
+      AssistantTools.installPackage => _installPackage(arguments),
       _ => AssistantRefusal(AssistantRefusalReason.unknownTool, call.name),
     };
   }
@@ -482,6 +514,66 @@ class AssistantPlanner {
       return AssistantRefusal(AssistantRefusalReason.notAFolder, text);
     }
     return AssistantTaskScope(resolved.provider, resolved.path);
+  }
+
+  Future<AssistantPlan> _searchPackages(Map<String, Object?> arguments) async {
+    final query = arguments['query'] ?? arguments['name'];
+    if (query is! String || query.trim().isEmpty) {
+      return const AssistantRefusal(
+        AssistantRefusalReason.missingArgument,
+        'query',
+      );
+    }
+    final manager = await context.packageManager();
+    if (manager == null) {
+      return const AssistantRefusal(AssistantRefusalReason.noPackageManager);
+    }
+    return PackageListInfo(manager, query.trim(), await manager.search(query));
+  }
+
+  /// The program the model named: its package id, or a name such as
+  /// "VS Code" that a search narrows to one package. When the search finds
+  /// several, they are shown to choose from.
+  Future<AssistantPlan> _installPackage(Map<String, Object?> arguments) async {
+    final name = arguments['name'] ?? arguments['id'];
+    if (name is! String || name.trim().isEmpty) {
+      return const AssistantRefusal(
+        AssistantRefusalReason.missingArgument,
+        'name',
+      );
+    }
+    final manager = await context.packageManager();
+    if (manager == null) {
+      return const AssistantRefusal(AssistantRefusalReason.noPackageManager);
+    }
+    final text = name.trim();
+    final guess = text.toLowerCase().replaceAll(RegExp(r'\s+'), '-');
+    var package = isValidPackageId(guess) ? await manager.info(guess) : null;
+    if (package == null) {
+      final found = await manager.search(text);
+      final wanted = text.toLowerCase();
+      final exact = found.where(
+        (candidate) =>
+            candidate.name.toLowerCase() == wanted ||
+            candidate.id.toLowerCase() == wanted,
+      );
+      if (exact.length == 1) {
+        package = exact.single;
+      } else if (found.length == 1) {
+        package = found.single;
+      } else if (found.isEmpty) {
+        return AssistantRefusal(AssistantRefusalReason.packageNotFound, text);
+      } else {
+        return PackageListInfo(manager, text, found);
+      }
+    }
+    if (package.installed) {
+      return AssistantRefusal(
+        AssistantRefusalReason.alreadyInstalled,
+        package.name,
+      );
+    }
+    return InstallPackageProposal(manager, package);
   }
 
   Future<AssistantPlan> _findFiles(Map<String, Object?> arguments) async {

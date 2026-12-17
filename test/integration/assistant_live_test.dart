@@ -3,6 +3,7 @@
 // Opt-in: set FIR_AI_MODEL to a GGUF file.
 import 'dart:io';
 
+import 'package:fir_file_manager/core/platform/package_manager.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
 import 'package:fir_file_manager/core/ai/local_model_service.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
@@ -521,6 +522,84 @@ void main() {
       );
       expect(disk, isA<DiskAnalysisTask>());
       expect((folder! as DiskAnalysisTask).root, '${home.path}/Pictures');
+    },
+    skip: Platform.environment['FIR_AI_MODEL'] == null
+        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
+        : false,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'Turkish install requests become checked install cards',
+    () async {
+      final manager = await findPackageManager();
+      if (manager == null) {
+        markTestSkipped('no Homebrew or winget on this computer');
+        return;
+      }
+      final home = Directory.systemTemp.createTempSync('fir-assistant-pkg-');
+      addTearDown(() => home.deleteSync(recursive: true));
+      final local = LocalProvider(homePathOverride: home.path);
+      final context = AssistantContext(
+        active: AssistantPanel(provider: local, path: home.path),
+        local: local,
+        packageManager: () async => manager,
+      );
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
+      addTearDown(service.stop);
+      final now = DateTime(2026, 12, 17, 15);
+
+      // Only searches and lookups run; nothing is installed.
+      Future<AssistantPlan?> ask(String request) async {
+        final watch = Stopwatch()..start();
+        final reply = await service.chat([
+          AiMessage.system(AssistantTools.systemPromptFor(now)),
+          AiMessage.user(request),
+        ], tools: AssistantTools.forQuestion(request));
+        final plan = reply.toolCalls.isEmpty
+            ? null
+            : await AssistantPlanner(
+                context,
+                now: () => now,
+              ).plan(reply.toolCalls.first);
+        final shown = switch (plan) {
+          InstallPackageProposal(:final command) => command.join(' '),
+          PackageListInfo(:final packages) => '${packages.map((p) => p.id)}',
+          AssistantRefusal(:final reason, :final detail) => '$reason $detail',
+          _ => '$plan',
+        };
+        // ignore: avoid_print
+        print(
+          'LIVE ${watch.elapsedMilliseconds} ms "$request" -> '
+          '${[for (final c in reply.toolCalls) '${c.name} ${c.arguments}']} '
+          '$shown ${reply.text}',
+        );
+        return plan;
+      }
+
+      final firefox = await ask("Firefox'u kur");
+      final code = await ask('Visual Studio Code yükler misin');
+      final htop = await ask('htop programını kur');
+      final pdf = await ask(
+        'PDF düzenlemek için hangi programları kurabilirim',
+      );
+
+      expect(
+        (firefox! as InstallPackageProposal).package.id,
+        startsWith('firefox'),
+      );
+      final vsCode = code!;
+      expect(
+        vsCode is AssistantRefusal &&
+                vsCode.reason == AssistantRefusalReason.alreadyInstalled ||
+            vsCode is InstallPackageProposal ||
+            vsCode is PackageListInfo,
+        isTrue,
+      );
+      expect(htop, isA<AssistantRefusal>());
+      expect(pdf, isA<PackageListInfo>());
     },
     skip: Platform.environment['FIR_AI_MODEL'] == null
         ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
