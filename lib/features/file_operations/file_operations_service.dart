@@ -692,16 +692,21 @@ class FileOperationsService extends _$FileOperationsService {
     TransferProgress? terminalUpdate;
     Object? walkError;
     var feedDone = false;
-    // Directory creation is serialized and runs alongside the copies, but a
-    // leaf starts only after every directory queued before it exists (a
-    // remote target refuses a file whose folder is missing). A directory that
-    // cannot be created stops the copy with its own reason: leaves under it
-    // would only fail with a misleading "not found".
+    // Directory creation is serialized and runs alongside the copies. A leaf
+    // waits only for its own folder (a remote target refuses a file whose
+    // folder is missing); the queue is in walk order, so the folders above it
+    // exist by then too. Waiting for every queued folder instead held back
+    // the first file until the whole tree existed, minutes on a slow disk.
+    // A directory that cannot be created stops the copy with its own reason:
+    // leaves under it would only fail with a misleading "not found".
     var directoryWork = Future<void>.value();
+    final directoryReady = <String, Future<void>>{};
     Object? directoryError;
     void ensureDirectory(String relativePath) {
       if (relativePath.isEmpty) return;
-      directoryWork = directoryWork.then((_) async {
+      directoryWork = directoryReady[relativePath] = directoryWork.then((
+        _,
+      ) async {
         if (cancelToken.isCancelled || directoryError != null) return;
         final target = destProvider.joinPath(destRoot, relativePath);
         try {
@@ -725,16 +730,29 @@ class FileOperationsService extends _$FileOperationsService {
     drainNewDirectories(walkedDirectories);
     walkedDirectories = plan.directories.length;
 
+    // Idle workers sleep until the walk feeds a leaf or ends, instead of
+    // polling the queue every millisecond.
+    var fed = Completer<void>();
+    void wakeWorkers() {
+      if (!fed.isCompleted) fed.complete();
+      fed = Completer<void>();
+    }
+
     final subscription = plan.files.listen(
       (file) {
         pending.add(file);
         drainNewDirectories(walkedDirectories);
         walkedDirectories = plan.directories.length;
+        wakeWorkers();
       },
-      onDone: () => feedDone = true,
+      onDone: () {
+        feedDone = true;
+        wakeWorkers();
+      },
       onError: (Object error) {
         walkError ??= error;
         feedDone = true;
+        wakeWorkers();
       },
       cancelOnError: true,
     );
@@ -755,11 +773,21 @@ class FileOperationsService extends _$FileOperationsService {
             if (cancelToken.isCancelled) return;
             if (pending.isEmpty) {
               if (feedDone || walkError != null) return;
-              await Future<void>.delayed(const Duration(milliseconds: 1));
+              // Bounded, so a cancel is still seen if the walk goes quiet.
+              await fed.future.timeout(
+                const Duration(milliseconds: 100),
+                onTimeout: () {},
+              );
               continue;
             }
             final file = pending.removeFirst();
-            await directoryWork;
+            final slash = file.relativePath.lastIndexOf('/');
+            final folder = slash < 0
+                ? ''
+                : file.relativePath.substring(0, slash);
+            await (folder.isEmpty
+                ? Future<void>.value()
+                : directoryReady[folder] ?? directoryWork);
             if (directoryError != null) return;
             final terminal = await _copyStreamedLeaf(
               sourceProvider: sourceProvider,
