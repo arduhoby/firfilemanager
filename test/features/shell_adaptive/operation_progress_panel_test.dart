@@ -8,6 +8,20 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a delete counts items, so empty folders left do not read 100%', () {
+    // Every file's bytes are gone; 271 empty folders are still to delete.
+    final progress = TransferProgress(
+      operation: TransferOperation.delete,
+      state: TransferState.inProgress,
+      overallBytesTransferred: 384,
+      overallTotalBytes: 384,
+      filesTransferred: 5980,
+      totalFiles: 6251,
+    );
+
+    expect(progressRouteValue(progress), closeTo(5980 / 6251, 1e-9));
+  });
+
   const route = OperationRoute(
     source: OperationRouteEnd(
       label: 'Yerel',

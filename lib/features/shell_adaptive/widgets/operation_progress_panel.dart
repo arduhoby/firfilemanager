@@ -266,6 +266,11 @@ Color progressAccent(ThemeData theme, TransferProgress progress) {
 double? progressRouteValue(TransferProgress progress) {
   if (progress.state == TransferState.completed) return 1;
   if (progress.isPreparing) return null;
+  // A delete frees bytes only with its files; the folders after them weigh
+  // nothing, so a byte share would sit at 100% while they are deleted.
+  if (progress.operation == TransferOperation.delete) {
+    return progress.fileFraction ?? progress.overallFraction;
+  }
   return progress.overallFraction ?? progress.fileFraction;
 }
 
