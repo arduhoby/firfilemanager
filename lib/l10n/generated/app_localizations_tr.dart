@@ -1237,4 +1237,84 @@ class AppLocalizationsTr extends AppLocalizations {
   String assistantMakeJobDraft(String source, String destination) {
     return '$source klasörünü $destination klasörüne her gün 02:00\'de eşitleyen kayıtlı iş oluştur';
   }
+
+  @override
+  String assistantRefusalUnknownConnectionType(String detail) {
+    return 'Bağlantı türü anlaşılamadı: $detail. SFTP, FTP, WebDAV, SMB ya da bir bulut sürücüsü mü?';
+  }
+
+  @override
+  String assistantRefusalInvalidAddress(String detail) {
+    return 'Bu sunucu adresi kullanılamıyor: $detail';
+  }
+
+  @override
+  String assistantRefusalInvalidPort(String detail) {
+    return 'Port 1 ile 65535 arasında bir sayı olmalı: $detail';
+  }
+
+  @override
+  String assistantRefusalConnectionExists(String detail) {
+    return 'Bu bağlantı zaten kayıtlı: $detail';
+  }
+
+  @override
+  String get assistantProposalConnection => 'Yeni bağlantı';
+
+  @override
+  String get assistantProposalScan => 'Yerel ağı tara';
+
+  @override
+  String get assistantScanNote =>
+      'Bu bilgisayarın ağındaki cihazlarda dosya sunucusu portları (21, 22, 443, 445, 8080) denenir. Birkaç saniye sürer.';
+
+  @override
+  String get assistantFieldType => 'Tür';
+
+  @override
+  String get assistantFieldAddress => 'Adres';
+
+  @override
+  String get assistantFieldUser => 'Kullanıcı';
+
+  @override
+  String get assistantFieldFolder => 'Klasör';
+
+  @override
+  String get assistantConnectionPasswordNote =>
+      'Parolayı açılan pencerede sen yazarsın; asistan parolanı görmez.';
+
+  @override
+  String get assistantConnectionCloudNote =>
+      'Hesabına tarayıcıda giriş yaparsın; asistan bu bilgileri görmez.';
+
+  @override
+  String get assistantOpenForm => 'Formu aç';
+
+  @override
+  String get assistantConnectionSaved =>
+      'Bağlantı kaydedildi. Soldaki bağlantılardan açabilirsin.';
+
+  @override
+  String get assistantConnectionsTitle => 'Kayıtlı bağlantılar';
+
+  @override
+  String get assistantConnectionsEmpty => 'Henüz kayıtlı bağlantı yok.';
+
+  @override
+  String get assistantScanTitle => 'Ağda bulunanlar';
+
+  @override
+  String get assistantScanEmpty =>
+      'Dosya sunucusu bulunamadı. Cihaz açık ve aynı ağda mı?';
+
+  @override
+  String get assistantScanPrepare => 'Hazırla';
+
+  @override
+  String get assistantScanSaved => 'Kayıtlı';
+
+  @override
+  String get assistantScanWebHint =>
+      '443 ve 8080 her web sunucusunda açıktır; WebDAV olmayabilir.';
 }

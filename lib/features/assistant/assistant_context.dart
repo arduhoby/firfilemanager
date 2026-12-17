@@ -1,3 +1,4 @@
+import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/storage_provider.dart';
 import '../file_operations/sync_job_models.dart';
 
@@ -18,6 +19,7 @@ class AssistantContext {
     this.other,
     this.syncJobs = const [],
     this.syncReports = const [],
+    this.connections = const [],
   });
 
   final AssistantPanel active;
@@ -31,4 +33,7 @@ class AssistantContext {
 
   /// Their run reports, newest first.
   final List<SyncRunReport> syncReports;
+
+  /// The saved connections; their passwords stay in the keychain.
+  final List<ConnectionProfile> connections;
 }

@@ -1,7 +1,9 @@
 import '../../core/ai/ai_models.dart';
+import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/storage_provider.dart';
 import '../file_operations/sync_job_models.dart';
+import 'assistant_connection.dart';
 import 'assistant_context.dart';
 import 'assistant_path_resolver.dart';
 import 'assistant_schedule.dart';
@@ -35,6 +37,18 @@ enum AssistantRefusalReason {
 
   /// The destination is the source or inside it.
   sameFolder,
+
+  /// The connection type is missing or unknown.
+  unknownConnectionType,
+
+  /// A server connection without a usable address.
+  invalidAddress,
+
+  /// The port is not a number from 1 to 65535.
+  invalidPort,
+
+  /// The same connection is already saved.
+  connectionExists,
 }
 
 class AssistantRefusal extends AssistantPlan {
@@ -131,6 +145,25 @@ class RunSyncJobProposal extends SyncJobProposal {
   final SyncJob job;
 }
 
+/// Help with a connection: the user finishes and saves it, or allows a
+/// scan of the local network.
+sealed class ConnectionProposal extends AssistantProposal {
+  const ConnectionProposal();
+}
+
+/// A new connection, filled in as far as the model could; the connection
+/// form opens with it and the user types the password there.
+class ConnectionDraftProposal extends ConnectionProposal {
+  const ConnectionDraftProposal(this.draft);
+
+  final ConnectionProfile draft;
+}
+
+/// Looks for file servers (FTP, SFTP, WebDAV, SMB) on the local network.
+class ScanNetworkProposal extends ConnectionProposal {
+  const ScanNetworkProposal();
+}
+
 /// What the app can show at once: it reads, it changes nothing.
 sealed class AssistantInfo extends AssistantPlan {
   const AssistantInfo();
@@ -140,6 +173,13 @@ class SyncJobListInfo extends AssistantInfo {
   const SyncJobListInfo(this.jobs);
 
   final List<SyncJob> jobs;
+}
+
+/// The saved connections, without anything secret.
+class ConnectionListInfo extends AssistantInfo {
+  const ConnectionListInfo(this.connections);
+
+  final List<ConnectionProfile> connections;
 }
 
 class SyncReportInfo extends AssistantInfo {
@@ -174,6 +214,13 @@ class AssistantPlanner {
         SyncJobListInfo(context.syncJobs),
       ),
       AssistantTools.showReport => Future.value(_report(arguments)),
+      AssistantTools.prepareConnection => Future.value(
+        _prepareConnection(arguments),
+      ),
+      AssistantTools.listConnections => Future.value(
+        ConnectionListInfo(context.connections),
+      ),
+      AssistantTools.scanNetwork => Future.value(const ScanNetworkProposal()),
       _ => AssistantRefusal(AssistantRefusalReason.unknownTool, call.name),
     };
   }
@@ -369,6 +416,27 @@ class AssistantPlanner {
       destinationPath: destination.path,
       schedule: schedule,
     );
+  }
+
+  AssistantPlan _prepareConnection(Map<String, Object?> arguments) {
+    switch (parseAssistantConnection(arguments)) {
+      case InvalidConnection(:final problem, :final detail):
+        return AssistantRefusal(switch (problem) {
+          ConnectionProblem.unknownType =>
+            AssistantRefusalReason.unknownConnectionType,
+          ConnectionProblem.missingAddress =>
+            AssistantRefusalReason.invalidAddress,
+          ConnectionProblem.invalidPort => AssistantRefusalReason.invalidPort,
+        }, detail);
+      case ValidConnection(:final draft):
+        if (sameConnection(draft, context.connections) case final saved?) {
+          return AssistantRefusal(
+            AssistantRefusalReason.connectionExists,
+            saved.name,
+          );
+        }
+        return ConnectionDraftProposal(draft);
+    }
   }
 
   AssistantPlan _runJob(Map<String, Object?> arguments) {

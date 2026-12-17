@@ -12,6 +12,7 @@ import '../../core/storage/storage_provider.dart';
 import '../../core/theme/fir_colors.dart';
 import '../../l10n/generated/app_localizations.dart' as gen;
 import 'assistant_controller.dart';
+import 'assistant_connection_cards.dart';
 import 'assistant_job_cards.dart';
 import 'assistant_planner.dart';
 import 'model_setup_controller.dart';
@@ -186,6 +187,11 @@ class _Conversation extends ConsumerWidget {
             ),
             AssistantReportItem(:final report, :final jobName) =>
               AssistantReportCard(report: report, jobName: jobName),
+            AssistantConnectionListItem(:final connections) =>
+              AssistantConnectionListCard(connections: connections),
+            AssistantScanResultItem(:final services) => AssistantScanResultCard(
+              services: services,
+            ),
           },
         );
       },
@@ -247,6 +253,15 @@ String refusalText(gen.AppLocalizations l10n, AssistantRefusal refusal) {
     AssistantRefusalReason.sameFolder => l10n.assistantRefusalSameFolder(
       detail,
     ),
+    AssistantRefusalReason.unknownConnectionType =>
+      l10n.assistantRefusalUnknownConnectionType(detail),
+    AssistantRefusalReason.invalidAddress =>
+      l10n.assistantRefusalInvalidAddress(detail),
+    AssistantRefusalReason.invalidPort => l10n.assistantRefusalInvalidPort(
+      detail,
+    ),
+    AssistantRefusalReason.connectionExists =>
+      l10n.assistantRefusalConnectionExists(detail),
   };
 }
 
@@ -446,6 +461,25 @@ class _ProposalCard extends ConsumerWidget {
           ),
         ],
       ),
+      ConnectionDraftProposal(:final draft) => (
+        Icons.lan_outlined,
+        l10n.assistantProposalConnection,
+        [
+          (l10n.assistantFieldName, draft.name),
+          (l10n.assistantFieldType, connectionTypeLabel(draft.type)),
+          if (connectionAddress(draft) case final address
+              when address.isNotEmpty)
+            (l10n.assistantFieldAddress, address),
+          if (draft.username case final user?) (l10n.assistantFieldUser, user),
+          if (draft.type.requiresHost && draft.defaultPath != '/')
+            (l10n.assistantFieldFolder, draft.defaultPath),
+        ],
+      ),
+      ScanNetworkProposal() => (
+        Icons.radar_outlined,
+        l10n.assistantProposalScan,
+        <(String, String)>[],
+      ),
       RunSyncJobProposal(:final job) => (
         Icons.play_circle_outline,
         l10n.assistantProposalRunJob,
@@ -502,6 +536,16 @@ class _ProposalCard extends ConsumerWidget {
                   ],
                 ),
               ),
+            if (_note(l10n, proposal) case final note? when pending)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  note,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             if (proposal is SaveSyncJobProposal && pending)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -532,10 +576,23 @@ class _ProposalCard extends ConsumerWidget {
                     child: Text(l10n.assistantDecline),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () => unawaited(controller.approve(item.id)),
-                    child: Text(l10n.assistantApprove),
-                  ),
+                  if (proposal case ConnectionDraftProposal(:final draft))
+                    FilledButton(
+                      key: const ValueKey('assistant-open-form'),
+                      onPressed: () async {
+                        final saved = await openConnectionForm(context, draft);
+                        controller.connectionFormClosed(
+                          item.id,
+                          saved: saved != null,
+                        );
+                      },
+                      child: Text(l10n.assistantOpenForm),
+                    )
+                  else
+                    FilledButton(
+                      onPressed: () => unawaited(controller.approve(item.id)),
+                      child: Text(l10n.assistantApprove),
+                    ),
                 ],
               ),
               ProposalStatus.running => _Status(
@@ -546,7 +603,9 @@ class _ProposalCard extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: _Status(
-                      text: l10n.assistantStatusDone,
+                      text: proposal is ConnectionDraftProposal
+                          ? l10n.assistantConnectionSaved
+                          : l10n.assistantStatusDone,
                       color: FirColors.of(theme).success,
                       icon: Icons.check_circle_outline,
                     ),
@@ -577,6 +636,17 @@ class _ProposalCard extends ConsumerWidget {
       ),
     );
   }
+
+  /// What the user should know before approving, if anything.
+  static String? _note(gen.AppLocalizations l10n, AssistantProposal proposal) =>
+      switch (proposal) {
+        ConnectionDraftProposal(:final draft) =>
+          draft.type.requiresHost
+              ? l10n.assistantConnectionPasswordNote
+              : l10n.assistantConnectionCloudNote,
+        ScanNetworkProposal() => l10n.assistantScanNote,
+        _ => null,
+      };
 
   static String _where(StorageProvider provider, FileEntry entry) =>
       _place(provider, entry.path);

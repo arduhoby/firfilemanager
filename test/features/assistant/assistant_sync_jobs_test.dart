@@ -388,6 +388,43 @@ void main() {
       },
     );
 
+    test('a model that looks first gets the list and then saves', () async {
+      model.replies
+        ..add(
+          const AiReply(
+            text: 'Önce kayıtlı işlere bakayım.',
+            toolCalls: [
+              AiToolCall(id: 'l', name: AssistantTools.listJobs, arguments: {}),
+            ],
+          ),
+        )
+        ..add(
+          _call(AssistantTools.saveJob, {
+            'source': 'Resimler',
+            'destination': 'Belgeler',
+            'schedule': 'daily',
+            'time': '02:00',
+          }),
+        );
+
+      await controller().send('resimleri her gece 2de belgelere yedekle');
+
+      final followUp = model.asked.last;
+      expect(followUp.last.role, AiRole.tool);
+      expect(followUp.last.toolCallId, 'l');
+      expect(followUp.last.content, contains('Fotoğraf yedeği'));
+      expect(
+        items().whereType<AssistantReplyItem>(),
+        isEmpty,
+        reason: 'the "let me look" text is not shown',
+      );
+      expect(items()[1], isA<AssistantJobListItem>());
+      expect(
+        (items().last as AssistantProposalItem).proposal,
+        isA<SaveSyncJobProposal>(),
+      );
+    });
+
     test('a schedule the system refuses fails the card', () async {
       fakeJobs.saveError = const SyncScheduleException('launchctl failed');
       model.replies.add(

@@ -1,12 +1,16 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ai/ai_exception.dart';
 import '../../core/ai/ai_models.dart';
 import '../../core/ai/local_model_service.dart';
+import '../../core/storage/models/connection_profile.dart';
 import '../../core/storage/models/transfer_progress.dart';
 import '../../core/storage/storage_provider.dart';
 import '../../core/storage/storage_provider_service.dart';
+import '../connections/connection_repository.dart';
+import '../connections/network_scanner.dart';
 import '../file_operations/file_operations_service.dart';
 import '../file_operations/file_operations_state.dart';
 import '../file_operations/sync_job_models.dart';
@@ -59,6 +63,20 @@ class AssistantJobListItem extends AssistantItem {
   const AssistantJobListItem(super.id, this.jobs);
 
   final List<SyncJob> jobs;
+}
+
+/// The saved connections, as the model asked to show them.
+class AssistantConnectionListItem extends AssistantItem {
+  const AssistantConnectionListItem(super.id, this.connections);
+
+  final List<ConnectionProfile> connections;
+}
+
+/// The file servers a network scan found.
+class AssistantScanResultItem extends AssistantItem {
+  const AssistantScanResultItem(super.id, this.services);
+
+  final List<DiscoveredService> services;
 }
 
 /// A saved job's run report.
@@ -143,8 +161,10 @@ final assistantContextProvider = Provider<Future<AssistantContext> Function()>((
   return () async {
     final jobs = ref.read(syncJobRepositoryProvider.notifier);
     final history = ref.read(syncHistoryRepositoryProvider.notifier);
+    final connections = ref.read(connectionRepositoryProvider.notifier);
     await jobs.loaded;
     await history.loaded;
+    await connections.loaded;
     final reports = [...ref.read(syncHistoryRepositoryProvider)]
       ..sort((a, b) => b.completedAt.compareTo(a.completedAt));
     final activeId = ref.read(activePanelProvider);
@@ -174,9 +194,16 @@ final assistantContextProvider = Provider<Future<AssistantContext> Function()>((
       local: ref.read(localStorageProviderProvider),
       syncJobs: ref.read(syncJobRepositoryProvider),
       syncReports: reports,
+      connections: ref.read(connectionRepositoryProvider),
     );
   };
 });
+
+/// Scans the local network for file servers. Tests replace it.
+final assistantNetworkScanProvider =
+    Provider<Future<List<DiscoveredService>> Function()>(
+      (ref) => ref.read(networkScannerProvider.notifier).scanNetwork,
+    );
 
 /// Shows the result of an operation in the panels. Tests replace it.
 final assistantRefreshPanelsProvider = Provider<Future<void> Function()>((ref) {
@@ -254,31 +281,55 @@ class AssistantController extends Notifier<AssistantState> {
     _add(AssistantUserItem(_nextId++, shown, kind: kind));
     state = state.copyWith(busy: true);
     try {
-      final reply = await ref.read(localModelServiceProvider).chat([
+      final messages = [
         AiMessage.system(system),
         ...history,
         AiMessage.user(question),
-      ], tools: tools);
+      ];
       final planner = AssistantPlanner(
         await ref.read(assistantContextProvider)(),
       );
-      // Without tools offered (an explanation) no call becomes a proposal.
-      final calls = tools.isEmpty ? const <AiToolCall>[] : reply.toolCalls;
-      for (final call in calls) {
-        final plan = await planner.plan(call);
-        _add(switch (plan) {
-          AssistantProposal() => AssistantProposalItem(_nextId++, plan),
-          AssistantRefusal() => AssistantRefusalItem(_nextId++, plan),
-          SyncJobListInfo(:final jobs) => AssistantJobListItem(_nextId++, jobs),
-          SyncReportInfo(:final report, :final jobName) => AssistantReportItem(
-            _nextId++,
-            report,
-            jobName: jobName,
-          ),
-        });
+      final shownInfo = <String>{};
+      for (var round = 0; ; round++) {
+        final reply = await ref
+            .read(localModelServiceProvider)
+            .chat(messages, tools: tools);
+        // Without tools offered (an explanation) no call becomes a proposal.
+        final calls = tools.isEmpty ? const <AiToolCall>[] : reply.toolCalls;
+        final plans = [for (final call in calls) await planner.plan(call)];
+        for (final (index, plan) in plans.indexed) {
+          // A list the model asks for again is already on screen.
+          if (plan is AssistantInfo && !shownInfo.add(calls[index].name)) {
+            continue;
+          }
+          _showPlan(plan);
+        }
+        // A model that only looked something up (often before doing what
+        // was asked) gets the answer and one more turn.
+        if (round < readRounds &&
+            plans.isNotEmpty &&
+            plans.every((plan) => plan is AssistantInfo)) {
+          messages
+            ..add(
+              AiMessage(
+                role: AiRole.assistant,
+                content: reply.text,
+                toolCalls: calls,
+              ),
+            )
+            ..addAll([
+              for (final (index, plan) in plans.indexed)
+                AiMessage.toolResult(
+                  calls[index].id,
+                  describeInfoForModel(plan as AssistantInfo),
+                ),
+            ]);
+          continue;
+        }
+        final answer = plainModelText(reply.text);
+        if (answer.isNotEmpty) _add(AssistantReplyItem(_nextId++, answer));
+        break;
       }
-      final answer = plainModelText(reply.text);
-      if (answer.isNotEmpty) _add(AssistantReplyItem(_nextId++, answer));
     } on AiException catch (error) {
       debugPrint('ASSISTANT FAILED: ${error.code.name}: ${error.message}');
       _add(AssistantErrorItem(_nextId++, error.code));
@@ -290,18 +341,68 @@ class AssistantController extends Notifier<AssistantState> {
     }
   }
 
+  /// How many times the model may look something up before answering.
+  static const readRounds = 1;
+
+  void _showPlan(AssistantPlan plan) => _add(switch (plan) {
+    AssistantProposal() => AssistantProposalItem(_nextId++, plan),
+    AssistantRefusal() => AssistantRefusalItem(_nextId++, plan),
+    SyncJobListInfo(:final jobs) => AssistantJobListItem(_nextId++, jobs),
+    ConnectionListInfo(:final connections) => AssistantConnectionListItem(
+      _nextId++,
+      connections,
+    ),
+    SyncReportInfo(:final report, :final jobName) => AssistantReportItem(
+      _nextId++,
+      report,
+      jobName: jobName,
+    ),
+  });
+
   /// Runs proposal [id] after the user approved it.
   Future<void> approve(int id) async {
     final item = _proposal(id);
     if (item == null || item.status != ProposalStatus.pending) return;
+    // A connection draft is approved in the connection form, where the
+    // user also types the password; see [connectionFormClosed].
+    if (item.proposal is ConnectionDraftProposal) return;
     _replace(item.copyWith(status: ProposalStatus.running));
     switch (item.proposal) {
       case final FileOperationProposal proposal:
         await _runFileOperation(item, proposal);
+        await ref.read(assistantRefreshPanelsProvider)();
       case final SyncJobProposal proposal:
         await _runSyncJob(item, proposal);
+      case ScanNetworkProposal():
+        await _scanNetwork(item);
+      case ConnectionDraftProposal():
+        break;
     }
-    await ref.read(assistantRefreshPanelsProvider)();
+  }
+
+  Future<void> _scanNetwork(AssistantProposalItem item) async {
+    try {
+      final services = await ref.read(assistantNetworkScanProvider)();
+      _replace(item.copyWith(status: ProposalStatus.done));
+      _add(AssistantScanResultItem(_nextId++, services));
+    } on SocketException catch (error) {
+      debugPrint('ASSISTANT SCAN FAILED: ${error.message}');
+      _replace(
+        item.copyWith(status: ProposalStatus.failed, error: error.message),
+      );
+    }
+  }
+
+  /// The connection form opened from proposal [id] was closed; [saved] is
+  /// whether the user saved the connection.
+  void connectionFormClosed(int id, {required bool saved}) {
+    final item = _proposal(id);
+    if (item == null || item.status != ProposalStatus.pending) return;
+    _replace(
+      item.copyWith(
+        status: saved ? ProposalStatus.done : ProposalStatus.declined,
+      ),
+    );
   }
 
   Future<void> _runFileOperation(
@@ -429,3 +530,50 @@ final assistantControllerProvider =
     NotifierProvider<AssistantController, AssistantState>(
       AssistantController.new,
     );
+
+/// What a lookup found, told to the model in a few lines. Nothing secret:
+/// connections carry no passwords.
+String describeInfoForModel(AssistantInfo info) {
+  const shown =
+      'Bu bilgi kullanıcıya kart olarak gösterildi, tekrar yazma. '
+      'Kullanıcının istediği başka bir işlem varsa şimdi ilgili aracı çağır; '
+      'yoksa tek kısa cümle yaz.';
+  String two(int value) => value.toString().padLeft(2, '0');
+  String when(SyncSchedule schedule) {
+    final time = '${two(schedule.hour)}:${two(schedule.minute)}';
+    return switch (schedule.type) {
+      SyncScheduleType.manual => 'elle',
+      SyncScheduleType.daily => 'her gün $time',
+      SyncScheduleType.weekly =>
+        'haftalık, günler ${(schedule.weekdays.toList()..sort()).join(',')}, '
+            '$time',
+      SyncScheduleType.once => 'bir kez, ${schedule.onceAt ?? time}',
+    };
+  }
+
+  final lines = switch (info) {
+    SyncJobListInfo(:final jobs) when jobs.isEmpty => ['Kayıtlı iş yok.'],
+    SyncJobListInfo(:final jobs) => [
+      'Kayıtlı işler:',
+      for (final job in jobs)
+        '- ${job.name}: ${job.source.path} -> ${job.destination.path}, '
+            '${when(job.schedule)}',
+    ],
+    ConnectionListInfo(:final connections) when connections.isEmpty => [
+      'Kayıtlı bağlantı yok.',
+    ],
+    ConnectionListInfo(:final connections) => [
+      'Kayıtlı bağlantılar:',
+      for (final profile in connections)
+        '- ${profile.name}: ${profile.type.name}'
+            '${profile.host == null ? '' : ' ${profile.host}'}',
+    ],
+    SyncReportInfo(report: null) => ['Henüz rapor yok.'],
+    SyncReportInfo(:final report?) => [
+      'Rapor: ${report.jobName}, ${report.outcome.name}, '
+          '${report.createdFiles} yeni, ${report.updatedFiles} güncellendi, '
+          '${report.failedFiles} hata.',
+    ],
+  };
+  return [...lines, shown].join('\n');
+}

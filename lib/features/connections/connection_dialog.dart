@@ -12,9 +12,13 @@ import 'connection_repository.dart';
 
 /// Dialog for adding or editing a remote or cloud connection profile.
 class ConnectionDialog extends ConsumerStatefulWidget {
-  const ConnectionDialog({this.existingProfile, super.key});
+  const ConnectionDialog({this.existingProfile, this.draft, super.key});
 
   final ConnectionProfile? existingProfile;
+
+  /// A new connection already filled in (by the assistant); it is saved as
+  /// a new profile and has no password yet.
+  final ConnectionProfile? draft;
 
   @override
   ConsumerState<ConnectionDialog> createState() => _ConnectionDialogState();
@@ -54,7 +58,7 @@ class _ConnectionDialogState extends ConsumerState<ConnectionDialog> {
   @override
   void initState() {
     super.initState();
-    final profile = widget.existingProfile;
+    final profile = widget.existingProfile ?? widget.draft;
     _selectedType = profile?.type ?? ConnectionType.sftp;
     _selectedAuth = profile?.authMethod ?? AuthMethod.password;
     _nameController = TextEditingController(text: profile?.name ?? '');
@@ -67,8 +71,8 @@ class _ConnectionDialogState extends ConsumerState<ConnectionDialog> {
     );
     _usernameController = TextEditingController(text: profile?.username ?? '');
     _passwordController = TextEditingController();
-    if (profile != null && !_isCloud) {
-      unawaited(_loadPassword(profile.id));
+    if (widget.existingProfile != null && !_isCloud) {
+      unawaited(_loadPassword(profile!.id));
     }
   }
 
@@ -165,7 +169,9 @@ class _ConnectionDialogState extends ConsumerState<ConnectionDialog> {
         parsedPort ?? int.tryParse(_portController.text.trim());
     final existing = widget.existingProfile;
     final defaultPath = existing?.defaultPath ??
-        (extractedPath?.isNotEmpty == true ? extractedPath! : '/');
+        (extractedPath?.isNotEmpty == true
+            ? extractedPath!
+            : widget.draft?.defaultPath ?? '/');
     return ConnectionProfile(
       id: existing?.id,
       name: _isCloud
@@ -471,6 +477,8 @@ class _ConnectionDialogState extends ConsumerState<ConnectionDialog> {
       TextField(
         enabled: !anonymous,
         controller: _passwordController,
+        // A form the assistant filled in only lacks the password.
+        autofocus: widget.draft != null,
         obscureText: _obscurePassword,
         decoration: InputDecoration(
           labelText: l10n.connectionPassword,

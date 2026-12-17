@@ -12,6 +12,7 @@ import 'package:fir_file_manager/features/assistant/assistant_controller.dart';
 import 'package:fir_file_manager/features/assistant/assistant_error_report.dart';
 import 'package:fir_file_manager/features/assistant/assistant_executor.dart';
 import 'package:fir_file_manager/features/assistant/assistant_planner.dart';
+import 'package:fir_file_manager/core/storage/models/connection_profile.dart';
 import 'package:fir_file_manager/features/assistant/assistant_tools.dart';
 import 'package:fir_file_manager/features/file_operations/sync_job_models.dart';
 import 'package:fir_file_manager/features/file_operations/sync_models.dart';
@@ -224,13 +225,18 @@ void main() {
       // ignore: avoid_print
       print('PLANS $nightly $weekly $once $list $run $report');
 
-      final first = nightly! as SaveSyncJobProposal;
-      expect(first.sourcePath, '${home.path}/Pictures');
-      expect(first.destinationPath, '${home.path}/Documents');
-      expect(
-        (first.schedule.type, first.schedule.hour),
-        (SyncScheduleType.daily, 2),
-      );
+      // The model may list the jobs before saving; the controller then
+      // gives it another turn (see "a model that looks first").
+      if (nightly is SaveSyncJobProposal) {
+        expect(nightly.sourcePath, '${home.path}/Pictures');
+        expect(nightly.destinationPath, '${home.path}/Documents');
+        expect(
+          (nightly.schedule.type, nightly.schedule.hour),
+          (SyncScheduleType.daily, 2),
+        );
+      } else {
+        expect(nightly, isA<SyncJobListInfo>());
+      }
       final second = weekly! as SaveSyncJobProposal;
       expect(second.schedule.weekdays, {DateTime.friday, DateTime.sunday});
       expect((second.schedule.hour, second.schedule.minute), (21, 30));
@@ -239,6 +245,148 @@ void main() {
       expect(list, isA<SyncJobListInfo>());
       expect((run! as RunSyncJobProposal).job.id, 'j1');
       expect(report, isA<SyncReportInfo>());
+    },
+    skip: Platform.environment['FIR_AI_MODEL'] == null
+        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
+        : false,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'Turkish connection requests become drafts without a password',
+    () async {
+      final home = Directory.systemTemp.createTempSync('fir-assistant-conn-');
+      addTearDown(() => home.deleteSync(recursive: true));
+      final local = LocalProvider(homePathOverride: home.path);
+      final context = AssistantContext(
+        active: AssistantPanel(provider: local, path: home.path),
+        local: local,
+      );
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
+      addTearDown(service.stop);
+      final now = DateTime(2026, 12, 17, 15);
+
+      Future<AssistantPlan?> ask(String request) async {
+        final watch = Stopwatch()..start();
+        final reply = await service.chat([
+          AiMessage.system(AssistantTools.systemPromptFor(now)),
+          AiMessage.user(request),
+        ], tools: AssistantTools.all);
+        // ignore: avoid_print
+        print(
+          'LIVE ${watch.elapsedMilliseconds} ms "$request" -> '
+          '${[for (final c in reply.toolCalls) '${c.name} ${c.arguments}']} '
+          '${reply.text}',
+        );
+        if (reply.toolCalls.isEmpty) return null;
+        return AssistantPlanner(
+          context,
+          now: () => now,
+        ).plan(reply.toolCalls.first);
+      }
+
+      final smb = await ask(
+        '192.168.1.20 adresindeki NAS cihazımın Belgeler paylaşımına melih '
+        'kullanıcısıyla bağlanmak istiyorum',
+      );
+      final sftp = await ask(
+        'sunucu.ornek.com da 2222 portunda çalışan ssh sunucusunu ekle, '
+        'kullanıcı adım admin',
+      );
+      final webdav = await ask(
+        'https://bulut.ornek.com/remote.php/dav adresli webdav ekle',
+      );
+      final drive = await ask('Google Drive hesabımı bağla');
+      final scan = await ask(
+        'NAS ın adresini bilmiyorum, ağdaki sunucuları bulabilir misin',
+      );
+      final list = await ask('Kayıtlı bağlantılarımı göster');
+
+      final first = (smb! as ConnectionDraftProposal).draft;
+      expect(
+        (first.type, first.host, first.username),
+        (ConnectionType.smb, '192.168.1.20', 'melih'),
+      );
+      expect(first.defaultPath.toLowerCase(), contains('belgeler'));
+      final second = (sftp! as ConnectionDraftProposal).draft;
+      expect(
+        (second.type, second.host, second.port, second.username),
+        (ConnectionType.sftp, 'sunucu.ornek.com', 2222, 'admin'),
+      );
+      final third = (webdav! as ConnectionDraftProposal).draft;
+      expect(
+        (third.type, third.host, third.defaultPath),
+        (ConnectionType.webdav, 'bulut.ornek.com', '/remote.php/dav'),
+      );
+      expect(
+        (drive! as ConnectionDraftProposal).draft.type,
+        ConnectionType.gdrive,
+      );
+      expect(scan, isA<ScanNetworkProposal>());
+      expect(list, isA<ConnectionListInfo>());
+    },
+    skip: Platform.environment['FIR_AI_MODEL'] == null
+        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
+        : false,
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
+
+  test(
+    'a model that looks first still ends with the job card',
+    () async {
+      final home = Directory.systemTemp.createTempSync('fir-assistant-loop-');
+      addTearDown(() => home.deleteSync(recursive: true));
+      for (final folder in ['Pictures', 'Documents']) {
+        Directory('${home.path}/$folder').createSync();
+      }
+      final local = LocalProvider(homePathOverride: home.path);
+      final service = LocalModelService(
+        config: () => defaultLocalModelConfig(),
+      );
+      addTearDown(service.stop);
+      final container = ProviderContainer(
+        overrides: [
+          localModelServiceProvider.overrideWithValue(service),
+          assistantContextProvider.overrideWithValue(
+            () async => AssistantContext(
+              active: AssistantPanel(provider: local, path: home.path),
+              local: local,
+            ),
+          ),
+          assistantRefreshPanelsProvider.overrideWithValue(() async {}),
+        ],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(assistantControllerProvider.notifier);
+      List<AssistantItem> items() =>
+          container.read(assistantControllerProvider).items;
+
+      final results = <String, List<AssistantItem>>{};
+      for (final request in [
+        'Resimler klasörünü her gece saat 2de Belgeler klasörüne yedekle',
+        'Kayıtlı işlerimi göster',
+        'Kayıtlı bağlantılarımı göster',
+      ]) {
+        controller.clear();
+        final watch = Stopwatch()..start();
+        await controller.send(request);
+        results[request] = items().skip(1).toList();
+        // ignore: avoid_print
+        print(
+          'LOOP ${watch.elapsedMilliseconds} ms "$request" -> '
+          '${[for (final item in results[request]!) item is AssistantReplyItem ? 'text: ${item.text}' : item.runtimeType]}',
+        );
+      }
+
+      final nightly = results.values.first
+          .whereType<AssistantProposalItem>()
+          .single
+          .proposal;
+      expect((nightly as SaveSyncJobProposal).schedule.hour, 2);
+      expect(results.values.elementAt(1).first, isA<AssistantJobListItem>());
+      expect(results.values.last.first, isA<AssistantConnectionListItem>());
     },
     skip: Platform.environment['FIR_AI_MODEL'] == null
         ? 'FIR_AI_MODEL is not set; the live model test is opt-in'

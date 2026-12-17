@@ -2232,6 +2232,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create a saved job that synchronizes {source} into {destination} every day at 02:00'**
   String assistantMakeJobDraft(String source, String destination);
+
+  /// No description provided for @assistantRefusalUnknownConnectionType.
+  ///
+  /// In en, this message translates to:
+  /// **'I could not tell the connection type: {detail}. Is it SFTP, FTP, WebDAV, SMB or a cloud drive?'**
+  String assistantRefusalUnknownConnectionType(String detail);
+
+  /// No description provided for @assistantRefusalInvalidAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'This server address cannot be used: {detail}'**
+  String assistantRefusalInvalidAddress(String detail);
+
+  /// No description provided for @assistantRefusalInvalidPort.
+  ///
+  /// In en, this message translates to:
+  /// **'The port must be a number from 1 to 65535: {detail}'**
+  String assistantRefusalInvalidPort(String detail);
+
+  /// No description provided for @assistantRefusalConnectionExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This connection is already saved: {detail}'**
+  String assistantRefusalConnectionExists(String detail);
+
+  /// No description provided for @assistantProposalConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'New connection'**
+  String get assistantProposalConnection;
+
+  /// No description provided for @assistantProposalScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the local network'**
+  String get assistantProposalScan;
+
+  /// No description provided for @assistantScanNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices on this computer\'s network are tried on the file server ports (21, 22, 443, 445, 8080). It takes a few seconds.'**
+  String get assistantScanNote;
+
+  /// No description provided for @assistantFieldType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get assistantFieldType;
+
+  /// No description provided for @assistantFieldAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get assistantFieldAddress;
+
+  /// No description provided for @assistantFieldUser.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get assistantFieldUser;
+
+  /// No description provided for @assistantFieldFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get assistantFieldFolder;
+
+  /// No description provided for @assistantConnectionPasswordNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You type the password in the form that opens; the assistant never sees it.'**
+  String get assistantConnectionPasswordNote;
+
+  /// No description provided for @assistantConnectionCloudNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You sign in to your account in the browser; the assistant never sees it.'**
+  String get assistantConnectionCloudNote;
+
+  /// No description provided for @assistantOpenForm.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the form'**
+  String get assistantOpenForm;
+
+  /// No description provided for @assistantConnectionSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection saved. Open it from the connections on the left.'**
+  String get assistantConnectionSaved;
+
+  /// No description provided for @assistantConnectionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved connections'**
+  String get assistantConnectionsTitle;
+
+  /// No description provided for @assistantConnectionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no saved connections yet.'**
+  String get assistantConnectionsEmpty;
+
+  /// No description provided for @assistantScanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Found on the network'**
+  String get assistantScanTitle;
+
+  /// No description provided for @assistantScanEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No file server was found. Is the device on and on the same network?'**
+  String get assistantScanEmpty;
+
+  /// No description provided for @assistantScanPrepare.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare'**
+  String get assistantScanPrepare;
+
+  /// No description provided for @assistantScanSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get assistantScanSaved;
+
+  /// No description provided for @assistantScanWebHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ports 443 and 8080 are open on any web server; it may not be WebDAV.'**
+  String get assistantScanWebHint;
 }
 
 class _AppLocalizationsDelegate

@@ -1238,4 +1238,84 @@ class AppLocalizationsEn extends AppLocalizations {
   String assistantMakeJobDraft(String source, String destination) {
     return 'Create a saved job that synchronizes $source into $destination every day at 02:00';
   }
+
+  @override
+  String assistantRefusalUnknownConnectionType(String detail) {
+    return 'I could not tell the connection type: $detail. Is it SFTP, FTP, WebDAV, SMB or a cloud drive?';
+  }
+
+  @override
+  String assistantRefusalInvalidAddress(String detail) {
+    return 'This server address cannot be used: $detail';
+  }
+
+  @override
+  String assistantRefusalInvalidPort(String detail) {
+    return 'The port must be a number from 1 to 65535: $detail';
+  }
+
+  @override
+  String assistantRefusalConnectionExists(String detail) {
+    return 'This connection is already saved: $detail';
+  }
+
+  @override
+  String get assistantProposalConnection => 'New connection';
+
+  @override
+  String get assistantProposalScan => 'Scan the local network';
+
+  @override
+  String get assistantScanNote =>
+      'Devices on this computer\'s network are tried on the file server ports (21, 22, 443, 445, 8080). It takes a few seconds.';
+
+  @override
+  String get assistantFieldType => 'Type';
+
+  @override
+  String get assistantFieldAddress => 'Address';
+
+  @override
+  String get assistantFieldUser => 'User';
+
+  @override
+  String get assistantFieldFolder => 'Folder';
+
+  @override
+  String get assistantConnectionPasswordNote =>
+      'You type the password in the form that opens; the assistant never sees it.';
+
+  @override
+  String get assistantConnectionCloudNote =>
+      'You sign in to your account in the browser; the assistant never sees it.';
+
+  @override
+  String get assistantOpenForm => 'Open the form';
+
+  @override
+  String get assistantConnectionSaved =>
+      'Connection saved. Open it from the connections on the left.';
+
+  @override
+  String get assistantConnectionsTitle => 'Saved connections';
+
+  @override
+  String get assistantConnectionsEmpty => 'There are no saved connections yet.';
+
+  @override
+  String get assistantScanTitle => 'Found on the network';
+
+  @override
+  String get assistantScanEmpty =>
+      'No file server was found. Is the device on and on the same network?';
+
+  @override
+  String get assistantScanPrepare => 'Prepare';
+
+  @override
+  String get assistantScanSaved => 'Saved';
+
+  @override
+  String get assistantScanWebHint =>
+      'Ports 443 and 8080 are open on any web server; it may not be WebDAV.';
 }

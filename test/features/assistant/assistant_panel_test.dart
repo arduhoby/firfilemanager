@@ -10,6 +10,8 @@ import 'package:fir_file_manager/features/assistant/assistant_context.dart';
 import 'package:fir_file_manager/features/assistant/assistant_controller.dart';
 import 'package:fir_file_manager/features/assistant/assistant_panel.dart';
 import 'package:fir_file_manager/features/assistant/model_setup_controller.dart';
+import 'package:fir_file_manager/core/storage/models/connection_profile.dart';
+import 'package:fir_file_manager/features/connections/connection_repository.dart';
 import 'package:fir_file_manager/core/ai/model_download.dart';
 import 'package:fir_file_manager/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -44,6 +46,29 @@ class _ScriptedModel extends LocalModelService {
   }) async => replies.removeAt(0);
 }
 
+/// Connections in memory; records what the form saved.
+class _MemoryConnections extends ConnectionRepository {
+  final added = <(ConnectionProfile, String?)>[];
+
+  @override
+  List<ConnectionProfile> build() => [];
+
+  @override
+  Future<void> get loaded async {}
+
+  @override
+  Future<void> addConnection(
+    ConnectionProfile connection, {
+    String? password,
+    String? privateKey,
+    String? clientId,
+    String? clientSecret,
+  }) async {
+    added.add((connection, password));
+    state = [...state, connection];
+  }
+}
+
 class _ShellIntent extends Intent {
   const _ShellIntent(this.name);
 
@@ -53,6 +78,7 @@ class _ShellIntent extends Intent {
 void main() {
   late Directory home;
   late _ScriptedModel model;
+  late _MemoryConnections connections;
 
   setUp(() {
     home = Directory.systemTemp.createTempSync('fir-assistant-panel-');
@@ -60,6 +86,7 @@ void main() {
     Directory('${home.path}/Documents').createSync();
     File('${home.path}/Desktop/rapor.pdf').writeAsStringSync('pdf');
     model = _ScriptedModel();
+    connections = _MemoryConnections();
   });
 
   tearDown(() => home.deleteSync(recursive: true));
@@ -79,6 +106,7 @@ void main() {
           ),
         ),
         assistantRefreshPanelsProvider.overrideWithValue(() async {}),
+        connectionRepositoryProvider.overrideWith(() => connections),
         // The model is in place; its download is tested elsewhere.
         modelSetupEnvironmentProvider.overrideWithValue(
           ModelSetupEnvironment(
@@ -242,4 +270,63 @@ void main() {
     expect(text, contains('${home.path}/Documents/Fotolar'));
     expect(text, contains('kayıtlı iş'));
   });
+
+  testWidgets(
+    'a connection draft opens the form; the user types the password',
+    (tester) async {
+      model.replies.add(
+        const AiReply(
+          text: '',
+          toolCalls: [
+            AiToolCall(
+              id: 'c',
+              name: 'prepare_connection',
+              arguments: {
+                'type': 'smb',
+                'address': 'smb://nas.local/belgeler',
+                'username': 'melih',
+              },
+            ),
+          ],
+        ),
+      );
+      await pumpPanel(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-question')),
+        'nas.local deki belgeler paylaşımına bağlan',
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Yeni bağlantı'), findsOneWidget);
+      expect(find.text('/belgeler'), findsOneWidget);
+      expect(connections.added, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('assistant-open-form')));
+      await tester.pumpAndSettle();
+      final fields = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .map((field) => field.controller?.text)
+          .toList();
+      expect(fields, containsAll(['nas.local', '445', 'melih']));
+
+      final password = find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.obscureText,
+      );
+      await tester.enterText(password, 'gizli');
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+
+      final (saved, secret) = connections.added.single;
+      expect(
+        (saved.type, saved.host, saved.username, saved.defaultPath),
+        (ConnectionType.smb, 'nas.local', 'melih', '/belgeler'),
+      );
+      expect(secret, 'gizli');
+      expect(find.textContaining('Bağlantı kaydedildi'), findsOneWidget);
+    },
+  );
 }
