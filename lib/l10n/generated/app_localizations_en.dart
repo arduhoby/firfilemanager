@@ -404,6 +404,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncPreviewTitle => 'Smart Synchronization';
 
   @override
+  String get syncScanningFiles => 'Comparing files…';
+
+  @override
+  String get syncSelectingTargets => 'Preparing targets…';
+
+  @override
+  String contextMenuFailed(String reason) {
+    return 'Could not open the menu: $reason';
+  }
+
+  @override
+  String fileOpenFailed(String name) {
+    return 'Could not open: $name';
+  }
+
+  @override
+  String get syncNoTargetSelected =>
+      'No target panel to synchronize with. The target must be connected and in a different location than the source.';
+
+  @override
+  String get syncScanningTarget => 'Scanning targets…';
+
+  @override
+  String syncFailedWithReason(String reason) {
+    return 'Synchronization could not start: $reason';
+  }
+
+  @override
   String get syncSourcePanel => 'Selected panel';
 
   @override
@@ -601,4 +629,1134 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncHistory => 'History';
+
+  @override
+  String get panelAdd => 'Add panel';
+
+  @override
+  String get panelClose => 'Close panel';
+
+  @override
+  String panelNumber(int number) {
+    return 'Panel $number';
+  }
+
+  @override
+  String get targetPanels => 'Target panels';
+
+  @override
+  String get targetSourcePanel => 'Source panel';
+
+  @override
+  String get targetOperationSync => 'Sync';
+
+  @override
+  String targetSelectedSummary(int selected, int total) {
+    return '$selected of $total selected';
+  }
+
+  @override
+  String get targetSameLocation => 'Same location as the source panel';
+
+  @override
+  String get targetConnectionUnavailable => 'Connection is unavailable';
+
+  @override
+  String get targetLocalPanelRequired =>
+      'Select a local destination panel for compression';
+
+  @override
+  String get targetContinue => 'Continue';
+
+  @override
+  String get multiTransferResultTitle => 'Transfer results';
+
+  @override
+  String multiTransferSuccess(int count) {
+    return 'Transfer completed for $count target panels';
+  }
+
+  @override
+  String multiTransferPartial(int successful, int total) {
+    return '$successful of $total target panels completed successfully';
+  }
+
+  @override
+  String get multiTransferCompleted => 'Completed';
+
+  @override
+  String get multiTransferFailed => 'Failed';
+
+  @override
+  String get multiTransferCancelled => 'Cancelled';
+
+  @override
+  String get multiTransferSkipped => 'Not started';
+
+  @override
+  String get multiTransferSourcePreserved =>
+      'The source was preserved because not every target completed successfully.';
+
+  @override
+  String get multiArchiveResultTitle => 'Compression results';
+
+  @override
+  String multiArchiveSuccess(int count) {
+    return 'Archive created in $count target panels';
+  }
+
+  @override
+  String get archiveLocalSourceRequired =>
+      'Compression currently supports files from local panels only.';
+
+  @override
+  String get multiSyncResultTitle => 'Synchronization results';
+
+  @override
+  String multiSyncSummary(int successful, int total) {
+    return '$successful of $total target panels completed successfully';
+  }
+
+  @override
+  String get multiSyncCompleted => 'Synchronization completed';
+
+  @override
+  String get multiSyncNoChanges => 'Already up to date';
+
+  @override
+  String get multiSyncFailed => 'Synchronization failed';
+
+  @override
+  String get multiSyncCancelled => 'Synchronization cancelled';
+
+  @override
+  String get multiSyncSkipped => 'Not started';
+
+  @override
+  String get itemIconChangeAction => 'Change icon';
+
+  @override
+  String get itemIconSearchHint => 'Search icons';
+
+  @override
+  String get itemIconNoMatch => 'No matching icon';
+
+  @override
+  String get itemIconReset => 'Restore default';
+
+  @override
+  String get itemIconColor => 'Colour';
+
+  @override
+  String get itemIconDefaultColor => 'Default colour';
+
+  @override
+  String get fontsSectionTitle => 'Fonts';
+
+  @override
+  String get fontMenuLabel => 'Menus';
+
+  @override
+  String get fontPanelLabel => 'File lists';
+
+  @override
+  String get fontMenuPickerTitle => 'Menu font';
+
+  @override
+  String get fontPanelPickerTitle => 'File list font';
+
+  @override
+  String get fontSystemDefault => 'System font';
+
+  @override
+  String get fontSameAsMenu => 'Same as menus';
+
+  @override
+  String get fontSearchHint => 'Search fonts';
+
+  @override
+  String get fontListUnavailable => 'Installed fonts could not be read';
+
+  @override
+  String get fontNoMatch => 'No matching font';
+
+  @override
+  String get fontSizeLabel => 'Size';
+
+  @override
+  String progressPercent(String value) {
+    return '$value%';
+  }
+
+  @override
+  String get progressPhasePreparing => 'Preparing';
+
+  @override
+  String get progressPhaseTransferring => 'Transfer';
+
+  @override
+  String get progressPhaseFinishing => 'Finishing';
+
+  @override
+  String get progressPhaseVerifying => 'Verifying';
+
+  @override
+  String progressTimeAbout(String time) {
+    return 'about $time';
+  }
+
+  @override
+  String get progressTimeUnknown => 'time unknown';
+
+  @override
+  String get progressTimeCalculating => 'estimating time…';
+
+  @override
+  String progressDurationHours(String hours, String minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String progressDurationMinutes(String minutes, String seconds) {
+    return '$minutes min $seconds s';
+  }
+
+  @override
+  String progressDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get progressPaused => 'paused';
+
+  @override
+  String progressFiles(String done, String total) {
+    return '$done/$total files';
+  }
+
+  @override
+  String get progressScanning => 'Scanning contents';
+
+  @override
+  String progressScanned(String count, String size) {
+    return '$count files, $size found';
+  }
+
+  @override
+  String get progressDone => 'Done';
+
+  @override
+  String get progressFailed => 'Failed';
+
+  @override
+  String get progressCancelled => 'Cancelled';
+
+  @override
+  String get progressPause => 'Pause';
+
+  @override
+  String get progressResume => 'Resume';
+
+  @override
+  String get progressMinimize => 'Move to background';
+
+  @override
+  String get progressRetryAsAdmin => 'Retry as administrator';
+
+  @override
+  String progressInaccessible(String paths) {
+    return 'Inaccessible paths: $paths';
+  }
+
+  @override
+  String progressZipping(String done, String total) {
+    return 'Compressing $done/$total items…';
+  }
+
+  @override
+  String progressUnzipping(String count) {
+    return 'Extracting $count items…';
+  }
+
+  @override
+  String get progressSyncing => 'Synchronizing…';
+
+  @override
+  String get progressReading => 'Reading…';
+
+  @override
+  String get progressWriting => 'Writing…';
+
+  @override
+  String get progressRestore => 'Show the panel';
+
+  @override
+  String get assistantTitle => 'Assistant';
+
+  @override
+  String get assistantInputHint =>
+      'What should I do? E.g. copy the report on the Desktop to Documents';
+
+  @override
+  String get assistantSend => 'Send';
+
+  @override
+  String get assistantThinking => 'Thinking…';
+
+  @override
+  String get assistantClear => 'Clear the conversation';
+
+  @override
+  String get assistantClose => 'Close';
+
+  @override
+  String get assistantEmpty =>
+      'Ask for file tasks in your own words. Every operation is shown to you first; nothing runs until you approve it.';
+
+  @override
+  String get assistantApprove => 'Approve';
+
+  @override
+  String get assistantDecline => 'Decline';
+
+  @override
+  String get assistantStatusRunning => 'Running…';
+
+  @override
+  String get assistantStatusDone => 'Done';
+
+  @override
+  String assistantStatusFailed(String error) {
+    return 'Failed: $error';
+  }
+
+  @override
+  String get assistantStatusDeclined => 'Declined';
+
+  @override
+  String get assistantProposalCopy => 'Copy';
+
+  @override
+  String get assistantProposalMove => 'Move';
+
+  @override
+  String get assistantProposalRename => 'Rename';
+
+  @override
+  String get assistantProposalCreateFolder => 'New folder';
+
+  @override
+  String get assistantFieldSource => 'From';
+
+  @override
+  String get assistantFieldTarget => 'To';
+
+  @override
+  String get assistantFieldNewName => 'New name';
+
+  @override
+  String get assistantFieldLocation => 'In';
+
+  @override
+  String get assistantKeepBothNote =>
+      'An item with the same name at the destination is kept; the new one gets a copy name.';
+
+  @override
+  String assistantRefusalUnknownTool(String detail) {
+    return 'I cannot do this yet: $detail';
+  }
+
+  @override
+  String assistantRefusalMissingArgument(String detail) {
+    return 'Some information is missing ($detail). Could you say it more precisely?';
+  }
+
+  @override
+  String assistantRefusalNotFound(String detail) {
+    return 'Not found: $detail';
+  }
+
+  @override
+  String assistantRefusalNotAFolder(String detail) {
+    return 'The destination is not a folder: $detail';
+  }
+
+  @override
+  String assistantRefusalRemote(String detail) {
+    return 'I cannot reach remote addresses yet: $detail. Open the destination in the other panel and name the folder.';
+  }
+
+  @override
+  String get assistantRefusalMixedSources =>
+      'Items from different places cannot be handled in one operation.';
+
+  @override
+  String assistantRefusalAlreadyExists(String detail) {
+    return 'This name is already taken: $detail';
+  }
+
+  @override
+  String assistantRefusalInvalidName(String detail) {
+    return 'Not a valid name: $detail';
+  }
+
+  @override
+  String get assistantErrorModelMissing =>
+      'The model file was not found. Choose it under Settings → Assistant.';
+
+  @override
+  String get assistantErrorServerMissing =>
+      'llama-server was not found. Choose it under Settings → Assistant.';
+
+  @override
+  String get assistantErrorStartFailed =>
+      'The model could not be started. The log has the details.';
+
+  @override
+  String get assistantErrorTimeout => 'The model did not answer in time.';
+
+  @override
+  String get assistantErrorCancelled => 'Stopped.';
+
+  @override
+  String get assistantStop => 'Stop';
+
+  @override
+  String get assistantErrorServer =>
+      'Talking to the model failed. The log has the details.';
+
+  @override
+  String get assistantSettingsTitle => 'Assistant (experimental)';
+
+  @override
+  String get assistantSettingsEnable => 'Show the assistant';
+
+  @override
+  String get assistantSettingsEnableHint =>
+      'The model runs on this computer while the app is open; file names are not sent anywhere.';
+
+  @override
+  String get assistantSettingsModel => 'Model file';
+
+  @override
+  String get assistantSettingsServer => 'llama-server program';
+
+  @override
+  String get assistantSettingsDefault => 'Default location';
+
+  @override
+  String get assistantSettingsAuto => 'Found automatically';
+
+  @override
+  String get assistantSettingsChoose => 'Choose';
+
+  @override
+  String get assistantSettingsReset => 'Use the default';
+
+  @override
+  String assistantModelMissing(String size) {
+    return 'The model is not on this computer yet ($size).';
+  }
+
+  @override
+  String get assistantModelReady => 'The model is ready.';
+
+  @override
+  String get assistantModelChecking => 'Checking the model…';
+
+  @override
+  String get assistantModelDownload => 'Download the model';
+
+  @override
+  String get assistantModelRetry => 'Try again';
+
+  @override
+  String get assistantModelCancel => 'Stop';
+
+  @override
+  String assistantModelDownloading(String done, String total) {
+    return 'Downloading the model: $done of $total';
+  }
+
+  @override
+  String get assistantModelResumeNote =>
+      'A stopped download continues where it stopped.';
+
+  @override
+  String get assistantModelFailedNetwork =>
+      'The download failed; check the connection and try again. It continues where it stopped.';
+
+  @override
+  String get assistantModelFailedIntegrity =>
+      'The downloaded file was damaged and was deleted. Try again.';
+
+  @override
+  String get assistantModelFailedStorage =>
+      'The model could not be saved. Is there enough free space?';
+
+  @override
+  String get assistantOfferTitle => 'Local assistant';
+
+  @override
+  String assistantOfferBody(String size) {
+    return 'Fir File Manager can include an assistant that carries out file tasks you describe in your own words. It runs on this computer only while the app is open, and your file names are not sent anywhere. It needs a $size model download.\n\nIf you skip it, the app works as before without the assistant. You can turn it on later under Settings → Assistant.';
+  }
+
+  @override
+  String get assistantOfferDownload => 'Download and turn on';
+
+  @override
+  String get assistantOfferSkip => 'Not now';
+
+  @override
+  String get assistantSettingsModelFolder => 'Download folder';
+
+  @override
+  String get assistantSettingsAppFolder => 'The app\'s own folder';
+
+  @override
+  String get assistantSettingsFolderNote =>
+      'A model already downloaded stays where it is; move it into the new folder or download it again.';
+
+  @override
+  String get assistantAsk => 'Ask the assistant';
+
+  @override
+  String get assistantExplainCaption => 'What does this error mean?';
+
+  @override
+  String assistantRefusalInvalidSchedule(String detail) {
+    return 'I could not use this time: $detail. Could you give the time as HH:MM and the day or date clearly?';
+  }
+
+  @override
+  String assistantRefusalJobNotFound(String detail) {
+    return 'No saved job has this name: $detail';
+  }
+
+  @override
+  String assistantRefusalJobNameTaken(String detail) {
+    return 'A saved job already has this name: $detail';
+  }
+
+  @override
+  String assistantRefusalSameFolder(String detail) {
+    return 'The destination is the source folder or inside it: $detail';
+  }
+
+  @override
+  String get assistantProposalSaveJob => 'Save a job';
+
+  @override
+  String get assistantProposalRunJob => 'Run a saved job';
+
+  @override
+  String get assistantFieldName => 'Name';
+
+  @override
+  String get assistantFieldSchedule => 'When';
+
+  @override
+  String get assistantScheduleManual => 'By hand, when you run it';
+
+  @override
+  String assistantScheduleDaily(String time) {
+    return 'Every day at $time';
+  }
+
+  @override
+  String assistantScheduleWeekly(String days, String time) {
+    return 'Every $days at $time';
+  }
+
+  @override
+  String assistantScheduleOnce(String date) {
+    return 'Once, $date';
+  }
+
+  @override
+  String get assistantSaveJobNote =>
+      'New and changed files are copied to the destination; nothing is deleted there. A scheduled job also runs while the app is closed.';
+
+  @override
+  String get assistantJobsTitle => 'Saved jobs';
+
+  @override
+  String get assistantJobsEmpty => 'There are no saved jobs yet.';
+
+  @override
+  String assistantJobNext(String date) {
+    return 'Next run: $date';
+  }
+
+  @override
+  String assistantJobLast(String date, String outcome) {
+    return 'Last run: $date, $outcome';
+  }
+
+  @override
+  String assistantReportTitle(String name) {
+    return 'Report: $name';
+  }
+
+  @override
+  String get assistantReportNone => 'This job has not run yet.';
+
+  @override
+  String get assistantReportNoneAny => 'No saved job has run yet.';
+
+  @override
+  String get assistantOutcomeSuccess => 'completed';
+
+  @override
+  String get assistantOutcomePartial => 'completed with errors';
+
+  @override
+  String get assistantOutcomeFailed => 'failed';
+
+  @override
+  String get assistantOutcomeCancelled => 'cancelled';
+
+  @override
+  String assistantReportCounts(
+    String scanned,
+    String created,
+    String updated,
+    String failed,
+  ) {
+    return '$scanned files checked, $created new, $updated updated, $failed failed';
+  }
+
+  @override
+  String assistantReportTransfer(String size, String duration) {
+    return '$size copied in $duration';
+  }
+
+  @override
+  String assistantReportMoreFailures(String count) {
+    return 'and $count more';
+  }
+
+  @override
+  String get assistantMakeJob => 'Save as a job';
+
+  @override
+  String assistantMakeJobDraft(String source, String destination) {
+    return 'Create a saved job that synchronizes $source into $destination every day at 02:00';
+  }
+
+  @override
+  String assistantRefusalUnknownConnectionType(String detail) {
+    return 'I could not tell the connection type: $detail. Is it SFTP, FTP, WebDAV, SMB or a cloud drive?';
+  }
+
+  @override
+  String assistantRefusalInvalidAddress(String detail) {
+    return 'This server address cannot be used: $detail';
+  }
+
+  @override
+  String assistantRefusalInvalidPort(String detail) {
+    return 'The port must be a number from 1 to 65535: $detail';
+  }
+
+  @override
+  String assistantRefusalConnectionExists(String detail) {
+    return 'This connection is already saved: $detail';
+  }
+
+  @override
+  String get assistantProposalConnection => 'New connection';
+
+  @override
+  String get assistantProposalScan => 'Scan the local network';
+
+  @override
+  String get assistantScanNote =>
+      'Devices on this computer\'s network are tried on the file server ports (21, 22, 443, 445, 8080). It takes a few seconds.';
+
+  @override
+  String get assistantFieldType => 'Type';
+
+  @override
+  String get assistantFieldAddress => 'Address';
+
+  @override
+  String get assistantFieldUser => 'User';
+
+  @override
+  String get assistantFieldFolder => 'Folder';
+
+  @override
+  String get assistantConnectionPasswordNote =>
+      'You type the password in the form that opens; the assistant never sees it.';
+
+  @override
+  String get assistantConnectionCloudNote =>
+      'You sign in to your account in the browser; the assistant never sees it.';
+
+  @override
+  String get assistantOpenForm => 'Open the form';
+
+  @override
+  String get assistantConnectionSaved =>
+      'Connection saved. Open it from the connections on the left.';
+
+  @override
+  String get assistantConnectionsTitle => 'Saved connections';
+
+  @override
+  String get assistantConnectionsEmpty => 'There are no saved connections yet.';
+
+  @override
+  String get assistantScanTitle => 'Found on the network';
+
+  @override
+  String get assistantScanEmpty =>
+      'No file server was found. Is the device on and on the same network?';
+
+  @override
+  String get assistantScanPrepare => 'Prepare';
+
+  @override
+  String get assistantScanSaved => 'Saved';
+
+  @override
+  String get assistantScanWebHint =>
+      'Ports 443 and 8080 are open on any web server; it may not be WebDAV.';
+
+  @override
+  String assistantRefusalUnknownSetting(String detail) {
+    return 'The assistant cannot change this setting: $detail. Open Settings for it.';
+  }
+
+  @override
+  String assistantRefusalInvalidSettingValue(String detail) {
+    return 'This setting cannot take this value: $detail';
+  }
+
+  @override
+  String assistantRefusalSettingUnchanged(String detail) {
+    return 'The setting already has this value: $detail';
+  }
+
+  @override
+  String get assistantProposalSetting => 'Change a setting';
+
+  @override
+  String get assistantFieldSetting => 'Setting';
+
+  @override
+  String get assistantFieldNow => 'Now';
+
+  @override
+  String get assistantFieldNew => 'New';
+
+  @override
+  String get assistantSettingSinglePanel => 'Single panel';
+
+  @override
+  String get assistantSettingShowHidden => 'Show hidden files';
+
+  @override
+  String get assistantSettingVerifyCopies => 'Verify copies';
+
+  @override
+  String get assistantSettingAnimationSounds => 'Animation sounds';
+
+  @override
+  String get assistantSettingMenuFontSize => 'Menu font size';
+
+  @override
+  String get assistantSettingPanelFontSize => 'Panel font size';
+
+  @override
+  String get assistantSettingSortBy => 'Sort files by';
+
+  @override
+  String get assistantSettingSortAscending => 'Sort order';
+
+  @override
+  String get assistantSettingDriveDisplay => 'Drive buttons';
+
+  @override
+  String get assistantSettingFilePartSize => 'Split file part size (MB)';
+
+  @override
+  String get assistantValueOn => 'On';
+
+  @override
+  String get assistantValueOff => 'Off';
+
+  @override
+  String get assistantValueAscending => 'Ascending';
+
+  @override
+  String get assistantValueDescending => 'Descending';
+
+  @override
+  String get assistantValueSortName => 'Name';
+
+  @override
+  String get assistantValueSortDate => 'Date';
+
+  @override
+  String get assistantValueSortSize => 'Size';
+
+  @override
+  String get assistantValueSortType => 'Type';
+
+  @override
+  String get assistantValueIconOnly => 'Icon only';
+
+  @override
+  String get assistantValueLabelOnly => 'Name only';
+
+  @override
+  String get assistantValueIconAndLabel => 'Icon and name';
+
+  @override
+  String get assistantValueSystemLanguage => 'System language';
+
+  @override
+  String get assistantRefusalEmptySearch =>
+      'What should I look for? Give a name, a kind (photo, video, document…), a size or a date.';
+
+  @override
+  String get assistantSearchTitle => 'File search';
+
+  @override
+  String get assistantAnalysisTitle => 'Disk analysis';
+
+  @override
+  String assistantTaskScanned(String count) {
+    return '$count files checked';
+  }
+
+  @override
+  String get assistantTaskStop => 'Stop';
+
+  @override
+  String assistantSearchFound(String count) {
+    return '$count files found';
+  }
+
+  @override
+  String get assistantSearchNone => 'No file matches.';
+
+  @override
+  String assistantSearchShowing(String count) {
+    return 'Showing the newest $count.';
+  }
+
+  @override
+  String get assistantRevealHint => 'Click a file to open its folder.';
+
+  @override
+  String assistantGapUnreadable(String count) {
+    return '$count items could not be read and were skipped.';
+  }
+
+  @override
+  String get assistantGapLimit =>
+      'The folder holds too many items; only part was checked.';
+
+  @override
+  String get assistantGapStopped =>
+      'Stopped; this is what was found until then.';
+
+  @override
+  String assistantTaskFailed(String error) {
+    return 'Could not finish: $error';
+  }
+
+  @override
+  String assistantAnalysisTotal(String size, String count) {
+    return '$size in $count files';
+  }
+
+  @override
+  String assistantAnalysisDisk(String free, String total) {
+    return 'Disk: $free free of $total';
+  }
+
+  @override
+  String get assistantAnalysisBiggest => 'Biggest items';
+
+  @override
+  String get assistantAnalysisLargestFiles => 'Largest files';
+
+  @override
+  String get assistantAnalysisKinds => 'By kind';
+
+  @override
+  String assistantAnalysisHidden(String size) {
+    return 'Hidden files: $size';
+  }
+
+  @override
+  String get assistantKindImage => 'Photos';
+
+  @override
+  String get assistantKindVideo => 'Videos';
+
+  @override
+  String get assistantKindAudio => 'Audio';
+
+  @override
+  String get assistantKindDocument => 'Documents';
+
+  @override
+  String get assistantKindArchive => 'Archives';
+
+  @override
+  String get assistantKindOther => 'Other';
+
+  @override
+  String get assistantRefusalNoPackageManager =>
+      'This computer has no package manager the app can use. On a Mac, install Homebrew from brew.sh; on Windows, winget comes with App Installer.';
+
+  @override
+  String assistantRefusalPackageNotFound(String detail) {
+    return 'No program with this name was found: $detail';
+  }
+
+  @override
+  String assistantRefusalAlreadyInstalled(String detail) {
+    return 'This program is already installed: $detail';
+  }
+
+  @override
+  String get assistantProposalInstall => 'Install a program';
+
+  @override
+  String get assistantFieldProgram => 'Program';
+
+  @override
+  String get assistantFieldAbout => 'About';
+
+  @override
+  String get assistantFieldVersion => 'Version';
+
+  @override
+  String get assistantFieldCommand => 'Command';
+
+  @override
+  String assistantInstallNote(String manager) {
+    return 'The program is downloaded from the internet and installed with $manager. Its license is accepted with the install.';
+  }
+
+  @override
+  String get assistantInstallAdminNote =>
+      'This installer may ask for an administrator password; installed from here it may fail. Then run the command in Terminal yourself.';
+
+  @override
+  String get assistantInstallDone => 'Installed.';
+
+  @override
+  String assistantPackagesTitle(String query) {
+    return 'Programs for “$query”';
+  }
+
+  @override
+  String get assistantPackagesEmpty => 'No program was found.';
+
+  @override
+  String get assistantPackageInstalled => 'Installed';
+
+  @override
+  String get assistantPackageInstall => 'Install';
+
+  @override
+  String get assistantPackageApp => 'App';
+
+  @override
+  String get assistantPackageTool => 'Command-line tool';
+
+  @override
+  String get assistantRefusalNoMole =>
+      'Mole is not installed; it does cleaning and app removal. Say “install Mole” and I will set it up.';
+
+  @override
+  String assistantRefusalAppNotFound(String detail) {
+    return 'No installed app has this name: $detail';
+  }
+
+  @override
+  String assistantRefusalAppAmbiguous(String detail) {
+    return 'Several apps fit this name; say which one: $detail';
+  }
+
+  @override
+  String get assistantCleanScanTitle => 'Cleanup scan';
+
+  @override
+  String get assistantCleanScanning =>
+      'Mole is looking for caches, logs and leftovers…';
+
+  @override
+  String assistantCleanFound(String size) {
+    return 'Can free about $size';
+  }
+
+  @override
+  String get assistantCleanNothing => 'Nothing to clean.';
+
+  @override
+  String get assistantCleanSystemSkipped =>
+      'System caches are left out: they need an administrator password.';
+
+  @override
+  String get assistantProposalClean => 'Clean up';
+
+  @override
+  String get assistantFieldSpace => 'Space';
+
+  @override
+  String get assistantFieldItems => 'Items';
+
+  @override
+  String get assistantCleanNote =>
+      'Mole moves these to the Trash, so they can be put back. The space is freed when the Trash is emptied.';
+
+  @override
+  String get assistantCleanDone => 'Cleaned; the files are in the Trash.';
+
+  @override
+  String get assistantProposalUninstall => 'Remove an app';
+
+  @override
+  String get assistantFieldApp => 'App';
+
+  @override
+  String get assistantFieldFiles => 'Files';
+
+  @override
+  String get assistantUninstallNote =>
+      'The app and its leftovers go to the Trash, so they can be put back. An app that needs an administrator password cannot be removed from here.';
+
+  @override
+  String get assistantUninstallDone => 'Removed; it is in the Trash.';
+
+  @override
+  String assistantMoreFiles(String count) {
+    return 'and $count more';
+  }
+
+  @override
+  String get assistantProposalCompress => 'Compress';
+
+  @override
+  String get assistantProposalExtract => 'Open an archive';
+
+  @override
+  String get assistantFieldExcluded => 'Left out';
+
+  @override
+  String get assistantFieldArchive => 'Archive';
+
+  @override
+  String assistantRefusalArchiveNotLocal(String detail) {
+    return 'Archives are made and opened only on this computer: $detail';
+  }
+
+  @override
+  String get assistantRefusalNothingToArchive =>
+      'Nothing is left to archive after the exclusions.';
+
+  @override
+  String assistantRefusalNotAnArchive(String detail) {
+    return 'Not a zip, tar or tar.gz archive: $detail';
+  }
+
+  @override
+  String get assistantHintUnknownTool =>
+      'Do it from the app: right-click an item for its menu, or use the buttons along the bottom.';
+
+  @override
+  String get assistantHintMissingArgument =>
+      'Say what and where in one sentence, e.g. “Copy report.pdf on the Desktop to Documents”.';
+
+  @override
+  String get assistantHintNotFound =>
+      'Write the name as the panel shows it or give the full path (e.g. ~/Documents/report.pdf). “panel 1” and “panel 2” pick a panel.';
+
+  @override
+  String get assistantHintNotAFolder => 'Name a folder as the destination.';
+
+  @override
+  String get assistantHintMixedSources => 'Send one request for each place.';
+
+  @override
+  String get assistantHintAlreadyExists =>
+      'Give another name, or rename the existing one first.';
+
+  @override
+  String get assistantHintInvalidName =>
+      'Leave out / \\ : * ? \" < > | in the name.';
+
+  @override
+  String get assistantHintJobNotFound =>
+      'Say “show my saved jobs” to see their names.';
+
+  @override
+  String get assistantHintJobNameTaken => 'Give the job another name.';
+
+  @override
+  String get assistantHintSameFolder =>
+      'Choose a destination outside the source folder.';
+
+  @override
+  String get assistantHintInvalidAddress =>
+      'Write the address like 192.168.1.10 or nas.local.';
+
+  @override
+  String get assistantHintConnectionExists =>
+      'Open it from Connections in the left sidebar.';
+
+  @override
+  String get assistantHintInvalidSettingValue =>
+      'Settings (bottom left) shows the values this setting takes.';
+
+  @override
+  String get assistantHintPackageNotFound =>
+      'Say “search for …” and I list programs with similar names.';
+
+  @override
+  String get assistantHintAppNotFound =>
+      'Write the app\'s name as it appears in the Applications folder.';
+
+  @override
+  String get assistantHintArchiveNotLocal =>
+      'Copy the items to this computer first, then compress them.';
+
+  @override
+  String get assistantHintNothingToArchive => 'Leave out fewer items.';
+
+  @override
+  String get assistantHintNotAnArchive => 'Pick a .zip, .tar or .tar.gz file.';
+
+  @override
+  String assistantDidYouMean(String names) {
+    return 'Did you mean: $names';
+  }
+
+  @override
+  String get assistantExplainFailure => 'Why?';
+
+  @override
+  String get assistantRefusalCannotDelete =>
+      'I don\'t delete files: a wrong deletion may not be undone.';
+
+  @override
+  String get assistantHintCannotDelete =>
+      'Select them in the panel and press F8 Delete at the bottom. To see them first, say “find the photos on the Desktop” and I list them.';
+
+  @override
+  String get assistantRefusalNeedsPassword =>
+      'A password-protected ZIP needs a password, and I never ask for or take passwords.';
+
+  @override
+  String get assistantHintNeedsPassword =>
+      'Select the items, right-click and choose Compress > Encrypted ZIP…; you type the password there yourself.';
 }

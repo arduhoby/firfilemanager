@@ -256,12 +256,40 @@ class MockStorageProvider implements StorageProvider {
     CancelToken? cancelToken,
   }) async* {
     final normalizedSource = normalizePath(sourcePath);
-    final content = _contents[normalizedSource];
+    final entry = _entries[normalizedSource];
+    final content = switch (entry) {
+      null => null,
+      // A symbolic link is copied as a link, never as its target's content.
+      FileEntry(symlink: true) => const <int>[],
+      _ => _contents[normalizedSource],
+    };
     if (content == null) {
       yield TransferProgress(
         operation: TransferOperation.copy,
         state: TransferState.failed,
         error: 'Source not found: $sourcePath',
+      );
+      return;
+    }
+
+    if (entry != null && entry.symlink) {
+      if (destProvider is MockStorageProvider) {
+        destProvider._contents[destPath] = const <int>[];
+        destProvider._entries[destPath] = FileEntry(
+          name: destProvider.basename(destPath),
+          path: destPath,
+          isDirectory: false,
+          size: 0,
+          modified: entry.modified,
+          symlink: true,
+          symlinkTarget: entry.symlinkTarget,
+        );
+      }
+      yield TransferProgress(
+        operation: TransferOperation.copy,
+        state: TransferState.completed,
+        bytesTransferred: 0,
+        totalBytes: 0,
       );
       return;
     }
@@ -276,6 +304,22 @@ class MockStorageProvider implements StorageProvider {
         size: content.length,
         modified: DateTime.now(),
       );
+    } else {
+      await for (final progress in destProvider.write(
+        destPath,
+        Stream<List<int>>.value(List<int>.from(content)),
+        cancelToken: cancelToken,
+      )) {
+        if (progress.state == TransferState.failed ||
+            progress.state == TransferState.cancelled) {
+          yield TransferProgress(
+            operation: TransferOperation.copy,
+            state: progress.state,
+            error: progress.error,
+          );
+          return;
+        }
+      }
     }
 
     yield TransferProgress(

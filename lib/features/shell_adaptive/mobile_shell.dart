@@ -8,6 +8,7 @@ import '../connections/connections_sidebar.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../file_operations/file_operations_state.dart';
 import '../file_operations/sync_jobs_page.dart';
+import '../file_operations/operations_page.dart';
 import 'file_panel.dart';
 
 class MobileShell extends ConsumerStatefulWidget {
@@ -27,8 +28,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     // In mobile, we might want to sync active panel with bottom nav
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
-          .read(activePanelProvider.notifier)
-          .setActive(_currentIndex == 0 ? PanelSide.a : PanelSide.b);
+          .read(panelWorkspaceProvider.notifier)
+          .setActive(_currentIndex == 0 ? PanelId.a : PanelId.b);
     });
   }
 
@@ -36,8 +37,8 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     setState(() {
       _currentIndex = index;
       ref
-          .read(activePanelProvider.notifier)
-          .setActive(index == 0 ? PanelSide.a : PanelSide.b);
+          .read(panelWorkspaceProvider.notifier)
+          .setActive(index == 0 ? PanelId.a : PanelId.b);
     });
   }
 
@@ -46,6 +47,14 @@ class _MobileShellState extends ConsumerState<MobileShell> {
       Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => const SyncJobsPage())),
+    );
+  }
+
+  void _openOperations() {
+    unawaited(
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const OperationsPage())),
     );
   }
 
@@ -72,6 +81,11 @@ class _MobileShellState extends ConsumerState<MobileShell> {
         appBar: AppBar(
           title: const Text('Fir File Manager'),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.pending_actions_outlined),
+              tooltip: 'İşlemler',
+              onPressed: _openOperations,
+            ),
             IconButton(
               icon: const Icon(Icons.sync_lock_outlined),
               tooltip: loc.syncJobsTitle,
@@ -108,9 +122,9 @@ class _MobileShellState extends ConsumerState<MobileShell> {
           padding: getPlatformPadding(),
           child: Row(
             children: [
-              const Expanded(child: FilePanel(side: PanelSide.a)),
+              const Expanded(child: FilePanel(side: PanelId.a)),
               Container(width: 1, color: theme.dividerColor),
-              const Expanded(child: FilePanel(side: PanelSide.b)),
+              const Expanded(child: FilePanel(side: PanelId.b)),
             ],
           ),
         ),
@@ -118,12 +132,17 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     }
 
     // Portrait or single pane landscape
-    final activeSide = _currentIndex == 0 ? PanelSide.a : PanelSide.b;
+    final activeSide = _currentIndex == 0 ? PanelId.a : PanelId.b;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Fir File Manager'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.pending_actions_outlined),
+            tooltip: 'İşlemler',
+            onPressed: _openOperations,
+          ),
           IconButton(
             icon: const Icon(Icons.sync_lock_outlined),
             tooltip: loc.syncJobsTitle,

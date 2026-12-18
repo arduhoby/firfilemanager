@@ -6,92 +6,161 @@ part of 'file_operations_state.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$panelAHash() => r'0e5716876164d588cdecadb65c807ab27fcc1df0';
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
 
-/// State for panel A
-///
-/// Copied from [PanelA].
-@ProviderFor(PanelA)
-final panelAProvider = NotifierProvider<PanelA, PanelState>.internal(
-  PanelA.new,
-  name: r'panelAProvider',
-  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-      ? null
-      : _$panelAHash,
-  dependencies: null,
-  allTransitiveDependencies: null,
-);
+@ProviderFor(PanelWorkspace)
+final panelWorkspaceProvider = PanelWorkspaceProvider._();
 
-typedef _$PanelA = Notifier<PanelState>;
-String _$panelBHash() => r'7b1a55177f65c02ff454fa1f84ae4e8ee1103b51';
+final class PanelWorkspaceProvider
+    extends $NotifierProvider<PanelWorkspace, PanelWorkspaceState> {
+  PanelWorkspaceProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'panelWorkspaceProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
-/// State for panel B
-///
-/// Copied from [PanelB].
-@ProviderFor(PanelB)
-final panelBProvider = NotifierProvider<PanelB, PanelState>.internal(
-  PanelB.new,
-  name: r'panelBProvider',
-  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-      ? null
-      : _$panelBHash,
-  dependencies: null,
-  allTransitiveDependencies: null,
-);
+  @override
+  String debugGetCreateSourceHash() => _$panelWorkspaceHash();
 
-typedef _$PanelB = Notifier<PanelState>;
-String _$activePanelHash() => r'b23e3c65cb66128d5a8bc40ecaa9ad6bb12e9a74';
+  @$internal
+  @override
+  PanelWorkspace create() => PanelWorkspace();
 
-/// Which panel is currently active (has keyboard focus)
-///
-/// Copied from [ActivePanel].
-@ProviderFor(ActivePanel)
-final activePanelProvider = NotifierProvider<ActivePanel, PanelSide>.internal(
-  ActivePanel.new,
-  name: r'activePanelProvider',
-  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-      ? null
-      : _$activePanelHash,
-  dependencies: null,
-  allTransitiveDependencies: null,
-);
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PanelWorkspaceState value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<PanelWorkspaceState>(value),
+    );
+  }
+}
 
-typedef _$ActivePanel = Notifier<PanelSide>;
-String _$fileClipboardHash() => r'027891d9616d3fd366e2bf8c8d562396536c1a09';
+String _$panelWorkspaceHash() => r'e342f4cf17270f7f7714e29e5fa95319df78b2ca';
 
-/// Clipboard for copy/cut operations
-///
-/// Copied from [FileClipboard].
+abstract class _$PanelWorkspace extends $Notifier<PanelWorkspaceState> {
+  PanelWorkspaceState build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<PanelWorkspaceState, PanelWorkspaceState>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<PanelWorkspaceState, PanelWorkspaceState>,
+              PanelWorkspaceState,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(FileClipboard)
-final fileClipboardProvider =
-    NotifierProvider<FileClipboard, ClipboardState?>.internal(
-      FileClipboard.new,
-      name: r'fileClipboardProvider',
-      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-          ? null
-          : _$fileClipboardHash,
-      dependencies: null,
-      allTransitiveDependencies: null,
+final fileClipboardProvider = FileClipboardProvider._();
+
+final class FileClipboardProvider
+    extends $NotifierProvider<FileClipboard, ClipboardState?> {
+  FileClipboardProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'fileClipboardProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$fileClipboardHash();
+
+  @$internal
+  @override
+  FileClipboard create() => FileClipboard();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ClipboardState? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ClipboardState?>(value),
     );
+  }
+}
 
-typedef _$FileClipboard = Notifier<ClipboardState?>;
-String _$operationProgressHash() => r'd7727b5acbfcda4f7dcdce5d9f7cd807069bc587';
+String _$fileClipboardHash() => r'888d04a23bd5c022d0684bc9cec2d7919906aedb';
 
-/// Current transfer/operation progress state
-///
-/// Copied from [OperationProgress].
+abstract class _$FileClipboard extends $Notifier<ClipboardState?> {
+  ClipboardState? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<ClipboardState?, ClipboardState?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<ClipboardState?, ClipboardState?>,
+              ClipboardState?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(OperationProgress)
-final operationProgressProvider =
-    NotifierProvider<OperationProgress, TransferProgress?>.internal(
-      OperationProgress.new,
-      name: r'operationProgressProvider',
-      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-          ? null
-          : _$operationProgressHash,
-      dependencies: null,
-      allTransitiveDependencies: null,
-    );
+final operationProgressProvider = OperationProgressProvider._();
 
-typedef _$OperationProgress = Notifier<TransferProgress?>;
-// ignore_for_file: type=lint
-// ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package
+final class OperationProgressProvider
+    extends $NotifierProvider<OperationProgress, TransferProgress?> {
+  OperationProgressProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'operationProgressProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$operationProgressHash();
+
+  @$internal
+  @override
+  OperationProgress create() => OperationProgress();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(TransferProgress? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<TransferProgress?>(value),
+    );
+  }
+}
+
+String _$operationProgressHash() => r'3af01c0ce4daebb09d2ce2b36eb6dddb821eac2a';
+
+abstract class _$OperationProgress extends $Notifier<TransferProgress?> {
+  TransferProgress? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<TransferProgress?, TransferProgress?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<TransferProgress?, TransferProgress?>,
+              TransferProgress?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

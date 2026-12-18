@@ -23,7 +23,8 @@ jobs:
             output-name: FirFileManager-Windows-x64.zip
             build-cmd: |
               flutter build windows --release
-              powershell Compress-Archive -Path build\windows\x64\release\runner\* -DestinationPath FirFileManager-Windows-x64.zip
+              powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch_llama_server_windows.ps1 -Destination build\windows\x64\runner\Release\llama
+              powershell Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath FirFileManager-Windows-x64.zip
           - os: macos-latest
             output-name: FirFileManager-macOS-Universal.dmg
             build-cmd: |

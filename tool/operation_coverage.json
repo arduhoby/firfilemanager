@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "connectionTypes": ["local", "sftp", "ftp", "ftps", "webdav", "smb", "gdrive", "dropbox", "onedrive", "nextcloud"],
+  "transferOperations": ["copy", "move", "delete", "read", "write", "zip", "unzip", "sync"],
+  "operations": ["prepare", "copy", "move", "sync", "compress", "extract", "delete", "rename", "create"],
+  "targets": [
+    {
+      "id": "local-native",
+      "label": "Local disk",
+      "operationEvidence": {
+        "prepare": {"level": "real", "note": "Real temporary directory inventory and plan tests.", "testPaths": ["test/features/file_operations/transfer_progress_test.dart"]},
+        "copy": {"level": "real", "note": "Real temporary directory copy and verification.", "testPaths": ["test/features/file_operations/transfer_progress_test.dart"]},
+        "move": {"level": "real", "note": "Real LocalProvider move paths.", "testPaths": ["test/features/file_operations/transfer_progress_test.dart"]},
+        "sync": {"level": "real", "note": "Real temporary directory sync tests.", "testPaths": ["test/features/file_operations/sync_job_test.dart"]},
+        "compress": {"level": "real", "note": "Archive engine runs against temporary local directories.", "testPaths": ["test/features/file_operations/multi_panel_archive_integration_test.dart"]},
+        "extract": {"level": "real", "note": "Archive extraction runs against temporary local directories.", "testPaths": ["test/features/file_operations/multi_panel_archive_integration_test.dart"]},
+        "delete": {"level": "real", "note": "Local batch operation tests.", "testPaths": ["test/features/file_operations/transfer_progress_test.dart"]},
+        "rename": {"level": "simulated", "note": "Provider-neutral operation contract; no platform filesystem rename integration assertion.", "testPaths": ["test/core/storage/operation_contract_matrix_test.dart"]},
+        "create": {"level": "simulated", "note": "Provider-neutral operation contract; no platform filesystem create integration assertion.", "testPaths": ["test/core/storage/operation_contract_matrix_test.dart"]}
+      }
+    },
+    {
+      "id": "usb-removable",
+      "label": "USB removable volume",
+      "operationEvidence": {
+        "prepare": {"level": "manual-configured", "note": "Runs only with an explicitly configured removable USB target.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "copy": {"level": "manual-configured", "note": "Runs only with an explicitly configured removable USB target.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "move": {"level": "manual-configured", "note": "Runs only with an explicitly configured removable USB target.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "sync": {"level": "manual-configured", "note": "Runs only with an explicitly configured removable USB target.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "compress": {"level": "manual-configured", "note": "Local archive path on an explicitly configured USB target.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "extract": {"level": "manual-configured", "note": "Local archive path on an explicitly configured USB target.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "delete": {"level": "manual-configured", "note": "Runs only with an explicitly configured removable USB target.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "rename": {"level": "manual-configured", "note": "Runs only with an explicitly configured removable USB target.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "create": {"level": "manual-configured", "note": "Runs only with an explicitly configured removable USB target.", "testPaths": ["test/integration/storage_targets_test.dart"]}
+      }
+    },
+    {
+      "id": "mounted-local-path",
+      "label": "Mounted local/network path",
+      "operationEvidence": {
+        "prepare": {"level": "manual-configured", "note": "Runs only with an explicitly configured mounted path.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "copy": {"level": "manual-configured", "note": "Runs only with an explicitly configured mounted path.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "move": {"level": "manual-configured", "note": "Runs only with an explicitly configured mounted path.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "sync": {"level": "manual-configured", "note": "Runs only with an explicitly configured mounted path.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "compress": {"level": "manual-configured", "note": "Local archive path on an explicitly configured mounted path.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "extract": {"level": "manual-configured", "note": "Local archive path on an explicitly configured mounted path.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "delete": {"level": "manual-configured", "note": "Runs only with an explicitly configured mounted path.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "rename": {"level": "manual-configured", "note": "Runs only with an explicitly configured mounted path.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "create": {"level": "manual-configured", "note": "Runs only with an explicitly configured mounted path.", "testPaths": ["test/integration/storage_targets_test.dart"]}
+      }
+    },
+    {
+      "id": "sftp",
+      "label": "SFTP",
+      "operationEvidence": {
+        "prepare": {"level": "manual-configured", "note": "Live target required; fake-provider contract is separate.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "copy": {"level": "manual-configured", "note": "Live target required; fake-provider contract is separate.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "move": {"level": "manual-configured", "note": "Live target required; fake-provider contract is separate.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "sync": {"level": "manual-configured", "note": "Live target required; fake-provider contract is separate.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "compress": {"level": "unsupported", "note": "ArchiveService deliberately accepts local sources only.", "testPaths": []},
+        "extract": {"level": "unsupported", "note": "Archive extraction is local-file only.", "testPaths": []},
+        "delete": {"level": "manual-configured", "note": "Live target required.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "rename": {"level": "manual-configured", "note": "Live target required.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "create": {"level": "manual-configured", "note": "Live target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}
+      }
+    },
+    {
+      "id": "ftp", "label": "FTP/FTPS",
+      "operationEvidence": {
+        "prepare": {"level": "manual-configured", "note": "Live FTP or FTPS target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "copy": {"level": "manual-configured", "note": "Live FTP or FTPS target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "move": {"level": "manual-configured", "note": "Live FTP or FTPS target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "sync": {"level": "manual-configured", "note": "Live FTP or FTPS target required.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "compress": {"level": "unsupported", "note": "ArchiveService deliberately accepts local sources only.", "testPaths": []}, "extract": {"level": "unsupported", "note": "Archive extraction is local-file only.", "testPaths": []},
+        "delete": {"level": "manual-configured", "note": "Live FTP or FTPS target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "rename": {"level": "manual-configured", "note": "Live FTP or FTPS target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "create": {"level": "manual-configured", "note": "Live FTP or FTPS target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}
+      }
+    },
+    {
+      "id": "webdav", "label": "WebDAV",
+      "operationEvidence": {
+        "prepare": {"level": "simulated", "note": "Mock WebDAV directory inventory; no server protocol proof.", "testPaths": ["test/core/storage/webdav_inventory_test.dart"]}, "copy": {"level": "simulated", "note": "Mock WebDAV chunking and generic transfer contract; no server protocol proof.", "testPaths": ["test/core/storage/webdav_provider_chunking_test.dart"]}, "move": {"level": "manual-configured", "note": "Live target required for MOVE semantics.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "sync": {"level": "manual-configured", "note": "Live target required for recursive sync semantics.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "compress": {"level": "unsupported", "note": "ArchiveService deliberately accepts local sources only.", "testPaths": []}, "extract": {"level": "unsupported", "note": "Archive extraction is local-file only.", "testPaths": []},
+        "delete": {"level": "manual-configured", "note": "Live target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "rename": {"level": "manual-configured", "note": "Live target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "create": {"level": "manual-configured", "note": "Live target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}
+      }
+    },
+    {
+      "id": "smb", "label": "SMB",
+      "operationEvidence": {
+        "prepare": {"level": "manual-configured", "note": "Live share required for recursive discovery.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "copy": {"level": "simulated", "note": "Mock SMB staging write; no SMB server proof.", "testPaths": ["test/core/storage/smb_provider_test.dart"]}, "move": {"level": "manual-configured", "note": "Live share required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "sync": {"level": "manual-configured", "note": "Live share required.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "compress": {"level": "unsupported", "note": "ArchiveService deliberately accepts local sources only.", "testPaths": []}, "extract": {"level": "unsupported", "note": "Archive extraction is local-file only.", "testPaths": []},
+        "delete": {"level": "manual-configured", "note": "Live share required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "rename": {"level": "manual-configured", "note": "Live share required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "create": {"level": "manual-configured", "note": "Live share required.", "testPaths": ["test/integration/storage_targets_test.dart"]}
+      }
+    },
+    {
+      "id": "nextcloud", "label": "Nextcloud",
+      "operationEvidence": {
+        "prepare": {"level": "manual-configured", "note": "Live Nextcloud target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "copy": {"level": "manual-configured", "note": "Live Nextcloud target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "move": {"level": "manual-configured", "note": "Live Nextcloud target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "sync": {"level": "manual-configured", "note": "Live Nextcloud target required.", "testPaths": ["test/integration/storage_targets_test.dart"]},
+        "compress": {"level": "unsupported", "note": "ArchiveService deliberately accepts local sources only.", "testPaths": []}, "extract": {"level": "unsupported", "note": "Archive extraction is local-file only.", "testPaths": []},
+        "delete": {"level": "manual-configured", "note": "Live Nextcloud target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "rename": {"level": "manual-configured", "note": "Live Nextcloud target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}, "create": {"level": "manual-configured", "note": "Live Nextcloud target required.", "testPaths": ["test/integration/storage_targets_test.dart"]}
+      }
+    },
+    {
+      "id": "google-drive", "label": "Google Drive",
+      "operationEvidence": {"prepare": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "copy": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "move": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "sync": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "compress": {"level": "unsupported", "note": "ArchiveService deliberately accepts local sources only.", "testPaths": []}, "extract": {"level": "unsupported", "note": "Archive extraction is local-file only.", "testPaths": []}, "delete": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "rename": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "create": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}}
+    },
+    {
+      "id": "dropbox", "label": "Dropbox",
+      "operationEvidence": {"prepare": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "copy": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "move": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "sync": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "compress": {"level": "unsupported", "note": "ArchiveService deliberately accepts local sources only.", "testPaths": []}, "extract": {"level": "unsupported", "note": "Archive extraction is local-file only.", "testPaths": []}, "delete": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "rename": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "create": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}}
+    },
+    {
+      "id": "onedrive", "label": "OneDrive",
+      "operationEvidence": {"prepare": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "copy": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "move": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "sync": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "compress": {"level": "unsupported", "note": "ArchiveService deliberately accepts local sources only.", "testPaths": []}, "extract": {"level": "unsupported", "note": "Archive extraction is local-file only.", "testPaths": []}, "delete": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "rename": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}, "create": {"level": "missing", "note": "No live cloud adapter test is configured.", "testPaths": []}}
+    }
+  ]
+}

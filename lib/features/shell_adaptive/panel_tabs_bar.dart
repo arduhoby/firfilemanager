@@ -1,24 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/fir_colors.dart';
 import '../file_operations/file_operations_state.dart';
 
 class PanelTabsBar extends ConsumerWidget {
-  const PanelTabsBar({
-    super.key,
-    required this.side,
-  });
+  const PanelTabsBar({super.key, required this.side});
 
-  final PanelSide side;
+  final PanelId side;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    
-    final panelState = side == PanelSide.a
-        ? ref.watch(panelAProvider)
-        : ref.watch(panelBProvider);
+    final fir = FirColors.of(theme);
+
+    final panelState = ref.watch(panelStateProvider(side));
+    final panels = ref.read(panelWorkspaceProvider.notifier);
 
     final tabs = panelState.tabs;
     final activeIndex = panelState.activeTabIndex;
@@ -31,13 +28,8 @@ class PanelTabsBar extends ConsumerWidget {
       height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0x22FFFFFF) : const Color(0x0A000000),
-        border: Border(
-          bottom: BorderSide(
-            color: isDark ? const Color(0x10FFFFFF) : const Color(0x08000000),
-            width: 1,
-          ),
-        ),
+        color: fir.subtleFill,
+        border: Border(bottom: BorderSide(color: fir.hairline, width: 1)),
       ),
       child: Row(
         children: [
@@ -56,36 +48,25 @@ class PanelTabsBar extends ConsumerWidget {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(6),
                       onTap: () {
-                        if (side == PanelSide.a) {
-                          ref.read(panelAProvider.notifier).setActiveTab(index);
-                        } else {
-                          ref.read(panelBProvider.notifier).setActiveTab(index);
-                        }
+                        panels.setActiveTab(side, index);
                       },
                       child: Container(
                         constraints: const BoxConstraints(maxWidth: 160),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
-                          color: isActive
-                              ? (isDark ? const Color(0xFF38383A) : const Color(0xFFFFFFFF))
-                              : Colors.transparent,
+                          color: isActive ? fir.raisedFill : Colors.transparent,
                           borderRadius: BorderRadius.circular(6),
                           boxShadow: isActive
                               ? [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.1),
+                                    color: fir.shadow,
                                     blurRadius: 2,
                                     offset: const Offset(0, 1),
-                                  )
+                                  ),
                                 ]
                               : null,
                           border: isActive
-                              ? Border.all(
-                                  color: isDark
-                                      ? const Color(0x33FFFFFF)
-                                      : const Color(0x11000000),
-                                  width: 0.5,
-                                )
+                              ? Border.all(color: fir.hairline, width: 0.5)
                               : null,
                         ),
                         child: Row(
@@ -93,10 +74,14 @@ class PanelTabsBar extends ConsumerWidget {
                           children: [
                             Flexible(
                               child: Text(
-                                tab.currentPath == '/' ? 'Root' : tab.currentPath.split('/').last,
+                                tab.currentPath == '/'
+                                    ? 'Root'
+                                    : tab.currentPath.split('/').last,
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   fontSize: 11,
-                                  fontWeight: isActive ? FontWeight.w500 : FontWeight.normal,
+                                  fontWeight: isActive
+                                      ? FontWeight.w500
+                                      : FontWeight.normal,
                                   color: isActive
                                       ? theme.colorScheme.onSurface
                                       : theme.colorScheme.onSurfaceVariant,
@@ -111,20 +96,17 @@ class PanelTabsBar extends ConsumerWidget {
                                 // optional: change icon color on hover
                               },
                               onTap: () {
-                                if (side == PanelSide.a) {
-                                  ref.read(panelAProvider.notifier).closeTab(index);
-                                } else {
-                                  ref.read(panelBProvider.notifier).closeTab(index);
-                                }
+                                panels.closeTab(side, index);
                               },
                               child: Padding(
                                 padding: const EdgeInsets.all(2),
                                 child: Icon(
                                   Icons.close,
                                   size: 12,
-                                  color: isActive 
-                                    ? theme.colorScheme.onSurfaceVariant 
-                                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                                  color: isActive
+                                      ? theme.colorScheme.onSurfaceVariant
+                                      : theme.colorScheme.onSurfaceVariant
+                                            .withValues(alpha: 0.5),
                                 ),
                               ),
                             ),
@@ -142,11 +124,7 @@ class PanelTabsBar extends ConsumerWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(4),
               onTap: () {
-                if (side == PanelSide.a) {
-                  ref.read(panelAProvider.notifier).addTab('/');
-                } else {
-                  ref.read(panelBProvider.notifier).addTab('/');
-                }
+                panels.addTab(side, '/');
               },
               child: const Padding(
                 padding: EdgeInsets.all(4),

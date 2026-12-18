@@ -1,33 +1,43 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:audioplayers/audioplayers.dart' as audioplayers;
-import 'package:filesize/filesize.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import '../../core/icons/item_icons.dart';
 import '../../core/settings/settings_provider.dart';
+import '../../core/theme/fir_colors.dart';
+import '../../core/storage/remote_transfer_failure.dart';
+import '../settings/settings_dialog.dart';
 
 import 'package:go_router/go_router.dart';
 import '../../core/persistence/app_preferences.dart';
 
 import '../../l10n/generated/app_localizations.dart' as gen;
+import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/models/transfer_progress.dart';
-import '../../core/storage/models/connection_profile.dart';
-import '../../core/storage/storage_provider.dart';
 import '../../core/storage/storage_provider_service.dart';
-import '../../core/theme/glass_container.dart';
+import '../assistant/assistant_controller.dart';
+import '../assistant/assistant_error_report.dart';
+import '../assistant/assistant_panel.dart';
 import '../connections/connections_sidebar.dart';
 import '../connections/connection_repository.dart';
 import '../file_operations/file_operations_service.dart';
 import '../file_operations/file_operations_state.dart';
+import '../file_operations/operation_completion_sound_policy.dart';
+import '../../core/storage/permissions/elevated_file_operation_service.dart';
 import 'file_operations_actions.dart';
 import 'file_panel.dart';
-import 'flying_file_animation.dart';
+import 'panel_layout.dart';
 import 'panel_controller.dart';
+import 'widgets/app_version_label.dart';
+import 'widgets/floating_operation_mini_box.dart';
+import 'widgets/operation_progress_panel.dart';
 
-// ─── Panel split ratio provider ─────────────────────────────────────────────
+// Panel split ratio provider
 final panelSplitRatioProvider =
     StateNotifierProvider<_PanelSplitRatioNotifier, double>(
       (ref) => _PanelSplitRatioNotifier(),
@@ -52,7 +62,7 @@ class _PanelSplitRatioNotifier extends StateNotifier<double> {
   }
 }
 
-// ─── Shell ───────────────────────────────────────────────────────────────────
+// Shell
 
 class DualPaneShell extends ConsumerStatefulWidget {
   const DualPaneShell({required this.child, super.key});
@@ -64,11 +74,19 @@ class DualPaneShell extends ConsumerStatefulWidget {
 }
 
 class _DualPaneShellState extends ConsumerState<DualPaneShell> {
+  bool _sizeLimitDialogVisible = false;
+  bool _isOperationMinimized = false;
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(panelControllerProvider.notifier).initialize();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await ref.read(panelWorkspaceProvider.notifier).restorePanelCount();
+      } catch (error) {
+        debugPrint('Panel count could not be restored: $error');
+      }
+      if (!mounted) return;
+      await ref.read(panelControllerProvider.notifier).initialize();
     });
   }
 
@@ -76,22 +94,47 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
   Widget build(BuildContext context) {
     final l10n = gen.AppLocalizations.of(context)!;
     final activeSide = ref.watch(activePanelProvider);
-    final progress = ref.watch(operationProgressProvider);
     final clipboard = ref.watch(fileClipboardProvider);
 
     ref.listen<TransferProgress?>(operationProgressProvider, (previous, next) {
-      // Providers may report completion for nested folders as well. Only the
-      // operation-level completion (the final item count) should make a sound.
-      final isOperationComplete =
-          next?.state == TransferState.completed &&
-          (next?.totalFiles ?? 0) > 0 &&
-          (next?.filesTransferred ?? 0) >= (next?.totalFiles ?? 0);
-      if (previous?.state != TransferState.completed && isOperationComplete) {
-        if (ref.read(settingsProvider).playAnimationSounds) {
-          final player = audioplayers.AudioPlayer();
-          player.play(audioplayers.AssetSource('sounds/success.wav'));
-          player.onPlayerComplete.listen((_) => player.dispose());
+      if (next == null || next.isFinished) {
+        if (_isOperationMinimized && mounted) {
+          setState(() {
+            _isOperationMinimized = false;
+          });
         }
+      }
+      if (next?.state == TransferState.failed && next?.error != null) {
+        debugPrint(
+          'TRANSFER FAILURE: operation=${next!.operation.name}, '
+          'file=${next.currentFile?.path ?? '-'}, '
+          'error=${next.error}, verification=${next.verification?.detail ?? '-'}',
+        );
+        final sizeFailure = RemoteTransferFailureClassifier.classify(
+          next.error!,
+        );
+        if (sizeFailure != null &&
+            context.mounted &&
+            !_sizeLimitDialogVisible) {
+          _sizeLimitDialogVisible = true;
+          unawaited(_showRemoteSizeLimitDialog(context, sizeFailure.message));
+        }
+      }
+      if (OperationCompletionSoundPolicy.shouldPlay(
+        enabled: ref.read(settingsProvider).playAnimationSounds,
+        previous: previous,
+        next: next,
+      )) {
+        final player = audioplayers.AudioPlayer();
+        unawaited(
+          player
+              .play(audioplayers.AssetSource('sounds/success.wav'))
+              .catchError((Object error) async {
+                debugPrint('Completion sound failed: $error');
+                await player.dispose();
+              }),
+        );
+        player.onPlayerComplete.listen((_) => player.dispose());
       }
     });
 
@@ -148,10 +191,14 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
           ),
           SwitchPanelIntent: CallbackAction<SwitchPanelIntent>(
             onInvoke: (_) {
-              final active = ref.read(activePanelProvider);
+              final workspace = ref.read(panelWorkspaceProvider);
+              final activeIndex = workspace.panelOrder.indexOf(
+                workspace.activePanelId,
+              );
+              final nextIndex = (activeIndex + 1) % workspace.panelOrder.length;
               ref
-                  .read(activePanelProvider.notifier)
-                  .setActive(active == PanelSide.a ? PanelSide.b : PanelSide.a);
+                  .read(panelWorkspaceProvider.notifier)
+                  .setActive(workspace.panelOrder[nextIndex]);
               return null;
             },
           ),
@@ -165,19 +212,13 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
           ),
           SelectAllIntent: CallbackAction<SelectAllIntent>(
             onInvoke: (_) {
-              if (activeSide == PanelSide.a) {
-                ref.read(panelAProvider.notifier).selectAll();
-              } else {
-                ref.read(panelBProvider.notifier).selectAll();
-              }
+              ref.read(panelWorkspaceProvider.notifier).selectAll(activeSide);
               return null;
             },
           ),
           CopyClipboardIntent: CallbackAction<CopyClipboardIntent>(
             onInvoke: (_) {
-              final state = activeSide == PanelSide.a
-                  ? ref.read(panelAProvider)
-                  : ref.read(panelBProvider);
+              final state = ref.read(panelStateProvider(activeSide));
               ref
                   .read(fileOperationsActionsProvider.notifier)
                   .copyToClipboard(activeSide, state.activeTab.selectedEntries);
@@ -186,9 +227,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
           ),
           CutClipboardIntent: CallbackAction<CutClipboardIntent>(
             onInvoke: (_) {
-              final state = activeSide == PanelSide.a
-                  ? ref.read(panelAProvider)
-                  : ref.read(panelBProvider);
+              final state = ref.read(panelStateProvider(activeSide));
               ref
                   .read(fileOperationsActionsProvider.notifier)
                   .cutToClipboard(activeSide, state.activeTab.selectedEntries);
@@ -205,17 +244,17 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
           ),
           RefreshIntent: CallbackAction<RefreshIntent>(
             onInvoke: (_) {
-              ref.read(panelControllerProvider.notifier).refresh(activeSide);
+              unawaited(
+                ref.read(panelControllerProvider.notifier).refresh(activeSide),
+              );
               return null;
             },
           ),
           ToggleHiddenIntent: CallbackAction<ToggleHiddenIntent>(
             onInvoke: (_) {
-              if (activeSide == PanelSide.a) {
-                ref.read(panelAProvider.notifier).toggleHidden();
-              } else {
-                ref.read(panelBProvider.notifier).toggleHidden();
-              }
+              ref
+                  .read(panelWorkspaceProvider.notifier)
+                  .toggleHidden(activeSide);
               return null;
             },
           ),
@@ -224,12 +263,11 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
           backgroundColor: Colors.transparent,
           body: Stack(
             children: [
-              // ── Wallpaper background ──────────────────────────────────────
+              // Wallpaper background
               _buildWallpaper(context),
-              // ── Main content ─────────────────────────────────────────────
+              // Main content
               Column(
                 children: [
-                  _buildTopBar(context, l10n, activeSide),
                   Expanded(
                     child: Row(
                       children: [
@@ -264,11 +302,70 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                             ],
                           ),
                         ),
+                        const AssistantSidePanel(),
                       ],
                     ),
                   ),
-                  if (progress != null) _buildProgressBar(context, progress),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final progress = ref.watch(operationProgressProvider);
+                      if (progress != null && !_isOperationMinimized) {
+                        return _buildProgressBar(context, progress);
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
                 ],
+              ),
+              const Positioned(right: 10, bottom: 6, child: AppVersionLabel()),
+              Consumer(
+                builder: (context, ref, _) {
+                  final progress = ref.watch(operationProgressProvider);
+                  if (progress != null && _isOperationMinimized) {
+                    return FloatingOperationMiniBox(
+                      progress: progress,
+                      route: watchOperationRoute(
+                        ref,
+                        context,
+                        progress.operation,
+                      ),
+                      onRestore: () {
+                        setState(() {
+                          _isOperationMinimized = false;
+                        });
+                      },
+                      onTogglePause: () {
+                        ref
+                            .read(fileOperationsServiceProvider.notifier)
+                            .togglePauseOperation();
+                      },
+                      onCancel: () {
+                        ref
+                            .read(fileOperationsServiceProvider.notifier)
+                            .cancelOperation();
+                        ref
+                            .read(operationProgressProvider.notifier)
+                            .setProgress(
+                              TransferProgress(
+                                operation: progress.operation,
+                                state: TransferState.cancelled,
+                                totalBytes: progress.totalBytes,
+                                bytesTransferred: progress.bytesTransferred,
+                              ),
+                            );
+                        Future.delayed(
+                          const Duration(milliseconds: 150),
+                          () {
+                            ref
+                                .read(operationProgressProvider.notifier)
+                                .clear();
+                          },
+                        );
+                      },
+                    );
+                  }
+                  return const SizedBox.shrink();
+                },
               ),
             ],
           ),
@@ -277,14 +374,50 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
     );
   }
 
-  /// Builds the wallpaper background — a full-screen image with a frosted-glass overlay.
+  Future<void> _showRemoteSizeLimitDialog(
+    BuildContext context,
+    String detail,
+  ) async {
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.cloud_off_outlined),
+          title: const Text('Sunucu dosya boyutunu reddetti'),
+          content: Text(
+            'Karşı sunucu bu dosyayı tek parça kabul etmedi. Parçalı aktarımı '
+            'bağlantı ayarlarından açıp parça boyutunu 100 MB altında belirleyin.\n\n'
+            'Sunucu cevabı: $detail',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Kapat'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                showDialog<void>(
+                  context: context,
+                  builder: (_) => const SettingsDialog(),
+                );
+              },
+              child: const Text('Aktarım ayarlarını aç'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _sizeLimitDialogVisible = false;
+    }
+  }
+
+  /// Builds the wallpaper background with a full-screen frosted-glass overlay.
   Widget _buildWallpaper(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final bgPath = settings.backgroundImagePath;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     if (bgPath == null) {
-      // No wallpaper – use the normal Scaffold background colour
+      // No wallpaper; use the normal Scaffold background colour.
       return Container(color: Theme.of(context).scaffoldBackgroundColor);
     }
 
@@ -300,115 +433,37 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
         ),
         // Semi-transparent overlay so UI text stays readable
         Container(
-          color: (isDark ? Colors.black : Colors.white).withValues(
-            alpha: settings.backgroundOpacity,
-          ),
+          color: Theme.of(
+            context,
+          ).colorScheme.surface.withValues(alpha: settings.backgroundOpacity),
         ),
       ],
-    );
-  }
-
-  Widget _buildTopBar(
-    BuildContext context,
-    gen.AppLocalizations l10n,
-    PanelSide activeSide,
-  ) {
-    final theme = Theme.of(context);
-    final leftState = ref.watch(panelAProvider);
-    final rightState = ref.watch(panelBProvider);
-
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: theme.brightness == Brightness.dark
-                ? const Color(0xBB1C1C1E)
-                : const Color(0xBBF5F5F7),
-            border: Border(
-              bottom: BorderSide(
-                color: theme.brightness == Brightness.dark
-                    ? const Color(0x22FFFFFF)
-                    : const Color(0x18000000),
-                width: 0.5,
-              ),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      theme.colorScheme.primary,
-                      theme.colorScheme.primary.withValues(alpha: 0.7),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(
-                  Icons.folder_rounded,
-                  size: 14,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                l10n.appTitle,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 12),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                    width: 0.5,
-                  ),
-                ),
-                child: Text(
-                  activeSide == PanelSide.a ? l10n.panelLeft : l10n.panelRight,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const Spacer(),
-              // TopBar is simplified. Path and Drive bars are inside panels.
-            ],
-          ),
-        ),
-      ),
     );
   }
 
   Widget _buildMountedDriveShortcuts(
     BuildContext context,
     ThemeData theme,
-    PanelSide activeSide,
+    PanelId activeSide,
   ) {
     final registry = ref.watch(storageProviderRegistryProvider);
     final connections = ref.watch(connectionRepositoryProvider);
+    final itemIcons = ref.watch(settingsProvider).itemIcons;
 
     final activeMounts = <_MountItem>[];
 
+    final localIcon = resolveItemIcon(
+      itemIcons,
+      ItemIconKeys.local('/'),
+      fallback: ItemIconDefaults.computer,
+      fallbackColor: theme.colorScheme.primary,
+    );
     activeMounts.add(
       _MountItem(
         id: 'local',
         name: 'Local',
-        icon: Icons.computer_outlined,
-        color: theme.colorScheme.primary,
+        icon: localIcon.icon,
+        color: localIcon.color,
         onTap: () {
           ref
               .read(panelControllerProvider.notifier)
@@ -420,16 +475,26 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
     for (final profile in connections) {
       final provider = registry[profile.id];
       if (provider != null && provider.isConnected) {
+        final profileIcon = resolveItemIcon(
+          itemIcons,
+          ItemIconKeys.connection(profile.id),
+          fallback: ItemIconDefaults.connection(profile.type),
+          fallbackColor: ItemIconDefaults.connectionColor(
+            profile.type,
+            theme.colorScheme,
+          ),
+        );
         activeMounts.add(
           _MountItem(
             id: profile.id,
             name: profile.name,
-            icon: _getIconForType(profile.type),
-            color: _getColorForType(profile.type, theme),
+            icon: profileIcon.icon,
+            color: profileIcon.color,
             onTap: () async {
               try {
                 final homePath = await provider.homePath;
-                ref
+                if (!context.mounted) return;
+                await ref
                     .read(panelControllerProvider.notifier)
                     .navigate(activeSide, homePath, providerId: profile.id);
               } catch (e) {
@@ -447,24 +512,15 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
 
     if (activeMounts.isEmpty) return const SizedBox.shrink();
 
-    final activeState = activeSide == PanelSide.a
-        ? ref.watch(panelAProvider)
-        : ref.watch(panelBProvider);
-    final currentProviderId = activeState.activeTab.providerId ?? 'local';
+    final activeState = ref.watch(panelStateProvider(activeSide));
+    final currentProviderId = activeState.activeTab.providerId;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark
-            ? const Color(0x18FFFFFF)
-            : const Color(0x0A000000),
+        color: FirColors.of(theme).subtleFill,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: theme.brightness == Brightness.dark
-              ? const Color(0x10FFFFFF)
-              : const Color(0x08000000),
-          width: 0.5,
-        ),
+        border: Border.all(color: FirColors.of(theme).hairline, width: 0.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -476,9 +532,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
               message: mount.name,
               child: Material(
                 color: isSelected
-                    ? (theme.brightness == Brightness.dark
-                          ? const Color(0x24FFFFFF)
-                          : const Color(0x18000000))
+                    ? theme.colorScheme.primary.withValues(alpha: 0.14)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(6),
                 child: InkWell(
@@ -526,47 +580,15 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
     );
   }
 
-  IconData _getIconForType(ConnectionType type) {
-    return switch (type) {
-      ConnectionType.sftp => Icons.terminal,
-      ConnectionType.ftp => Icons.folder_shared,
-      ConnectionType.ftps => Icons.folder_shared,
-      ConnectionType.webdav => Icons.cloud,
-      ConnectionType.smb => Icons.computer,
-      ConnectionType.gdrive => Icons.cloud_upload,
-      ConnectionType.dropbox => Icons.cloud_queue,
-      ConnectionType.onedrive => Icons.cloud_circle,
-      ConnectionType.nextcloud => Icons.cloud_sync,
-      ConnectionType.local => Icons.computer_outlined,
-    };
-  }
-
-  Color _getColorForType(ConnectionType type, ThemeData theme) {
-    return switch (type) {
-      ConnectionType.sftp => Colors.green,
-      ConnectionType.ftp => Colors.orange,
-      ConnectionType.ftps => Colors.deepOrange,
-      ConnectionType.webdav => Colors.blue,
-      ConnectionType.smb => Colors.purple,
-      ConnectionType.gdrive => Colors.red,
-      ConnectionType.dropbox => Colors.indigo,
-      ConnectionType.onedrive => Colors.blueAccent,
-      ConnectionType.nextcloud => Colors.lightBlue,
-      ConnectionType.local => theme.colorScheme.primary,
-    };
-  }
-
   Widget _buildFunctionBar(
     BuildContext context,
     gen.AppLocalizations l10n,
-    PanelSide activeSide,
+    PanelId activeSide,
     ClipboardState? clipboard,
   ) {
     final theme = Theme.of(context);
     final actions = ref.read(fileOperationsActionsProvider.notifier);
-    final activeState = activeSide == PanelSide.a
-        ? ref.watch(panelAProvider)
-        : ref.watch(panelBProvider);
+    final activeState = ref.watch(panelStateProvider(activeSide));
     final hasSelection = activeState.activeTab.hasSelection;
 
     Widget actionButton({
@@ -598,14 +620,12 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: theme.brightness == Brightness.dark
-                  ? const Color(0x991C1C1E)
-                  : const Color(0x99F5F5F7),
+              color: FirColors.of(
+                theme,
+              ).floatingSurface.withValues(alpha: 0.6),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: theme.brightness == Brightness.dark
-                    ? const Color(0x22FFFFFF)
-                    : const Color(0x18000000),
+                color: FirColors.of(theme).hairline,
                 width: 0.5,
               ),
             ),
@@ -661,7 +681,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                           )
                         : null,
                     color: hasSelection
-                        ? Colors.red.withValues(alpha: 0.8)
+                        ? theme.colorScheme.error
                         : null,
                   ),
                   actionButton(
@@ -672,12 +692,16 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
                         ? null
                         : () => actions.paste(context, activeSide),
                   ),
-                  const SizedBox(width: 2),
-                  actionButton(
-                    icon: Icons.sync,
-                    label: 'Sync',
-                    onPressed: () => actions.syncPanels(context, activeSide),
-                  ),
+                  if (ref.watch(
+                    settingsProvider.select((s) => s.assistantEnabled),
+                  ))
+                    actionButton(
+                      icon: Icons.auto_awesome_outlined,
+                      label: l10n.assistantTitle,
+                      onPressed: () => ref
+                          .read(assistantControllerProvider.notifier)
+                          .toggle(),
+                    ),
                   const SizedBox(width: 16),
                   if (!(clipboard == null)) ...[
                     Icon(
@@ -703,8 +727,131 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
     );
   }
 
+  Future<void> _runElevatedRecovery(
+    BuildContext context,
+    TransferProgress failedProgress,
+  ) async {
+    final request = failedProgress.permissionRecovery;
+    if (request == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.admin_panel_settings_outlined),
+        title: const Text('Sistem yetkisiyle yeniden dene'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'İşletim sistemi yönetici doğrulama penceresini açacak. '
+                'Fir File Manager parolayı görmez veya saklamaz.',
+              ),
+              const SizedBox(height: 12),
+              const Text('Erişilemeyen yollar:'),
+              const SizedBox(height: 6),
+              ...request.inaccessiblePaths.map(
+                (path) => SelectableText('• $path'),
+              ),
+              const SizedBox(height: 12),
+              const Text('İşlem uygulanacak seçili yollar:'),
+              const SizedBox(height: 6),
+              ...request.sourcePaths.map((path) => SelectableText('• $path')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Sistem yetkisi iste'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final notifier = ref.read(operationProgressProvider.notifier);
+    notifier.setProgress(
+      TransferProgress(
+        operation: failedProgress.operation,
+        state: TransferState.inProgress,
+        currentFile: FileEntry(
+          name: 'Sistem yetkilendirmesi bekleniyor…',
+          path: request.inaccessiblePaths.isEmpty
+              ? ''
+              : request.inaccessiblePaths.first,
+          isDirectory: false,
+        ),
+        totalFiles: request.sourcePaths.length,
+      ),
+    );
+    try {
+      final result = await const ElevatedFileOperationService()
+          .executeAndVerify(request);
+      if (!mounted) return;
+      notifier.setProgress(
+        TransferProgress(
+          operation: failedProgress.operation,
+          state: result.completed
+              ? TransferState.completed
+              : TransferState.failed,
+          filesTransferred: result.verifiedFiles,
+          totalFiles: result.expectedFiles,
+          error: result.error,
+          verification: result.completed
+              ? TransferVerificationResult(
+                  status: TransferVerificationStatus.verified,
+                  expectedFiles: result.expectedFiles,
+                  verifiedFiles: result.verifiedFiles,
+                )
+              : TransferVerificationResult(
+                  status: TransferVerificationStatus.failed,
+                  expectedFiles: result.expectedFiles,
+                  verifiedFiles: result.verifiedFiles,
+                  detail: result.error,
+                ),
+        ),
+      );
+      final workspace = ref.read(panelWorkspaceProvider);
+      for (final panelId in workspace.panelOrder) {
+        await ref.read(panelControllerProvider.notifier).refresh(panelId);
+      }
+    } on PlatformException catch (error) {
+      notifier.setProgress(
+        TransferProgress(
+          operation: failedProgress.operation,
+          state: TransferState.failed,
+          error: error.message ?? error.code,
+          permissionRecovery: request,
+        ),
+      );
+    } catch (error) {
+      notifier.setProgress(
+        TransferProgress(
+          operation: failedProgress.operation,
+          state: TransferState.failed,
+          error: error.toString(),
+          permissionRecovery: request,
+        ),
+      );
+    }
+  }
+
   Widget _buildProgressBar(BuildContext context, TransferProgress progress) {
-    if (progress.isFinished) {
+    // With the assistant on, a failure stays until the user closes it, so
+    // there is time to ask about it.
+    final explainable =
+        progress.state == TransferState.failed &&
+        (progress.error?.isNotEmpty ?? false) &&
+        ref.watch(settingsProvider.select((s) => s.assistantEnabled));
+    if (progress.isFinished &&
+        progress.permissionRecovery == null &&
+        !explainable) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         Future.delayed(const Duration(seconds: 2), () {
           ref.read(operationProgressProvider.notifier).clear();
@@ -712,318 +859,59 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
       });
     }
 
-    final l10n = gen.AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final isTransfer =
-        progress.operation == TransferOperation.copy ||
-        progress.operation == TransferOperation.move ||
-        progress.operation == TransferOperation.delete ||
-        progress.operation == TransferOperation.sync;
-    final overallValue = progress.overallFraction ?? progress.fileFraction;
-    final overallPercent = overallValue == null
-        ? null
-        : (overallValue * 100).round();
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutQuart,
-      margin: const EdgeInsets.only(bottom: 12, left: 24, right: 24),
-      decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark
-            ? const Color(0xDD1C1C1E)
-            : const Color(0xDDF5F5F7),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
-            blurRadius: 16,
-            spreadRadius: 2,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.3),
-          width: 1,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    if (progress.state == TransferState.inProgress)
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color:
-                                  (progress.operation ==
-                                          TransferOperation.zip ||
-                                      progress.operation ==
-                                          TransferOperation.unzip)
-                                  ? Colors.orange
-                                  : theme.colorScheme.primary,
-                            ),
-                          ),
-                          Icon(
-                            progress.operation == TransferOperation.copy
-                                ? Icons.copy
-                                : progress.operation == TransferOperation.move
-                                ? Icons.drive_file_move
-                                : progress.operation == TransferOperation.zip
-                                ? Icons.folder_zip_outlined
-                                : progress.operation == TransferOperation.unzip
-                                ? Icons.unarchive_outlined
-                                : Icons.sync,
-                            size: 12,
-                            color:
-                                (progress.operation == TransferOperation.zip ||
-                                    progress.operation ==
-                                        TransferOperation.unzip)
-                                ? Colors.orange
-                                : theme.colorScheme.primary,
-                          ),
-                        ],
-                      )
-                    else if (progress.state == TransferState.completed)
-                      Icon(
-                        Icons.check_circle,
-                        size: 24,
-                        color: Colors.green.shade400,
-                      )
-                    else if (progress.state == TransferState.failed)
-                      Icon(
-                        Icons.error,
-                        size: 24,
-                        color: theme.colorScheme.error,
-                      )
-                    else if (progress.state == TransferState.cancelled)
-                      Icon(
-                        Icons.cancel,
-                        size: 24,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            switch (progress.operation) {
-                              TransferOperation.copy => l10n.operationCopying(
-                                progress.totalFiles,
-                              ),
-                              TransferOperation.move => l10n.operationMoving(
-                                progress.totalFiles,
-                              ),
-                              TransferOperation.delete =>
-                                l10n.operationDeleting(progress.totalFiles),
-                              TransferOperation.zip =>
-                                '${progress.filesTransferred}/${progress.totalFiles} öğe sıkıştırılıyor...',
-                              TransferOperation.unzip =>
-                                '${progress.filesTransferred} öğe arşivden çıkarılıyor...',
-                              TransferOperation.sync =>
-                                'Senkronize ediliyor...',
-                              TransferOperation.read => 'Okunuyor...',
-                              TransferOperation.write => 'Yazılıyor...',
-                            },
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color:
-                                  (progress.operation ==
-                                          TransferOperation.zip ||
-                                      progress.operation ==
-                                          TransferOperation.unzip)
-                                  ? Colors.orange
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            progress.currentFile?.name ?? 'Processing...',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (overallPercent != null) ...[
-                      const SizedBox(width: 16),
-                      Text(
-                        '$overallPercent%',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ],
-                    if (progress.state == TransferState.inProgress) ...[
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 20),
-                        tooltip: l10n.actionCancel,
-                        onPressed: () {
-                          ref
-                              .read(fileOperationsServiceProvider.notifier)
-                              .cancelOperation();
-                        },
-                      ),
-                    ],
-                  ],
+    return Consumer(
+      builder: (context, ref, _) {
+        final route = watchOperationRoute(ref, context, progress.operation);
+        return OperationProgressPanel(
+        progress: progress,
+        route: route,
+        onTogglePause: () {
+          ref.read(fileOperationsServiceProvider.notifier).togglePauseOperation();
+        },
+        onMinimize: () {
+          setState(() {
+            _isOperationMinimized = true;
+          });
+        },
+        onCancel: () {
+          ref.read(fileOperationsServiceProvider.notifier).cancelOperation();
+          ref
+              .read(operationProgressProvider.notifier)
+              .setProgress(
+                TransferProgress(
+                  operation: progress.operation,
+                  state: TransferState.cancelled,
+                  totalBytes: progress.totalBytes,
+                  bytesTransferred: progress.bytesTransferred,
                 ),
-                if (isTransfer) ...[
-                  const SizedBox(height: 14),
-                  _buildProgressStage(
-                    context: context,
-                    title: l10n.progressCurrentFile,
-                    details:
-                        '${filesize(progress.bytesTransferred)} / '
-                        '${filesize(progress.totalBytes)} • '
-                        '${l10n.progressRemaining(filesize(progress.currentFileRemainingBytes))}',
-                    value: progress.currentFileFraction,
-                    color: const Color(0xFF22C7C9),
-                  ),
-                  const SizedBox(height: 12),
-                  _buildProgressStage(
-                    context: context,
-                    title: l10n.progressOverall,
-                    details:
-                        '${filesize(progress.overallBytesTransferred)} / '
-                        '${filesize(progress.overallTotalBytes)} • '
-                        '${l10n.progressRemaining(filesize(progress.overallRemainingBytes))}',
-                    value: overallValue,
-                    color: theme.colorScheme.primary,
-                  ),
-                  if (progress.state == TransferState.inProgress) ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.speed,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant,
+              );
+          Future.delayed(const Duration(milliseconds: 150), () {
+            ref.read(operationProgressProvider.notifier).clear();
+          });
+        },
+        onRetryAsAdmin: () => _runElevatedRecovery(context, progress),
+        onExplain: explainable
+            ? () {
+                unawaited(
+                  ref
+                      .read(assistantControllerProvider.notifier)
+                      .explain(
+                        AssistantErrorReport(
+                          message: progress.error!,
+                          operation: progress.operation.name,
+                          source: route?.source.label,
+                          target: route?.target?.label,
                         ),
-                        const SizedBox(width: 5),
-                        Text(
-                          l10n.progressSpeed(filesize(progress.speed.round())),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const Spacer(),
-                        Icon(
-                          Icons.schedule,
-                          size: 14,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          progress.estimatedRemaining == null
-                              ? l10n.progressEtaCalculating
-                              : l10n.progressEta(
-                                  _formatEta(progress.estimatedRemaining!),
-                                ),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ] else if (progress.fraction != null) ...[
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: progress.fraction,
-                      minHeight: 6,
-                      backgroundColor:
-                          theme.colorScheme.surfaceContainerHighest,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        theme.colorScheme.primary,
                       ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
+                );
+              }
+            : null,
+        onDismiss: explainable
+            ? () => ref.read(operationProgressProvider.notifier).clear()
+            : null,
+      );
+      },
     );
-  }
-
-  Widget _buildProgressStage({
-    required BuildContext context,
-    required String title,
-    required String details,
-    required double? value,
-    required Color color,
-  }) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(
-              title,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                details,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 5),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(5),
-          child: LinearProgressIndicator(
-            value: value,
-            minHeight: 8,
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-          ),
-        ),
-      ],
-    );
-  }
-
-  String _formatEta(Duration duration) {
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
-    final seconds = duration.inSeconds.remainder(60);
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:'
-          '${minutes.toString().padLeft(2, '0')}:'
-          '${seconds.toString().padLeft(2, '0')}';
-    }
-    return '${minutes.toString().padLeft(2, '0')}:'
-        '${seconds.toString().padLeft(2, '0')}';
   }
 
   String _shortenPath(String path, int maxLen) {
@@ -1034,7 +922,7 @@ class _DualPaneShellState extends ConsumerState<DualPaneShell> {
   }
 }
 
-// ─── Resizable dual panel ────────────────────────────────────────────────────
+// Resizable dual panel
 
 class _ResizablePanels extends ConsumerStatefulWidget {
   @override
@@ -1055,14 +943,20 @@ class _ResizablePanelsState extends ConsumerState<_ResizablePanels> {
   Widget build(BuildContext context) {
     final ratio = ref.watch(panelSplitRatioProvider);
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final settings = ref.watch(settingsProvider);
+    final workspace = ref.watch(panelWorkspaceProvider);
 
     if (settings.singlePanelMode) {
       final activeSide = ref.watch(activePanelProvider);
-      return activeSide == PanelSide.a
-          ? const FilePanel(side: PanelSide.a)
-          : const FilePanel(side: PanelSide.b);
+      return FilePanel(
+        key: ValueKey('file-panel-${activeSide.value}'),
+        side: activeSide,
+      );
+    }
+
+    final panelOrder = workspace.panelOrder;
+    if (panelOrder.length > 2) {
+      return _buildPanelGrid(theme, panelOrder);
     }
 
     return LayoutBuilder(
@@ -1075,7 +969,10 @@ class _ResizablePanelsState extends ConsumerState<_ResizablePanels> {
           children: [
             SizedBox(
               width: leftWidth,
-              child: FilePanel(side: PanelSide.a),
+              child: FilePanel(
+                key: ValueKey('file-panel-${panelOrder.first.value}'),
+                side: panelOrder.first,
+              ),
             ),
             MouseRegion(
               cursor: SystemMouseCursors.resizeColumn,
@@ -1091,9 +988,7 @@ class _ResizablePanelsState extends ConsumerState<_ResizablePanels> {
                   decoration: BoxDecoration(
                     color: _isDragging
                         ? theme.colorScheme.primary.withValues(alpha: 0.5)
-                        : (isDark
-                              ? const Color(0x22FFFFFF)
-                              : const Color(0x18000000)),
+                        : FirColors.of(theme).hairline,
                   ),
                   child: Center(
                     child: AnimatedOpacity(
@@ -1113,11 +1008,59 @@ class _ResizablePanelsState extends ConsumerState<_ResizablePanels> {
             ),
             SizedBox(
               width: rightWidth,
-              child: FilePanel(side: PanelSide.b),
+              child: FilePanel(
+                key: ValueKey('file-panel-${panelOrder.last.value}'),
+                side: panelOrder.last,
+              ),
             ),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildPanelGrid(ThemeData theme, List<PanelId> panelOrder) {
+    final layout = PanelLayoutSpec.forPanels(panelOrder);
+    final rows = <Widget>[];
+
+    for (var rowIndex = 0; rowIndex < layout.rows.length; rowIndex++) {
+      if (rowIndex > 0) {
+        rows.add(_gridDivider(theme, Axis.horizontal));
+      }
+
+      final panels = <Widget>[];
+      for (
+        var panelIndex = 0;
+        panelIndex < layout.rows[rowIndex].length;
+        panelIndex++
+      ) {
+        if (panelIndex > 0) {
+          panels.add(_gridDivider(theme, Axis.vertical));
+        }
+        final panelId = layout.rows[rowIndex][panelIndex];
+        panels.add(
+          Expanded(
+            child: FilePanel(
+              key: ValueKey('file-panel-${panelId.value}'),
+              side: panelId,
+            ),
+          ),
+        );
+      }
+
+      rows.add(Expanded(child: Row(children: panels)));
+    }
+
+    return Column(children: rows);
+  }
+
+  Widget _gridDivider(ThemeData theme, Axis axis) {
+    return SizedBox(
+      width: axis == Axis.vertical ? _kDividerWidth : null,
+      height: axis == Axis.horizontal ? _kDividerWidth : null,
+      child: ColoredBox(
+        color: FirColors.of(theme).hairline,
+      ),
     );
   }
 }
@@ -1153,12 +1096,11 @@ class _FnDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: 0.5,
       height: 16,
       margin: const EdgeInsets.symmetric(horizontal: 6),
-      color: isDark ? const Color(0x33FFFFFF) : const Color(0x25000000),
+      color: FirColors.of(Theme.of(context)).hairline,
     );
   }
 }
@@ -1252,23 +1194,20 @@ class _UiverseActionButtonState extends State<_UiverseActionButton> {
   @override
   Widget build(BuildContext context) {
     final active = widget.onPressed != null;
-    final isDark = widget.theme.brightness == Brightness.dark;
-    final turquoise = isDark
-        ? const Color(0xFF00E5FF)
-        : const Color(0xFF00838F);
-    final btnColor = widget.color ?? turquoise;
+    final scheme = widget.theme.colorScheme;
+    final btnColor = widget.color ?? scheme.primary;
 
-    // Default (not hovered) backgrounds: light mode = white, dark mode = black
-    final defaultBgColor = isDark ? Colors.black : Colors.white;
+    // Resting background: the lowest surface; on hover it fills with btnColor.
+    final defaultBgColor = scheme.surfaceContainerLowest;
 
-    // Hover durumunda doluluk rengi (turkuaz), değilse tema rengi (siyah/beyaz)
+    // Hover durumunda doluluk rengi düğme rengi, değilse yüzey rengidir.
     final bgColor = active
         ? (_isHovered ? btnColor : defaultBgColor)
         : Colors.transparent;
 
-    // Hover durumunda yazının/ikonun rengi zıt renge dönsün, değilse turkuaz
+    // Hover durumunda yazı ve ikon zıt renge döner, değilse düğme rengi kalır.
     final contentColor = active
-        ? (_isHovered ? (isDark ? Colors.black : Colors.white) : btnColor)
+        ? (_isHovered ? scheme.onPrimary : btnColor)
         : widget.theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4);
 
     return Tooltip(
@@ -1315,7 +1254,7 @@ class _UiverseActionButtonState extends State<_UiverseActionButton> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Hover durumunda ikonu sağa 4px kaydıran animasyon
+                  // Hover durumunda ikonu sağa 4px kaydıran animasyon.
                   AnimatedPadding(
                     duration: const Duration(milliseconds: 300),
                     curve: Curves.easeOutCubic,

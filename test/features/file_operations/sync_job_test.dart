@@ -265,8 +265,61 @@ void main() {
       'Local backup',
     ]);
   });
+
   test(
-    'sync analysis skips symlinked directories without duplicate traversal',
+    'scheduled sync reports an unreadable source as a preflight failure',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      const secureStorageChannel = MethodChannel(
+        'plugins.it_nomads.com/flutter_secure_storage',
+      );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(secureStorageChannel, (_) async => null);
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(secureStorageChannel, null),
+      );
+      final temporary = await Directory.systemTemp.createTemp(
+        'fir-scheduled-incomplete-sync-',
+      );
+      addTearDown(() => temporary.delete(recursive: true));
+      final destination = Directory('${temporary.path}/destination')
+        ..createSync();
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final repository = container.read(syncJobRepositoryProvider.notifier);
+      await repository.loaded;
+      final job = await repository.create(
+        name: 'Unreadable scheduled backup',
+        source: SyncEndpoint(
+          providerId: 'local',
+          path: '${temporary.path}/does-not-exist',
+          displayName: 'Local',
+        ),
+        destination: SyncEndpoint(
+          providerId: 'local',
+          path: destination.path,
+          displayName: 'Local',
+        ),
+        selectionPolicy: const SyncSelectionPolicy(),
+        includedPaths: const {},
+        excludedPaths: const {},
+      );
+
+      final report = await container
+          .read(syncJobRunnerProvider.notifier)
+          .run(job, trigger: SyncRunTrigger.scheduled);
+
+      expect(report.outcome, SyncRunOutcome.failed);
+      expect(report.trigger, SyncRunTrigger.scheduled);
+      expect(report.failures.single.relativePath, '<preflight>');
+      expect(report.failures.single.message, contains('incomplete'));
+      expect(destination.listSync(), isEmpty);
+    },
+  );
+
+  test(
+    'sync analysis counts a symbolic link once without following its cycle',
     () async {
       final temporary = await Directory.systemTemp.createTemp(
         'fir-sync-symlink-',
@@ -290,10 +343,21 @@ void main() {
           );
 
       expect(
-        items.where((item) => item.relativePath == 'report.txt'),
-        hasLength(1),
+        items.map((item) => item.relativePath),
+        containsAll(['report.txt', 'loop']),
       );
-      expect(items.any((item) => item.relativePath.contains('loop')), isFalse);
+      expect(items, hasLength(2));
+      expect(
+        items
+            .singleWhere((item) => item.relativePath == 'loop')
+            .sourceEntry
+            .symlink,
+        isTrue,
+      );
+      expect(
+        items.map((item) => item.relativePath),
+        isNot(contains('loop/report.txt')),
+      );
     },
   );
 }

@@ -5,6 +5,7 @@ const double _kItemHeight = 32.0;
 const double _kDividerHeight = 9.0;
 const double _kMenuWidth = 220.0;
 const double _kMenuRadius = 10.0;
+const double _kPadding = 8.0;
 
 /// A single rendered layer (the root menu or a submenu) drawn via [Overlay].
 class CascadeMenuLayer extends StatefulWidget {
@@ -53,10 +54,14 @@ class _CascadeMenuLayerState extends State<CascadeMenuLayer>
       vsync: this,
       duration: const Duration(milliseconds: 140),
     );
-    _scaleAnim = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOutCubic)
-        .drive(Tween(begin: 0.92, end: 1.0));
-    _fadeAnim = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut)
-        .drive(Tween(begin: 0.0, end: 1.0));
+    _scaleAnim = CurvedAnimation(
+      parent: _animCtrl,
+      curve: Curves.easeOutCubic,
+    ).drive(Tween(begin: 0.92, end: 1.0));
+    _fadeAnim = CurvedAnimation(
+      parent: _animCtrl,
+      curve: Curves.easeOut,
+    ).drive(Tween(begin: 0.0, end: 1.0));
     _animCtrl.forward();
   }
 
@@ -79,17 +84,28 @@ class _CascadeMenuLayerState extends State<CascadeMenuLayer>
   }
 
   /// Clamp position so the menu never goes off-screen.
+  ///
+  /// `clamp` throws when its lower bound is above its upper bound, which is
+  /// exactly what happened on a small window: the entry menu is taller than the
+  /// screen, so `screen.height - _menuHeight - 8.0` went negative and the whole
+  /// window turned into the red error screen. A menu that does not fit is pinned
+  /// to the top and the box scrolls instead.
   Offset _clamped(Offset raw, Size screen) {
-    final x = raw.dx.clamp(8.0, screen.width - _kMenuWidth - 8.0);
-    final y = raw.dy.clamp(8.0, screen.height - _menuHeight - 8.0);
+    final maxX = screen.width - _kMenuWidth - _kPadding;
+    final maxY = screen.height - _menuHeight - _kPadding;
+    final x = raw.dx.clamp(_kPadding, maxX < _kPadding ? _kPadding : maxX);
+    final y = raw.dy.clamp(_kPadding, maxY < _kPadding ? _kPadding : maxY);
     return Offset(x, y);
   }
 
-  void _openSubMenu(
-    BuildContext itemContext,
-    CascadeMenuItem item,
-    int index,
-  ) {
+  /// Largest height the menu box may take so it always fits on screen.
+  double _maxMenuHeight(Size screen) {
+    final available = screen.height - 2 * _kPadding;
+    final natural = _menuHeight;
+    return available < natural ? available : natural;
+  }
+
+  void _openSubMenu(BuildContext itemContext, CascadeMenuItem item, int index) {
     _closeSubMenu();
     setState(() => _activeChildIndex = index);
 
@@ -185,9 +201,7 @@ class _CascadeMenuLayerState extends State<CascadeMenuLayer>
       child: Material(
         elevation: 12,
         borderRadius: BorderRadius.circular(_kMenuRadius),
-        color: isDark
-            ? const Color(0xFF2A2A2E)
-            : const Color(0xFFF5F5F7),
+        color: isDark ? const Color(0xFF2A2A2E) : const Color(0xFFF5F5F7),
         shadowColor: Colors.black.withValues(alpha: 0.4),
         child: Container(
           width: _kMenuWidth,
@@ -202,15 +216,21 @@ class _CascadeMenuLayerState extends State<CascadeMenuLayer>
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(_kMenuRadius),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(widget.items.length, (i) {
-                  final item = widget.items[i];
-                  if (item.isDivider) return _buildDivider(theme);
-                  return _buildItem(context, item, i, theme);
-                }),
+            child: ConstrainedBox(
+              // A menu taller than the window scrolls instead of overflowing.
+              constraints: BoxConstraints(
+                maxHeight: _maxMenuHeight(MediaQuery.sizeOf(context)),
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(widget.items.length, (i) {
+                    final item = widget.items[i];
+                    if (item.isDivider) return _buildDivider(theme);
+                    return _buildItem(context, item, i, theme);
+                  }),
+                ),
               ),
             ),
           ),
@@ -242,8 +262,8 @@ class _CascadeMenuLayerState extends State<CascadeMenuLayer>
     final fgColor = item.isDestructive
         ? Colors.red
         : item.enabled
-            ? theme.colorScheme.onSurface
-            : theme.colorScheme.onSurface.withValues(alpha: 0.35);
+        ? theme.colorScheme.onSurface
+        : theme.colorScheme.onSurface.withValues(alpha: 0.35);
     final activeBg = theme.colorScheme.primary.withValues(alpha: 0.15);
 
     return SizedBox(

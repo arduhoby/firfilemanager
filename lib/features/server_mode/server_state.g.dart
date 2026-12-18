@@ -6,21 +6,57 @@ part of 'server_state.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$serverStateHash() => r'4e56aca39a4c3175fcc3764c56e721ee243aeca1';
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
 
-/// See also [ServerState].
 @ProviderFor(ServerState)
-final serverStateProvider =
-    NotifierProvider<ServerState, ServerConfigState>.internal(
-      ServerState.new,
-      name: r'serverStateProvider',
-      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-          ? null
-          : _$serverStateHash,
-      dependencies: null,
-      allTransitiveDependencies: null,
-    );
+final serverStateProvider = ServerStateProvider._();
 
-typedef _$ServerState = Notifier<ServerConfigState>;
-// ignore_for_file: type=lint
-// ignore_for_file: subtype_of_sealed_class, invalid_use_of_internal_member, invalid_use_of_visible_for_testing_member, deprecated_member_use_from_same_package
+final class ServerStateProvider
+    extends $NotifierProvider<ServerState, ServerConfigState> {
+  ServerStateProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'serverStateProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$serverStateHash();
+
+  @$internal
+  @override
+  ServerState create() => ServerState();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ServerConfigState value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ServerConfigState>(value),
+    );
+  }
+}
+
+String _$serverStateHash() => r'd03ad9773ece5184826688b0529b201c25fadf74';
+
+abstract class _$ServerState extends $Notifier<ServerConfigState> {
+  ServerConfigState build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<ServerConfigState, ServerConfigState>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<ServerConfigState, ServerConfigState>,
+              ServerConfigState,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

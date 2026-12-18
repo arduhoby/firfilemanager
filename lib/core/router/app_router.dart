@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:riverpod/riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/shell_adaptive/shell_adaptive.dart';
 import '../../features/server_mode/server_mode_page.dart';
 import '../../features/file_operations/sync_jobs_page.dart';
+import '../../features/file_operations/operations_page.dart';
 
 part 'app_router.g.dart';
 
@@ -14,7 +16,7 @@ part 'app_router.g.dart';
 /// or category shell depending on screen size). This keeps the navigation
 /// chrome persistent while the inner content changes.
 @Riverpod(keepAlive: true)
-GoRouter appRouter(AppRouterRef ref) {
+GoRouter appRouter(Ref ref) {
   return GoRouter(
     initialLocation: '/',
     debugLogDiagnostics: true,
@@ -46,6 +48,11 @@ GoRouter appRouter(AppRouterRef ref) {
             path: '/sync',
             name: 'syncJobs',
             builder: (context, state) => const SyncJobsPage(),
+          ),
+          GoRoute(
+            path: '/operations',
+            name: 'operations',
+            builder: (context, state) => const OperationsPage(),
           ),
           GoRoute(
             path: '/settings',

@@ -1,13 +1,29 @@
 import 'dart:collection';
 
 import 'file_entry.dart';
+import 'pause_token.dart';
+export 'pause_token.dart';
 
 /// A token that can be used to cancel an ongoing transfer operation.
 ///
 /// Pass it to [StorageProvider.read], [StorageProvider.write], or
 /// [StorageProvider.copy] and call [cancel] to abort the operation.
 class CancelToken {
-  CancelToken();
+  CancelToken({this.operationId, this.pauseToken});
+
+  /// Scheduler correlation only; providers may use it for safe diagnostics.
+  String? operationId;
+
+  /// Optional pause token for pausing/resuming transfer operations.
+  PauseToken? pauseToken;
+
+  /// Whether the operation is currently paused.
+  bool get isPaused => pauseToken?.isPaused ?? false;
+
+  /// Waits while paused if a pause token is attached.
+  Future<void> waitWhilePaused() async {
+    await pauseToken?.waitWhilePaused();
+  }
 
   bool _isCancelled = false;
   final List<void Function()> _callbacks = [];
@@ -33,6 +49,13 @@ class CancelToken {
     }
   }
 
+  /// Unregisters a callback added with [onCancel], so a short-lived listener
+  /// (one per file of a large operation) does not stay attached to a
+  /// long-lived token.
+  void removeOnCancel(void Function() callback) {
+    _callbacks.remove(callback);
+  }
+
   /// Reset the token for reuse
   void reset() {
     _isCancelled = false;
@@ -44,6 +67,23 @@ class CancelToken {
 enum TransferOperation { copy, move, delete, read, write, zip, unzip, sync }
 
 /// State of a transfer operation
+/// What an operation is doing, whatever the protocol. Adapters set it only
+/// for work that moves no bytes; a progress without one is [preparing] while
+/// [TransferProgress.isPreparing] and [transferring] otherwise.
+enum TransferPhase {
+  /// Scanning the source or opening an upload session.
+  preparing,
+
+  /// Bytes are moving.
+  transferring,
+
+  /// Every byte is sent; the server is assembling or publishing the file.
+  finishing,
+
+  /// The engine is checking the target.
+  verifying,
+}
+
 enum TransferState {
   /// Operation is queued but not started
   pending,
@@ -59,6 +99,64 @@ enum TransferState {
 
   /// Operation failed with an error
   failed,
+}
+
+/// Final, independently checked result for an operation that creates a copy
+/// of file content.  `completed` transfer progress without this result must
+/// never be treated as a verified file operation by the UI or sound policy.
+enum TransferVerificationStatus {
+  verified,
+  notRequested,
+  missingFiles,
+  unexpectedFiles,
+  inaccessible,
+  failed,
+}
+
+enum PermissionRecoveryOperation { copy, move, delete, mkdir }
+
+class PermissionRecoveryRequest {
+  const PermissionRecoveryRequest({
+    required this.operation,
+    required this.sourcePaths,
+    required this.inaccessiblePaths,
+    this.destinationPath,
+    this.targetPaths = const [],
+  });
+
+  final PermissionRecoveryOperation operation;
+  final List<String> sourcePaths;
+  final List<String> inaccessiblePaths;
+  final String? destinationPath;
+  final List<String> targetPaths;
+}
+
+class TransferVerificationResult {
+  const TransferVerificationResult({
+    required this.status,
+    required this.expectedFiles,
+    required this.verifiedFiles,
+    this.detail,
+  });
+
+  final TransferVerificationStatus status;
+  final int expectedFiles;
+  final int verifiedFiles;
+  final String? detail;
+
+  bool get isVerified => status == TransferVerificationStatus.verified;
+  bool get isSuccessful =>
+      status == TransferVerificationStatus.verified ||
+      status == TransferVerificationStatus.notRequested;
+
+  String get displayLabel => switch (status) {
+    TransferVerificationStatus.verified => 'Doğrulandı — OK',
+    TransferVerificationStatus.notRequested => 'Doğrulama kapalı',
+    TransferVerificationStatus.missingFiles => 'Eksik dosyalar var',
+    TransferVerificationStatus.unexpectedFiles => 'Fazladan dosyalar var',
+    TransferVerificationStatus.inaccessible => 'Erişilemeyen dosyalar var',
+    TransferVerificationStatus.failed => 'Doğrulama başarısız',
+  };
 }
 
 /// Progress update for a file transfer operation.
@@ -80,6 +178,14 @@ class TransferProgress {
     this.overallBytesTransferred = 0,
     this.overallTotalBytes = 0,
     this.error,
+    this.errorCode,
+    this.verification,
+    this.permissionRecovery,
+    this.isPreparing = false,
+    this.isPaused = false,
+    this.stage,
+    this.phase,
+    this.transient = false,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now();
 
@@ -88,6 +194,9 @@ class TransferProgress {
 
   /// Current state
   final TransferState state;
+
+  /// Whether the operation is currently paused by the user.
+  final bool isPaused;
 
   /// The file currently being transferred
   final FileEntry? currentFile;
@@ -115,6 +224,42 @@ class TransferProgress {
 
   /// Error message if [state] is [TransferState.failed]
   final String? error;
+
+  /// Native/provider error code when available (for example Windows 5,
+  /// POSIX 1/13). This keeps permission recovery typed instead of parsing text.
+  final int? errorCode;
+
+  /// Populated only once target content has been independently checked.
+  final TransferVerificationResult? verification;
+
+  /// Present only for local access-denied failures that may be retried through
+  /// the operating system's own administrator authentication UI.
+  final PermissionRecoveryRequest? permissionRecovery;
+
+  /// Discovery/planning is active. Its totals grow during the scan and must
+  /// never be rendered as a misleading 0 percent transfer.
+  final bool isPreparing;
+
+  /// What happens while no bytes move, for example after the last byte
+  /// was sent and the server still publishes or the engine verifies the
+  /// target ("Sunucuda yayınlanıyor", "Hedef doğrulanıyor"). Null while
+  /// bytes flow. Kept by [copyWith], so a provider that wraps another
+  /// provider's stream (Local → WebDAV) passes it on unchanged.
+  final String? stage;
+
+  /// The phase this update belongs to, set by whoever names a [stage]. Null
+  /// means "derive it": see [currentPhase]. Kept by [copyWith] like [stage].
+  final TransferPhase? phase;
+
+  /// A failure that may pass if the same file is tried again, such as a
+  /// dropped connection or a timeout. Set by the provider that saw the
+  /// failure; the engine retries such a file a few times before it stops.
+  final bool transient;
+
+  /// The phase to show: [phase] when set, else preparing or transferring.
+  TransferPhase get currentPhase =>
+      phase ??
+      (isPreparing ? TransferPhase.preparing : TransferPhase.transferring);
 
   /// When this progress update was created
   final DateTime timestamp;
@@ -154,9 +299,16 @@ class TransferProgress {
       .clamp(0, overallTotalBytes)
       .toInt();
 
-  /// ETA based on the current rolling transfer speed.
+  /// ETA based on the current rolling transfer speed. None during a named
+  /// [stage] or outside the transfer phase: those move no bytes, so any
+  /// figure would be invented.
   Duration? get estimatedRemaining {
-    if (speed <= 0 || overallRemainingBytes <= 0) return null;
+    if (stage != null ||
+        currentPhase != TransferPhase.transferring ||
+        speed <= 0 ||
+        overallRemainingBytes <= 0) {
+      return null;
+    }
     return Duration(seconds: (overallRemainingBytes / speed).ceil());
   }
 
@@ -178,6 +330,14 @@ class TransferProgress {
     int? overallTotalBytes,
     double? speed,
     String? error,
+    int? errorCode,
+    TransferVerificationResult? verification,
+    PermissionRecoveryRequest? permissionRecovery,
+    bool? isPreparing,
+    bool? isPaused,
+    String? stage,
+    TransferPhase? phase,
+    bool? transient,
   }) {
     return TransferProgress(
       operation: operation ?? this.operation,
@@ -192,6 +352,14 @@ class TransferProgress {
       overallTotalBytes: overallTotalBytes ?? this.overallTotalBytes,
       speed: speed ?? this.speed,
       error: error ?? this.error,
+      errorCode: errorCode ?? this.errorCode,
+      verification: verification ?? this.verification,
+      permissionRecovery: permissionRecovery ?? this.permissionRecovery,
+      isPreparing: isPreparing ?? this.isPreparing,
+      isPaused: isPaused ?? this.isPaused,
+      stage: stage ?? this.stage,
+      phase: phase ?? this.phase,
+      transient: transient ?? this.transient,
     );
   }
 
@@ -237,6 +405,12 @@ class TransferRateTracker {
     final first = _samples.first;
     final elapsed = now.difference(first.timestamp);
     final transferred = bytesTransferred - first.bytesTransferred;
+    // No bytes for a whole window: the transfer is not moving, so report no
+    // speed instead of the last one (which would keep a stale ETA alive).
+    if (transferred <= 0 && elapsed >= window) {
+      _smoothedSpeed = 0;
+      return 0;
+    }
     if (elapsed < minimumSampleDuration || transferred <= 0) {
       return _smoothedSpeed;
     }

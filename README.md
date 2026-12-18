@@ -2,6 +2,8 @@
 
 🇹🇷 [Türkçe için aşağıya kaydırın](#türkçe)
 
+![Fir File Manager on macOS: two panels, the action bar and the progress panel](docs/images/screenshot.png)
+
 Fir File Manager is a modern, cross-platform dual-pane file manager built with Flutter. It aims to provide an aesthetic, seamless, and productive file management experience with robust functionality.
 
 ## Features
@@ -16,6 +18,11 @@ Fir File Manager is a modern, cross-platform dual-pane file manager built with F
 - **Multi-Protocol Support**: Built-in abstractions for Local, FTP, SFTP, WebDAV (Nextcloud), SMB, and Cloud Storage (Google Drive, OneDrive, Dropbox) filesystems.
 - **Fast Transfers**: Paged cloud listings, single-request directory scans, small-file parallel copy (Local/WebDAV), and batched post-transfer verification keep large trees responsive (v1.1.1).
 - **Built-in Server Mode**: Share your files over FTP and WebDAV from the app; the shared password is remembered across restarts via the platform keystore, and credentials are never written to logs (v1.1.2).
+- **Customizable Look**: Material 3 theme in Fir turquoise with light and dark modes; per-drive and per-connection icons and colors shared by the drive bar and the sidebar; separate font family and size for menus and the file list, chosen from the fonts installed on the computer (v1.3.0).
+- **Clear Progress Panel**: Shows the route (source → target), the current phase (preparing, copying, verifying) and the current file, and keeps one steady height during a copy (v1.3.0–v1.3.1).
+- **Reliable Copies**: Folders are created before their files are sent, and a folder that cannot be created stops the copy with its real reason. A WebDAV folder that the server keeps locked for a moment (HTTP 423) is retried instead of stopping the copy. Server errors are shown in plain words (v1.3.1).
+- **Large Folder Copies**: Symbolic links and special files are skipped and listed instead of stopping the copy. A dropped WebDAV connection is retried. WebDAV uploads folders of many small files much faster (v1.3.2).
+- **Local Assistant (optional)**: An AI assistant that runs inside the app (Qwen3.5 4B with llama.cpp) and sends nothing to the internet. It turns a Turkish request into a file operation (copy, move, rename, zip/unzip with exclusions), shown on a card to confirm first. When it cannot do something, it says why and what to do instead. The model is downloaded only when the assistant is turned on (v1.4.0–v1.4.2).
 
 ## Getting Started
 
@@ -43,6 +50,11 @@ Fir File Manager, Flutter ile geliştirilmiş modern, çok platformlu ve çift p
 - **Çoklu Protokol**: Yerel (Local), FTP, SFTP, WebDAV (Nextcloud), SMB ve Bulut Depolama (Google Drive, OneDrive, Dropbox) dosya sistemleri için esnek altyapı destekleri içerir.
 - **Hızlı Transferler**: Sayfalı bulut listelemeleri, dizin başına tek istekli tarama, küçük dosyalarda paralel kopyalama (Local/WebDAV) ve toplu aktarım-sonrası doğrulama ile büyük ağaçlarda akıcı deneyim (v1.1.1).
 - **Yerleşik Sunucu Modu**: Dosyalarınızı uygulama içinden FTP ve WebDAV ile paylaşın; paylaşım şifresi platform anahtar deposunda saklanarak yeniden başlatmalarda hatırlanır ve bilgiler asla loglara yazılmaz (v1.1.2).
+- **Kişiselleştirilebilir Görünüm**: Fir turkuazında açık ve koyu Material 3 teması; sürücü çubuğu ve kenar çubuğunda ortak kullanılan, her sürücü ve bağlantı için ayrı seçilebilen ikon ve renk; menüler ve dosya listesi için bilgisayarda yüklü fontlar arasından ayrı yazı tipi ve punto (v1.3.0).
+- **Anlaşılır İlerleme Paneli**: Rotayı (kaynak → hedef), o anki aşamayı (hazırlık, kopyalama, doğrulama) ve o anki dosyayı gösterir; kopyalama boyunca yüksekliği sabit kalır (v1.3.0–v1.3.1).
+- **Güvenilir Kopyalama**: Klasörler, içindeki dosyalar gönderilmeden önce oluşturulur; oluşturulamayan klasör kopyayı gerçek nedeniyle durdurur. Sunucunun bir anlığına kilitli tuttuğu WebDAV klasörü (HTTP 423) kopyayı durdurmaz, yeniden denenir. Sunucu hataları anlaşılır bir dille gösterilir (v1.3.1).
+- **Büyük Klasör Kopyası**: Sembolik linkler ve özel dosyalar kopyayı durdurmaz; atlanır ve listelenir. Kopan WebDAV bağlantısı yeniden denenir. Çok sayıda küçük dosyalı klasörler WebDAV'a çok daha hızlı gönderilir (v1.3.2).
+- **Yerel Asistan (isteğe bağlı)**: Uygulamanın içinde çalışan, internete bir şey göndermeyen yapay zekâ asistanı (Qwen3.5 4B, llama.cpp). Türkçe isteği dosya işlemine çevirir (kopyala, taşı, yeniden adlandır, hariç tutarak zip/unzip); işlem önce onay kartında gösterilir. Yapamadığı bir istekte nedenini ve ne yapılabileceğini söyler. Model yalnızca asistan açılınca indirilir (v1.4.0–v1.4.2).
 
 ## Başlangıç
 
@@ -51,31 +63,3 @@ Fir File Manager, Flutter ile geliştirilmiş modern, çok platformlu ve çift p
 3. `lib/env.dart.example` dosyasının bir kopyasını oluşturup adını `lib/env.dart` yapın. Gerekirse Google Drive API anahtarlarınızı bu dosyaya yazabilirsiniz.
 4. Bağımlılıkları yüklemek için `flutter pub get` komutunu çalıştırın.
 5. `flutter run -d macos` komutu ile uygulamayı başlatın (En iyi masaüstü deneyimi için macOS önerilir).
-
-## Son Oturum Analizi: Yavaş Kopya/Hareket İşlemleri (2026-10-31)
-
-Bu oturumda, uzak/bulut sunucularında kopya ve hareket işlemlerinin yavaş olmasının nedenleri derinlemesine analiz edilmiştir. Aşağıda özetlenen bulgular, gelecekteki geliştirme ve optimizasyonlar için temel oluşturacaktır:
-
-### Ana Bulgular
-- `move()` metodu, sunucu tarafında yeniden adlandırma yerine kopya + doğrulama + silme işlemi gerçekleştirir.
-- `local_provider.dart` dosyasında, her ilerleme bildirimi için 1ms yapay gecikme eklenmiştir.
-- `panel_controller.dart` dosyasında, izleyici (watcher) için debounce mekanizması yoktur.
-- `file_operations_service.dart` ve `file_tree_inventory_service.dart` dosyalarında, hazırlık aşamasında throttle mekanizması eksikdir.
-- `webdav_provider.dart` ve `nextcloud_provider.dart` dosyalarında, sunucu tarafı COPY işlemi desteklenmemektedir.
-- `ftp_provider.dart` dosyasında, `stat()` metodu, üst klasör listesini tetikler.
-- `google_drive_provider.dart` dosyasında, yazma işlemi sırasında tüm dosya bellekte tutulur.
-- `parallel_transfer_capable.dart` dosyasında, yalnızca Local ve WebDAV sunucuları paralel transfer destekler.
-- `sftp_provider.dart` dosyasında, 269. satırda, offset eksikliği ve beklenmeyen yazıcı (writer) nedeniyle veri bozulma riski bulunmaktadır.
-
-### Önerilen Çözümler
-1. Sunucu tarafı yeniden adlandırma (rename) desteklenmiyorsa, `move()` metodu yerine `copy` ve `delete` metotları kullanılmalıdır.
-2. `local_provider.dart` dosyasında, 1ms gecikme kaldırılmalıdır.
-3. `panel_controller.dart` dosyasında, izleyici için debounce mekanizması eklenmelidir.
-4. `file_operations_service.dart` ve `file_tree_inventory_service.dart` dosyalarında, hazırlık aşamasında throttle mekanizması eklenmelidir.
-5. `webdav_provider.dart` ve `nextcloud_provider.dart` dosyalarında, sunucu tarafı COPY işlemi desteklenmelidir.
-6. `ftp_provider.dart` dosyasında, `stat()` metodu optimize edilmelidir.
-7. `google_drive_provider.dart` dosyasında, yazma işlemi bellek kullanımını azaltacak şekilde optimize edilmelidir.
-8. `parallel_transfer_capable.dart` dosyasında, paralel transfer desteklenmeyen sunucular için destek eklenmelidir.
-9. `sftp_provider.dart` dosyasında, 269. satırda bulunan offset eksikliği ve beklenmeyen yazıcı nedeniyle veri bozulma riski giderilmelidir.
-
-Bu analiz sonucunda, geliştirme süreci daha verimli ve hedefe yönelik hale gelmiştir. Gelecek oturumlarda bu bulgulara dayanarak ilerlenecektir.

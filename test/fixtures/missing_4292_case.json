@@ -1,0 +1,6 @@
+{
+  "case": "hidden entries omitted from recursive file operations",
+  "regressionCount": 4292,
+  "hiddenPrefix": ".fir-regression-hidden-",
+  "visibleFile": "visible-control.txt"
+}

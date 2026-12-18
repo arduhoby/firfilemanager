@@ -1,9 +1,10 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
+
+import 'ip_client_tracker.dart';
 
 class WebDavServerInstance {
   final String sharedRoot;
@@ -14,6 +15,8 @@ class WebDavServerInstance {
   final void Function(String clientIp, bool connected) onClientConnection;
 
   HttpServer? _server;
+  final IpClientTracker _clients;
+  int get boundPort => _server?.port ?? port;
 
   WebDavServerInstance({
     required this.sharedRoot,
@@ -22,7 +25,7 @@ class WebDavServerInstance {
     required this.password,
     required this.onLog,
     required this.onClientConnection,
-  });
+  }) : _clients = IpClientTracker(onClientConnection: onClientConnection);
 
   Future<void> start() async {
     final pipeline = const Pipeline()
@@ -31,7 +34,7 @@ class WebDavServerInstance {
         .addHandler(_handleRequest);
 
     _server = await io.serve(pipeline, InternetAddress.anyIPv4, port);
-    onLog('WebDAV Server listening on port $port');
+    onLog('WebDAV Server listening on port ${_server!.port}');
   }
 
   Future<void> stop() async {
@@ -40,10 +43,16 @@ class WebDavServerInstance {
     onLog('WebDAV Server stopped');
   }
 
-  Middleware get _authMiddleware {
+Middleware get _authMiddleware {
     return (innerHandler) {
       return (request) async {
         if (username.isEmpty && password.isEmpty) {
+          return innerHandler(request);
+        }
+
+        // Capability preflight requests are sent without credentials by
+        // WebDAV clients; they must answer before auth is established.
+        if (request.method.toUpperCase() == 'OPTIONS') {
           return innerHandler(request);
         }
 
@@ -83,7 +92,7 @@ class WebDavServerInstance {
         ? (request.context['shelf.io.connection_info'] as HttpConnectionInfo).remoteAddress.address
         : 'unknown';
 
-    onClientConnection(clientIp, true);
+    _clients.trackStart(clientIp);
     onLog('[WebDAV] <- ${request.method} ${request.requestedUri.path}');
 
     try {
@@ -119,13 +128,14 @@ class WebDavServerInstance {
       onLog('[WebDAV] Error handling request: $e');
       return Response(500, body: 'Internal Server Error: $e');
     } finally {
-      onClientConnection(clientIp, false);
+      _clients.trackEnd(clientIp);
     }
   }
 
-  String _getAbsolutePath(String requestPath) {
-    final normalized = p.normalize(p.join('/', requestPath));
-    return p.normalize(p.join(sharedRoot, normalized.startsWith('/') ? normalized.substring(1) : normalized));
+String _getAbsolutePath(String requestPath) {
+    final cleaned =
+        requestPath.startsWith('/') ? requestPath.substring(1) : requestPath;
+    return p.normalize(p.join(sharedRoot, cleaned));
   }
 
   Future<Response> _handlePropfind(String localPath, String requestPath, Request request) async {

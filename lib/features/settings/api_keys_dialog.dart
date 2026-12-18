@@ -19,33 +19,27 @@ class _ApiKeysDialogState extends ConsumerState<ApiKeysDialog> {
       'name': 'Google Drive',
       'icon': Icons.cloud_queue_outlined,
       'color': Colors.blue,
-      'description': 'Google Cloud Console\'dan "Desktop App" tipinde oluşturduğunuz kimlik bilgileri.',
+      'description':
+          'Google Cloud Console\'dan "Desktop App" tipinde oluşturduğunuz kimlik bilgileri.',
       'secretRequired': false,
-    },
-    {
-      'key': 'onedrive',
-      'name': 'OneDrive',
-      'icon': Icons.cloud_outlined,
-      'color': Colors.blue.shade800,
-      'description': 'Microsoft Entra (Azure) portalından oluşturduğunuz istemci bilgileri.',
-      'secretRequired': true,
     },
     {
       'key': 'dropbox',
       'name': 'Dropbox',
       'icon': Icons.folder_shared_outlined,
       'color': Colors.indigo,
-      'description': 'Dropbox Developer App Console\'dan oluşturduğunuz uygulama bilgileri.',
+      'description':
+          'Dropbox Developer App Console\'dan oluşturduğunuz uygulama bilgileri.',
       'secretRequired': true,
     },
   ];
 
   @override
   void dispose() {
-    for (var c in _clientIdControllers.values) {
+    for (final c in _clientIdControllers.values) {
       c.dispose();
     }
-    for (var c in _clientSecretControllers.values) {
+    for (final c in _clientSecretControllers.values) {
       c.dispose();
     }
     super.dispose();
@@ -54,184 +48,265 @@ class _ApiKeysDialogState extends ConsumerState<ApiKeysDialog> {
   @override
   Widget build(BuildContext context) {
     final keysState = ref.watch(apiKeysRepositoryProvider);
+    final repository = ref.read(apiKeysRepositoryProvider.notifier);
 
-    for (var provider in _providers) {
-      final key = provider['key'] as String;
-      if (!_clientIdControllers.containsKey(key)) {
-        _clientIdControllers[key] = TextEditingController(text: keysState[key]?.clientId ?? '');
-        _clientSecretControllers[key] = TextEditingController(text: keysState[key]?.clientSecret ?? '');
-      }
-    }
+    return FutureBuilder<void>(
+      future: repository.loaded,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Dialog(
+            child: SizedBox(
+              width: 360,
+              height: 160,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
 
-    final theme = Theme.of(context);
+        for (final provider in _providers) {
+          final key = provider['key'] as String;
+          if (!_clientIdControllers.containsKey(key)) {
+            _clientIdControllers[key] = TextEditingController(
+              text: keysState[key]?.clientId ?? '',
+            );
+            _clientSecretControllers[key] = TextEditingController(
+              text: keysState[key]?.clientSecret ?? '',
+            );
+          }
+        }
 
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Container(
-        width: 600,
-        height: 650,
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Title section
-            Row(
+        final theme = Theme.of(context);
+
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Container(
+            width: 600,
+            height: 650,
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.vpn_key_rounded, size: 28, color: theme.colorScheme.primary),
-                const SizedBox(width: 12),
+                // Title section
+                Row(
+                  children: [
+                    Icon(
+                      Icons.vpn_key_rounded,
+                      size: 28,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Bulut Servisleri API Anahtarları',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Text(
-                  'Bulut Servisleri API Anahtarları',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+                  'OAuth2 yetkilendirmesi için servislerin Client ID ve gerekli olduğunda Secret bilgilerini girin.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.textTheme.bodyMedium?.color?.withValues(
+                      alpha: 0.7,
+                    ),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'OAuth2 yetkilendirmesi için kendi Client ID ve Secret bilgilerinizi girin. Bu bilgiler cihazınızda şifrelenerek güvenle saklanır.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Divider(),
-            const SizedBox(height: 8),
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 8),
 
-            // Form section
-            Expanded(
-              child: ListView.builder(
-                itemCount: _providers.length,
-                itemBuilder: (context, index) {
-                  final provider = _providers[index];
-                  final key = provider['key'] as String;
-                  final name = provider['name'] as String;
-                  final icon = provider['icon'] as IconData;
-                  final color = provider['color'] as Color;
-                  final desc = provider['description'] as String;
-                  final secretRequired = provider['secretRequired'] as bool;
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 20),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceVariant.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: theme.dividerColor.withOpacity(0.1),
-                      ),
-                    ),
-                    child: ExpansionTile(
-                      leading: CircleAvatar(
-                        backgroundColor: color.withOpacity(0.1),
-                        child: Icon(icon, color: color, size: 20),
-                      ),
-                      title: Text(
-                        name,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        desc,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      initiallyExpanded: key == 'gdrive', // Expand Google Drive by default
-                      childrenPadding: const EdgeInsets.all(16),
-                      children: [
-                        // Client ID Input
-                        TextField(
-                          controller: _clientIdControllers[key],
-                          decoration: InputDecoration(
-                            labelText: 'Client ID (İstemci Kimliği)',
-                            labelStyle: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.7)),
-                            hintText: 'Girmek için buraya tıklayın...',
-                            border: const OutlineInputBorder(),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: theme.colorScheme.primary, width: 2),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: theme.colorScheme.outline.withOpacity(0.5)),
-                            ),
-                            prefixIcon: const Icon(Icons.badge_outlined),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Client Secret Input
-                        TextField(
-                          controller: _clientSecretControllers[key],
-                          decoration: InputDecoration(
-                            labelText: secretRequired
-                                ? 'Client Secret (İstemci Parolası)'
-                                : 'Client Secret (Masaüstü için genelde boş bırakılır)',
-                            labelStyle: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.7)),
-                            hintText: 'Varsa girmek için buraya tıklayın...',
-                            border: const OutlineInputBorder(),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: theme.colorScheme.primary, width: 2),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: theme.colorScheme.outline.withOpacity(0.5)),
-                            ),
-                            prefixIcon: const Icon(Icons.password_outlined),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            const SizedBox(height: 16),
-            const Divider(),
-            const SizedBox(height: 8),
-
-            // Actions
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: const Text('İptal'),
-                ),
-                const SizedBox(width: 12),
-                FilledButton(
-                  onPressed: () async {
-                    final repo = ref.read(apiKeysRepositoryProvider.notifier);
-                    for (var provider in _providers) {
+                // Form section
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: _providers.length,
+                    itemBuilder: (context, index) {
+                      final provider = _providers[index];
                       final key = provider['key'] as String;
-                      await repo.saveKeys(
-                        key,
-                        _clientIdControllers[key]!.text.trim(),
-                        _clientSecretControllers[key]!.text.trim(),
-                      );
-                    }
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('API anahtarları başarıyla kaydedildi.'),
-                          backgroundColor: Colors.green,
+                      final name = provider['name'] as String;
+                      final icon = provider['icon'] as IconData;
+                      final color = provider['color'] as Color;
+                      final desc = provider['description'] as String;
+                      final secretRequired = provider['secretRequired'] as bool;
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 20),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: theme.dividerColor.withValues(alpha: 0.1),
+                          ),
+                        ),
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: ExpansionTile(
+                            leading: CircleAvatar(
+                              backgroundColor: color.withValues(alpha: 0.1),
+                              child: Icon(icon, color: color, size: 20),
+                            ),
+                            title: Text(
+                              name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            subtitle: Text(
+                              desc,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            initiallyExpanded: key == 'gdrive',
+                            childrenPadding: const EdgeInsets.all(16),
+                            children: [
+                              // Client ID Input
+                              TextField(
+                                key: ValueKey('$key-client-id'),
+                                controller: _clientIdControllers[key],
+                                decoration: InputDecoration(
+                                  labelText: 'Client ID (İstemci Kimliği)',
+                                  labelStyle: TextStyle(
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(alpha: 0.7),
+                                  ),
+                                  hintText: 'Girmek için buraya tıklayın...',
+                                  border: const OutlineInputBorder(),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderSide: BorderSide(
+                                      color: theme.colorScheme.primary,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderSide: BorderSide(
+                                      color: theme.colorScheme.outline
+                                          .withValues(alpha: 0.5),
+                                    ),
+                                  ),
+                                  prefixIcon: const Icon(Icons.badge_outlined),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                ),
+                              ),
+                              ...[
+                                const SizedBox(height: 16),
+                                TextField(
+                                  key: ValueKey('$key-client-secret'),
+                                  controller: _clientSecretControllers[key],
+                                  obscureText: true,
+                                  decoration: InputDecoration(
+                                    labelText: secretRequired
+                                        ? 'Client Secret (İstemci Parolası)'
+                                        : 'Client Secret (İsteğe bağlı)',
+                                    labelStyle: TextStyle(
+                                      color: theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.7),
+                                    ),
+                                    hintText: secretRequired
+                                        ? 'Girmek için buraya tıklayın...'
+                                        : 'Varsa girmek için buraya tıklayın...',
+                                    border: const OutlineInputBorder(),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: theme.colorScheme.primary,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: theme.colorScheme.outline
+                                            .withValues(alpha: 0.5),
+                                      ),
+                                    ),
+                                    prefixIcon: const Icon(
+                                      Icons.password_outlined,
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 12,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       );
-                      Navigator.pop(context);
-                    }
-                  },
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    },
                   ),
-                  child: const Text('Kaydet ve Uygula'),
+                ),
+
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 8),
+
+                // Actions
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 16,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text('İptal'),
+                    ),
+                    const SizedBox(width: 12),
+                    FilledButton(
+                      onPressed: () async {
+                        final repo = ref.read(
+                          apiKeysRepositoryProvider.notifier,
+                        );
+                        for (final provider in _providers) {
+                          final key = provider['key'] as String;
+                          await repo.saveKeys(
+                            key,
+                            _clientIdControllers[key]!.text.trim(),
+                            _clientSecretControllers[key]!.text.trim(),
+                          );
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'API anahtarları başarıyla kaydedildi.',
+                              ),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                          Navigator.pop(context);
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 16,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text('Kaydet ve Uygula'),
+                    ),
+                  ],
                 ),
               ],
-            )
-          ],
-        ),
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

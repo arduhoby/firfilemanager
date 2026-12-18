@@ -1,0 +1,105 @@
+/// The messages, tools and replies exchanged with the local model.
+///
+/// They follow the OpenAI chat-completions shape that llama-server speaks, so
+/// the same types can later carry a cloud model's replies too.
+library;
+
+enum AiRole { system, user, assistant, tool }
+
+/// One message of a conversation with the model.
+class AiMessage {
+  const AiMessage({
+    required this.role,
+    this.content = '',
+    this.toolCalls = const [],
+    this.toolCallId,
+  });
+
+  const AiMessage.system(String text)
+    : this(role: AiRole.system, content: text);
+
+  const AiMessage.user(String text) : this(role: AiRole.user, content: text);
+
+  /// The result of [AiToolCall] [callId], sent back to the model.
+  const AiMessage.toolResult(String callId, String result)
+    : this(role: AiRole.tool, content: result, toolCallId: callId);
+
+  final AiRole role;
+  final String content;
+
+  /// The tools the model asked for, on an assistant message.
+  final List<AiToolCall> toolCalls;
+
+  /// The call this message answers, on a tool message.
+  final String? toolCallId;
+
+  Map<String, Object?> toJson() => {
+    'role': role.name,
+    'content': content,
+    if (toolCalls.isNotEmpty)
+      'tool_calls': [for (final call in toolCalls) call.toJson()],
+    if (toolCallId != null) 'tool_call_id': toolCallId,
+  };
+}
+
+/// A tool the model may call: its name, what it does, and a JSON schema for
+/// its arguments.
+class AiToolSpec {
+  const AiToolSpec({
+    required this.name,
+    required this.description,
+    required this.parameters,
+  });
+
+  final String name;
+  final String description;
+
+  /// A JSON schema object (`{"type": "object", "properties": …}`).
+  final Map<String, Object?> parameters;
+
+  Map<String, Object?> toJson() => {
+    'type': 'function',
+    'function': {
+      'name': name,
+      'description': description,
+      'parameters': parameters,
+    },
+  };
+}
+
+/// A tool call the model proposed. The app decides whether it runs.
+class AiToolCall {
+  const AiToolCall({
+    required this.id,
+    required this.name,
+    required this.arguments,
+  });
+
+  final String id;
+  final String name;
+  final Map<String, Object?> arguments;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'type': 'function',
+    'function': {'name': name, 'arguments': arguments},
+  };
+}
+
+/// What the model answered: text, tool calls, or both.
+class AiReply {
+  const AiReply({
+    required this.text,
+    required this.toolCalls,
+    this.promptTokens,
+    this.cachedPromptTokens,
+  });
+
+  final String text;
+  final List<AiToolCall> toolCalls;
+  final int? promptTokens;
+
+  /// Prompt tokens served from the server's cache. The fixed tool
+  /// definitions should come from here after the first request.
+  final int? cachedPromptTokens;
+}

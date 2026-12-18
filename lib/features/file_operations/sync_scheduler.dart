@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'sync_job_models.dart';
+import 'sync_schedule_platform.dart';
 
 part 'sync_scheduler.g.dart';
 
@@ -29,34 +30,33 @@ class SyncScheduler extends _$SyncScheduler {
   Future<void> apply(SyncJob job) async {
     await remove(job.id);
     if (!job.enabled || !job.schedule.isScheduled) return;
+    await ref
+        .read(syncSchedulePlatformProvider)
+        .apply(
+          linux: () => _scheduleLinux(job),
+          windows: () => _scheduleWindows(job),
+          android: () => _scheduleAndroid(job),
+          macos: () => _scheduleMacos(job),
+          unsupported: () => throw const SyncScheduleException(
+            'Scheduled synchronization is not supported on this platform.',
+          ),
+        );
+  }
 
-    if (Platform.isLinux) {
-      await _scheduleLinux(job);
-    } else if (Platform.isWindows) {
-      await _scheduleWindows(job);
-    } else if (Platform.isAndroid) {
-      await _scheduleAndroid(job);
-    } else {
-      throw const SyncScheduleException(
-        'Scheduled synchronization is not supported on this platform.',
+  Future<void> remove(String jobId) => ref
+      .read(syncSchedulePlatformProvider)
+      .remove(
+        linux: () => _removeLinux(jobId),
+        windows: () => Process.run('schtasks.exe', [
+          '/Delete',
+          '/F',
+          '/TN',
+          _windowsTaskName(jobId),
+        ]),
+        android: () =>
+            _androidChannel.invokeMethod<void>('cancel', {'jobId': jobId}),
+        macos: () => _removeMacos(jobId),
       );
-    }
-  }
-
-  Future<void> remove(String jobId) async {
-    if (Platform.isLinux) {
-      await _removeLinux(jobId);
-    } else if (Platform.isWindows) {
-      await Process.run('schtasks.exe', [
-        '/Delete',
-        '/F',
-        '/TN',
-        _windowsTaskName(jobId),
-      ]);
-    } else if (Platform.isAndroid) {
-      await _androidChannel.invokeMethod<void>('cancel', {'jobId': jobId});
-    }
-  }
 
   Future<void> _scheduleLinux(SyncJob job) async {
     final home = Platform.environment['HOME'];
@@ -146,6 +146,60 @@ class SyncScheduler extends _$SyncScheduler {
     });
   }
 
+  /// A per-user launchd agent runs the app with `--run-sync-id` at the
+  /// job's times. launchd also runs a time missed while the Mac slept.
+  Future<void> _scheduleMacos(SyncJob job) async {
+    final plist = _macosAgentFile(job.id);
+    if (plist == null) {
+      throw const SyncScheduleException(
+        'HOME is unavailable for launchd agent setup.',
+      );
+    }
+    await plist.parent.create(recursive: true);
+    await plist.writeAsString(
+      buildMacosLaunchAgentPlist(job, executable: Platform.resolvedExecutable),
+      flush: true,
+    );
+    await _runChecked('launchctl', [
+      'bootstrap',
+      'gui/${await _macosUserId()}',
+      plist.path,
+    ]);
+  }
+
+  Future<void> _removeMacos(String jobId) async {
+    final plist = _macosAgentFile(jobId);
+    if (plist == null) return;
+    // Not loaded is fine: the agent may never have been set up.
+    await Process.run('launchctl', [
+      'bootout',
+      'gui/${await _macosUserId()}/${macosAgentLabel(jobId)}',
+    ]);
+    if (await plist.exists()) await plist.delete();
+  }
+
+  File? _macosAgentFile(String jobId) {
+    final home = Platform.environment['HOME'];
+    if (home == null || home.isEmpty) return null;
+    return File(
+      p.join(
+        home,
+        'Library',
+        'LaunchAgents',
+        '${macosAgentLabel(jobId)}.plist',
+      ),
+    );
+  }
+
+  Future<String> _macosUserId() async {
+    final result = await Process.run('id', ['-u']);
+    final id = result.stdout.toString().trim();
+    if (result.exitCode != 0 || id.isEmpty) {
+      throw const SyncScheduleException('The user id is unavailable.');
+    }
+    return id;
+  }
+
   Future<void> _runChecked(String executable, List<String> arguments) async {
     final result = await Process.run(executable, arguments);
     if (result.exitCode != 0) {
@@ -161,6 +215,70 @@ class SyncScheduler extends _$SyncScheduler {
   String _linuxServiceName(String id) => 'fir-smartsync-$id.service';
   String _linuxTimerName(String id) => 'fir-smartsync-$id.timer';
   String _windowsTaskName(String id) => 'FirFileManager-SmartSync-$id';
+}
+
+String macosAgentLabel(String jobId) => 'com.firfilemanager.smartsync.$jobId';
+
+/// The launchd agent for [job]: the app with `--run-sync-id` at the
+/// schedule's times. A one-time job names its month and day, so launchd
+/// would repeat it a year later; the runner skips such a stale run.
+String buildMacosLaunchAgentPlist(SyncJob job, {required String executable}) {
+  final schedule = job.schedule;
+  String entry(Map<String, int> fields) =>
+      '<dict>${[for (final MapEntry(:key, :value) in fields.entries) '<key>$key</key><integer>$value</integer>'].join()}</dict>';
+  final intervals = switch (schedule.type) {
+    SyncScheduleType.manual => throw const SyncScheduleException(
+      'A manual job has no schedule.',
+    ),
+    SyncScheduleType.once => () {
+      final onceAt = schedule.onceAt;
+      if (onceAt == null) {
+        throw const SyncScheduleException(
+          'A one-time schedule requires a date.',
+        );
+      }
+      return [
+        entry({
+          'Month': onceAt.month,
+          'Day': onceAt.day,
+          'Hour': onceAt.hour,
+          'Minute': onceAt.minute,
+        }),
+      ];
+    }(),
+    SyncScheduleType.daily => [
+      entry({'Hour': schedule.hour, 'Minute': schedule.minute}),
+    ],
+    SyncScheduleType.weekly => () {
+      if (schedule.weekdays.isEmpty) {
+        throw const SyncScheduleException(
+          'A weekly schedule requires a weekday.',
+        );
+      }
+      return [
+        // launchd counts Sunday as 0; Dart as 7.
+        for (final day in schedule.weekdays.toList()..sort())
+          entry({
+            'Weekday': day % 7,
+            'Hour': schedule.hour,
+            'Minute': schedule.minute,
+          }),
+      ];
+    }(),
+  };
+  return '<?xml version="1.0" encoding="UTF-8"?>\n'
+      '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+      '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+      '<plist version="1.0"><dict>'
+      '<key>Label</key><string>${_xmlEscape(macosAgentLabel(job.id))}</string>'
+      '<key>ProgramArguments</key><array>'
+      '<string>${_xmlEscape(executable)}</string>'
+      '<string>--run-sync-id</string>'
+      '<string>${_xmlEscape(job.id)}</string>'
+      '</array>'
+      '<key>StartCalendarInterval</key><array>${intervals.join()}</array>'
+      '<key>ProcessType</key><string>Background</string>'
+      '</dict></plist>\n';
 }
 
 String buildLinuxServiceUnit(SyncJob job, {required String executable}) {

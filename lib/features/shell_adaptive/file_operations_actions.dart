@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,25 +6,94 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../l10n/generated/app_localizations.dart' as gen;
 import '../../core/storage/models/file_entry.dart';
+import '../../core/network/local_ip_addresses.dart';
 import '../../core/storage/storage_provider.dart';
+import '../../core/storage/providers/webdav_provider.dart';
+import '../../core/platform/native_file_info_service.dart';
 import '../../core/storage/storage_provider_service.dart';
+import '../assistant/assistant_controller.dart';
+import '../assistant/assistant_error_report.dart';
 import '../file_operations/archive_service.dart';
 import '../file_operations/file_open_service.dart';
 import '../file_operations/file_operations_service.dart';
 import '../file_operations/file_operations_state.dart';
+import '../file_operations/multi_panel_sync_coordinator.dart';
+import '../file_operations/multi_panel_transfer_coordinator.dart';
+import '../file_operations/panel_drag_policy.dart';
+import '../file_operations/panel_target_selection.dart';
 import '../file_operations/sync_models.dart';
 import '../file_operations/sync_job_models.dart';
 import '../file_operations/sync_repositories.dart';
 import '../file_operations/sync_scheduler.dart';
 import 'panel_controller.dart';
+import 'panel_target_selector_dialog.dart';
+import 'panel_storage_provider.dart';
+import 'multi_panel_transfer_result_dialog.dart';
+import 'multi_panel_sync_result_dialog.dart';
 import 'sync_preview_dialog.dart';
 import 'sync_job_dialog.dart';
 import '../../core/storage/models/transfer_progress.dart';
 import '../../core/settings/recent_service.dart';
+import '../../core/settings/settings_provider.dart';
+import '../file_operations/file_chunk_service.dart';
 import '../file_operations/mac_app_picker_dialog.dart';
 import 'flying_file_animation.dart';
+import 'widgets/transfer_destination_dialog.dart';
 
 part 'file_operations_actions.g.dart';
+
+/// The red bar for a failed operation. With [onAsk] it carries an "Ask the
+/// assistant" button and stays a little longer, but it still goes away on its
+/// own and can be closed: a bar with a button would otherwise stay put.
+SnackBar errorSnackBar(
+  BuildContext context,
+  String message, {
+  VoidCallback? onAsk,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  return SnackBar(
+    content: Text(message),
+    backgroundColor: scheme.error,
+    duration: Duration(seconds: onAsk != null ? 8 : 4),
+    persist: false,
+    showCloseIcon: true,
+    closeIconColor: scheme.onError,
+    action: onAsk != null
+        ? SnackBarAction(
+            label: gen.AppLocalizations.of(context)!.assistantAsk,
+            textColor: scheme.onError,
+            onPressed: onAsk,
+          )
+        : null,
+  );
+}
+
+class _OverwriteDialogResult {
+  const _OverwriteDialogResult(this.decision, this.applyToAll);
+
+  final String decision;
+  final bool applyToAll;
+}
+
+/// One transfer gets one policy instance, so a checked decision is reused for
+/// every remaining collision without presenting another dialog.
+class _OverwriteDecisionPolicy {
+  String? _decisionForAll;
+
+  Future<String?> Function(String fileName) callback(
+    BuildContext context,
+    Future<_OverwriteDialogResult?> Function(BuildContext, String) prompt,
+  ) {
+    return (fileName) async {
+      final remembered = _decisionForAll;
+      if (remembered != null) return remembered;
+      if (!context.mounted) return null;
+      final result = await prompt(context, fileName);
+      if (result?.applyToAll ?? false) _decisionForAll = result!.decision;
+      return result?.decision;
+    };
+  }
+}
 
 /// Actions provider that bridges UI interactions (context menu, dialogs)
 /// with the [FileOperationsService].
@@ -35,25 +104,41 @@ part 'file_operations_actions.g.dart';
 class FileOperationsActions extends _$FileOperationsActions {
   @override
   void build() {
-    // Service provider — no state
+    // Service provider - no state.
   }
+
+  PanelState _panelState(PanelId panelId) =>
+      ref.read(panelStateProvider(panelId));
+
+  PanelId _otherPanelId(PanelId sourcePanelId) => ref
+      .read(panelWorkspaceProvider)
+      .panelOrder
+      .firstWhere((panelId) => panelId != sourcePanelId);
 
   void _triggerAnimation(
     BuildContext context,
-    PanelSide activeSide,
+    PanelId activeSide,
     TransferOperation operation,
-    bool isDir,
-  ) {
+    bool isDir, {
+    PanelId? destinationPanelId,
+  }) {
     if (!context.mounted) return;
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
-    final panelA = Offset(screenWidth * 0.25, screenHeight * 0.5);
-    final panelB = Offset(screenWidth * 0.75, screenHeight * 0.5);
+    final workspace = ref.read(panelWorkspaceProvider);
+    final sourceIndex = workspace.panelOrder.indexOf(activeSide);
+    final sourceX = sourceIndex < 0
+        ? screenWidth * 0.5
+        : screenWidth * ((sourceIndex + 0.5) / workspace.panelCount);
+    final destinationId = destinationPanelId ?? _otherPanelId(activeSide);
+    final destinationIndex = workspace.panelOrder.indexOf(destinationId);
+    final destinationX =
+        screenWidth * ((destinationIndex + 0.5) / workspace.panelCount);
 
-    final start = activeSide == PanelSide.a ? panelA : panelB;
+    final start = Offset(sourceX, screenHeight * 0.5);
     final end = operation == TransferOperation.delete
         ? Offset(screenWidth * 0.5, screenHeight - 50)
-        : (activeSide == PanelSide.a ? panelB : panelA);
+        : Offset(destinationX, screenHeight * 0.5);
 
     final icon = operation == TransferOperation.delete
         ? Icons.delete_outline
@@ -69,67 +154,128 @@ class FileOperationsActions extends _$FileOperationsActions {
       end: end,
       icon: icon,
       color: color,
-      // The completion sound is played once by DualPaneShell after the whole
-      // operation finishes, not when the visual animation starts.
-      playSound: false,
     );
   }
 
-  StorageProvider _getProviderForSide(PanelSide side) {
-    final panelState = side == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
+  StorageProvider _getProviderForSide(PanelId side) {
+    return ref.read(panelStorageProviderProvider(side));
+  }
 
-    if (panelState.activeTab.providerId == 'local') {
-      return ref.read(localStorageProviderProvider);
+  PanelProviderStatus _providerStatus(String providerId) {
+    final provider = ref.read(storageProviderRegistryProvider)[providerId];
+    if (providerId == 'local') {
+      return PanelProviderStatus(
+        displayName: provider?.displayName ?? 'Local',
+        isAvailable: true,
+      );
+    }
+    return PanelProviderStatus(
+      displayName: provider?.displayName ?? providerId,
+      isAvailable: provider?.isConnected ?? false,
+    );
+  }
+
+  Future<List<PanelId>> _selectTargetPanels(
+    BuildContext context,
+    PanelId sourcePanelId,
+    PanelTargetOperation operation, {
+    bool allowMultiple = true,
+    bool Function(TabState targetState)? targetSupported,
+    bool allowSameEndpoint = false,
+  }) async {
+    final workspace = ref.read(panelWorkspaceProvider);
+    final catalog = PanelTargetCatalog.fromWorkspace(
+      workspace: workspace,
+      sourcePanelId: sourcePanelId,
+      providerStatus: _providerStatus,
+      targetSupported: targetSupported,
+      allowSameEndpoint: allowSameEndpoint,
+    );
+
+    if (!PanelTargetSelectionPolicy.shouldShowSelector(workspace.panelCount)) {
+      return catalog.selectableTargets.length == 1
+          ? [catalog.selectableTargets.single.panelId]
+          : const [];
+    }
+    if (!context.mounted) return const [];
+
+    final selectedPanelIds = await showDialog<List<PanelId>>(
+      context: context,
+      builder: (context) => PanelTargetSelectorDialog(
+        catalog: catalog,
+        operation: operation,
+        allowMultiple: allowMultiple,
+      ),
+    );
+    return selectedPanelIds ?? const [];
+  }
+
+  Future<List<PanelId>> _selectArchiveTargetPanels(
+    BuildContext context,
+    PanelId sourcePanelId,
+  ) async {
+    final l10n = gen.AppLocalizations.of(context)!;
+    final sourceState = _panelState(sourcePanelId);
+    if (sourceState.activeTab.providerId != 'local') {
+      _showErrorSnackBar(context, l10n.archiveLocalSourceRequired);
+      return const [];
     }
 
-    final provider = ref.read(
-      storageProviderRegistryProvider,
-    )[panelState.activeTab.providerId];
-    if (provider == null) {
-      throw Exception('Connection is not active or disconnected.');
+    // Compression is safe in the source directory: the manifest is collected
+    // before the output file is created. In the normal two-panel layout this
+    // also prevents an unrelated or remote second panel from turning the
+    // command into a silent no-op.
+    final workspace = ref.read(panelWorkspaceProvider);
+    if (!PanelTargetSelectionPolicy.shouldShowSelector(workspace.panelCount)) {
+      return [sourcePanelId];
     }
-    return provider;
+
+    return _selectTargetPanels(
+      context,
+      sourcePanelId,
+      PanelTargetOperation.compress,
+      targetSupported: (targetState) => targetState.providerId == 'local',
+      allowSameEndpoint: true,
+    );
   }
 
   /// Copy selected entries to clipboard
-  void copyToClipboard(PanelSide side, List<FileEntry> entries) {
-    final panelState = side == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
+  void copyToClipboard(PanelId side, List<FileEntry> entries) {
+    final panelState = _panelState(side);
     final providerId = panelState.activeTab.providerId;
     final paths = entries.map((e) => e.path).toList();
     ref.read(fileClipboardProvider.notifier).copy(paths, side, providerId);
   }
 
   /// Cut selected entries to clipboard
-  void cutToClipboard(PanelSide side, List<FileEntry> entries) {
-    final panelState = side == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
+  void cutToClipboard(PanelId side, List<FileEntry> entries) {
+    final panelState = _panelState(side);
     final providerId = panelState.activeTab.providerId;
     final paths = entries.map((e) => e.path).toList();
     ref.read(fileClipboardProvider.notifier).cut(paths, side, providerId);
   }
 
   /// Paste from clipboard to the given panel's current directory
-  Future<void> paste(BuildContext context, PanelSide destSide) async {
-    final destState = destSide == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
+  Future<void> paste(BuildContext context, PanelId destSide) async {
+    final destState = _panelState(destSide);
 
     final provider = _getProviderForSide(destSide);
     final service = ref.read(fileOperationsServiceProvider.notifier);
 
     final clipboard = ref.read(fileClipboardProvider);
     if (clipboard != null && clipboard.sourcePaths.isNotEmpty) {
-      final sourceSide = clipboard.sourceSide;
+      final sourceSide = clipboard.sourcePanelId;
       final operation = clipboard.operation == ClipboardOperation.cut
           ? TransferOperation.move
           : TransferOperation.copy;
       // We assume it might be a dir, but it's just for icon
-      _triggerAnimation(context, sourceSide, operation, false);
+      _triggerAnimation(
+        context,
+        sourceSide,
+        operation,
+        false,
+        destinationPanelId: destSide,
+      );
     }
 
     try {
@@ -147,10 +293,179 @@ class FileOperationsActions extends _$FileOperationsActions {
     await ref.read(panelControllerProvider.notifier).refresh(destSide);
   }
 
+  Future<void> splitFile(
+    BuildContext context,
+    PanelId side,
+    FileEntry entry,
+  ) async {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Bu işlem aynı panel içinde gerçekleştirilir.'),
+      ),
+    );
+    final settings = ref.read(settingsProvider);
+    try {
+      // Runs in the operation engine as one split job (AGENTS.md §3A).
+      final count = await ref
+          .read(fileOperationsServiceProvider.notifier)
+          .splitFile(
+            entry: entry,
+            partSizeBytes: settings.filePartSizeMb * 1024 * 1024,
+          );
+      await ref.read(panelControllerProvider.notifier).refresh(side);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Dosya $count parçaya ayrıldı.')),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) _showErrorSnackBar(context, error.toString());
+    }
+  }
+
+  Future<void> mergeFileParts(
+    BuildContext context,
+    PanelId side,
+    List<FileEntry> entries,
+  ) async {
+    final panel = _panelState(side);
+    if (panel.activeTab.providerId != 'local') {
+      await _mergeWebdavPartsToLocalPanel(context, side, entries);
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Bu işlem aynı panel içinde gerçekleştirilir.'),
+      ),
+    );
+    try {
+      // Runs in the operation engine as one merge job (AGENTS.md §3A).
+      final output = await ref
+          .read(fileOperationsServiceProvider.notifier)
+          .mergeFileParts(entries: entries);
+      await ref.read(panelControllerProvider.notifier).refresh(side);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Parçalar birleştirildi: ${File(output).uri.pathSegments.last}',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) _showErrorSnackBar(context, error.toString());
+    }
+  }
+
+  /// Downloads a WebDAV multipart family through its provider's canonical
+  /// logical-file reader. The remote server keeps safe <=95 MB objects; the
+  /// selected local panel receives one ordinary reassembled file.
+  Future<void> _mergeWebdavPartsToLocalPanel(
+    BuildContext context,
+    PanelId sourceSide,
+    List<FileEntry> entries,
+  ) async {
+    final sourceProvider = _getProviderForSide(sourceSide);
+    if (sourceProvider is! WebdavProvider) {
+      _showErrorSnackBar(
+        context,
+        'Parça birleştirme bu bağlantı türünde henüz desteklenmiyor.',
+      );
+      return;
+    }
+
+    late final List<FileEntry> orderedParts;
+    try {
+      orderedParts = FileChunkService.validatePartFamily(entries);
+    } catch (error) {
+      _showErrorSnackBar(context, error.toString());
+      return;
+    }
+
+    final destinationPanelIds = await _selectTargetPanels(
+      context,
+      sourceSide,
+      PanelTargetOperation.copy,
+      allowMultiple: false,
+      targetSupported: (target) => target.providerId == 'local',
+    );
+    if (destinationPanelIds.isEmpty || !context.mounted) {
+      _showErrorSnackBar(
+        context,
+        'Birleştirmek için açık bir yerel hedef panel gerekir.',
+      );
+      return;
+    }
+
+    final destinationSide = destinationPanelIds.single;
+    final destinationState = _panelState(destinationSide);
+    final destinationPath = await _showTransferDialog(
+      context,
+      'WebDAV parçalarını birleştir',
+      'Birleştir',
+      destinationState.activeTab.currentPath,
+    );
+    if (destinationPath == null ||
+        destinationPath.isEmpty ||
+        !context.mounted) {
+      return;
+    }
+
+    final firstPart = orderedParts.first;
+    final partInfo = FilePartInfo.parse(firstPart.name)!;
+    final logicalPath = sourceProvider.joinPath(
+      sourceProvider.dirname(firstPart.path),
+      partInfo.baseName,
+    );
+
+    try {
+      // stat() resolves .part0001... into a single logical entry. copy() then
+      // uses WebdavProvider.read(), which validates every part before writing.
+      final logicalEntry = await sourceProvider.stat(logicalPath);
+      final destinationProvider = _getProviderForSide(destinationSide);
+      _triggerAnimation(
+        context,
+        sourceSide,
+        TransferOperation.copy,
+        false,
+        destinationPanelId: destinationSide,
+      );
+      final result = await ref
+          .read(fileOperationsServiceProvider.notifier)
+          .copy(
+            sourceProvider: sourceProvider,
+            entries: [logicalEntry],
+            destProvider: destinationProvider,
+            destPath: destinationPath,
+            overwriteCallback: _OverwriteDecisionPolicy().callback(
+              context,
+              _showOverwriteDialog,
+            ),
+          );
+      await ref.read(panelControllerProvider.notifier).refresh(destinationSide);
+      if (!context.mounted) return;
+      if (result.state == TransferState.completed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Parçalar birleştirildi: ${logicalEntry.name}'),
+          ),
+        );
+      } else if (result.state != TransferState.cancelled) {
+        _showErrorSnackBar(
+          context,
+          result.error ?? 'Parçalar birleştirilemedi.',
+        );
+      }
+    } catch (error) {
+      if (context.mounted) _showErrorSnackBar(context, error.toString());
+    }
+  }
+
   /// Show rename dialog
   Future<void> showRenameDialog(
     BuildContext context,
-    PanelSide side,
+    PanelId side,
     FileEntry entry,
   ) async {
     final l10n = gen.AppLocalizations.of(context)!;
@@ -197,7 +512,7 @@ class FileOperationsActions extends _$FileOperationsActions {
   /// Show delete confirmation dialog
   Future<void> showDeleteDialog(
     BuildContext context,
-    PanelSide side,
+    PanelId side,
     List<FileEntry> entries,
   ) async {
     await _executeDeleteOrAsk(context, side, entries);
@@ -206,7 +521,7 @@ class FileOperationsActions extends _$FileOperationsActions {
   /// Unified delete execution: asks only if a directory is NOT empty.
   Future<void> _executeDeleteOrAsk(
     BuildContext context,
-    PanelSide side,
+    PanelId side,
     List<FileEntry> entries,
   ) async {
     if (entries.isEmpty) return;
@@ -301,7 +616,7 @@ class FileOperationsActions extends _$FileOperationsActions {
   }
 
   /// Show new folder dialog
-  Future<void> showNewFolderDialog(BuildContext context, PanelSide side) async {
+  Future<void> showNewFolderDialog(BuildContext context, PanelId side) async {
     final l10n = gen.AppLocalizations.of(context)!;
     final controller = TextEditingController();
     final result = await showDialog<String>(
@@ -330,9 +645,7 @@ class FileOperationsActions extends _$FileOperationsActions {
 
     if (result == null || result.isEmpty) return;
 
-    final panelState = side == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
+    final panelState = _panelState(side);
 
     final provider = _getProviderForSide(side);
     final service = ref.read(fileOperationsServiceProvider.notifier);
@@ -352,7 +665,7 @@ class FileOperationsActions extends _$FileOperationsActions {
   }
 
   /// Show new file dialog
-  Future<void> showNewFileDialog(BuildContext context, PanelSide side) async {
+  Future<void> showNewFileDialog(BuildContext context, PanelId side) async {
     final l10n = gen.AppLocalizations.of(context)!;
     final controller = TextEditingController();
     final result = await showDialog<String>(
@@ -381,9 +694,7 @@ class FileOperationsActions extends _$FileOperationsActions {
 
     if (result == null || result.isEmpty) return;
 
-    final panelState = side == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
+    final panelState = _panelState(side);
 
     final provider = _getProviderForSide(side);
     final service = ref.read(fileOperationsServiceProvider.notifier);
@@ -417,6 +728,8 @@ class FileOperationsActions extends _$FileOperationsActions {
   ) async {
     final l10n = gen.AppLocalizations.of(context)!;
 
+    if (await NativeFileInfoService.show(entry.path)) return;
+
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -449,197 +762,255 @@ class FileOperationsActions extends _$FileOperationsActions {
     );
   }
 
-  /// Copy selected entries from source panel to the other panel
-  Future<void> copyToOtherPanel(
-    BuildContext context,
-    PanelSide sourceSide,
-  ) async {
-    final sourceState = sourceSide == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
+  /// Copy selected entries from one source panel to selected target panels.
+  Future<void> copyToOtherPanel(BuildContext context, PanelId sourceSide) =>
+      _runMultiPanelTransfer(context, sourceSide, TransferOperation.copy);
 
+  /// Move selected entries to every selected target, then delete the source.
+  Future<void> moveToOtherPanel(BuildContext context, PanelId sourceSide) =>
+      _runMultiPanelTransfer(context, sourceSide, TransferOperation.move);
+
+  Future<void> _runMultiPanelTransfer(
+    BuildContext context,
+    PanelId sourceSide,
+    TransferOperation operation,
+  ) async {
+    final sourceState = _panelState(sourceSide);
     if (!sourceState.activeTab.hasSelection) return;
 
-    final destSide = sourceSide == PanelSide.a ? PanelSide.b : PanelSide.a;
-    final destState = destSide == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
-
-    final l10n = gen.AppLocalizations.of(context)!;
-    final destPath = await _showTransferDialog(
-      context,
-      '${l10n.actionCopy} (${sourceState.activeTab.selectionCount} items)',
-      l10n.actionCopy,
-      destState.activeTab.currentPath,
-    );
-
-    if (destPath == null || destPath.isEmpty) return;
-
-    final sourceProvider = _getProviderForSide(sourceSide);
-    final destProvider = _getProviderForSide(destSide);
-    final service = ref.read(fileOperationsServiceProvider.notifier);
-
-    final entries = sourceState.activeTab.selectedEntries;
-    _triggerAnimation(
+    final targetOperation = operation == TransferOperation.move
+        ? PanelTargetOperation.move
+        : PanelTargetOperation.copy;
+    final destinationPanelIds = await _selectTargetPanels(
       context,
       sourceSide,
-      TransferOperation.copy,
-      entries.isNotEmpty && entries.first.isDirectory,
+      targetOperation,
     );
+    if (destinationPanelIds.isEmpty || !context.mounted) return;
 
-    await service.copy(
-      sourceProvider: sourceProvider,
-      entries: sourceState.activeTab.selectedEntries,
-      destProvider: destProvider,
-      destPath: destPath,
-      overwriteCallback: (fileName) => _showOverwriteDialog(context, fileName),
-    );
-
-    await ref.read(panelControllerProvider.notifier).refresh(destSide);
-  }
-
-  /// Move selected entries from source panel to the other panel
-  Future<void> moveToOtherPanel(
-    BuildContext context,
-    PanelSide sourceSide,
-  ) async {
-    final sourceState = sourceSide == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
-
-    if (!sourceState.activeTab.hasSelection) return;
-
-    final destSide = sourceSide == PanelSide.a ? PanelSide.b : PanelSide.a;
-    final destState = destSide == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
-
+    final workspaceSnapshot = ref.read(panelWorkspaceProvider);
+    final destinationPaths = <PanelId, String>{
+      for (final panelId in destinationPanelIds)
+        panelId: workspaceSnapshot.panel(panelId).activeTab.currentPath,
+    };
     final l10n = gen.AppLocalizations.of(context)!;
-    final destPath = await _showTransferDialog(
-      context,
-      '${l10n.actionMove} (${sourceState.activeTab.selectionCount} items)',
-      l10n.actionMove,
-      destState.activeTab.currentPath,
-    );
-
-    if (destPath == null || destPath.isEmpty) return;
-
-    final sourceProvider = _getProviderForSide(sourceSide);
-    final destProvider = _getProviderForSide(destSide);
-    final service = ref.read(fileOperationsServiceProvider.notifier);
-
-    final entries = sourceState.activeTab.selectedEntries;
-    _triggerAnimation(
-      context,
-      sourceSide,
-      TransferOperation.move,
-      entries.isNotEmpty && entries.first.isDirectory,
-    );
-
-    try {
-      await service.move(
-        sourceProvider: sourceProvider,
-        entries: entries,
-        destProvider: destProvider,
-        destPath: destPath,
+    final actionLabel = operation == TransferOperation.move
+        ? l10n.actionMove
+        : l10n.actionCopy;
+    if (destinationPanelIds.length == 1) {
+      final destinationPanelId = destinationPanelIds.single;
+      final destinationPath = await _showTransferDialog(
+        context,
+        '$actionLabel (${sourceState.activeTab.selectionCount} items)',
+        actionLabel,
+        destinationPaths[destinationPanelId]!,
       );
-
-      // Clear selection and refresh both panels
-      if (sourceSide == PanelSide.a) {
-        ref.read(panelAProvider.notifier).clearSelection();
-      } else {
-        ref.read(panelBProvider.notifier).clearSelection();
+      if (destinationPath == null ||
+          destinationPath.isEmpty ||
+          !context.mounted) {
+        return;
       }
+      destinationPaths[destinationPanelId] = destinationPath;
+    }
 
-      await ref.read(panelControllerProvider.notifier).refresh(sourceSide);
-      await ref.read(panelControllerProvider.notifier).refresh(destSide);
-    } catch (e) {
-      ref.read(operationProgressProvider.notifier).clear();
-      if (context.mounted) {
-        _showErrorSnackBar(context, e.toString());
+    final sourceProvider = _getProviderForSide(sourceSide);
+    final destinationProviders = <PanelId, StorageProvider?>{};
+    for (final panelId in destinationPanelIds) {
+      try {
+        destinationProviders[panelId] = _getProviderForSide(panelId);
+      } catch (_) {
+        destinationProviders[panelId] = null;
       }
     }
+    final service = ref.read(fileOperationsServiceProvider.notifier);
+    final entries = sourceState.activeTab.selectedEntries;
+    final overwritePolicy = _OverwriteDecisionPolicy();
+    final firstDestinationPanelId = destinationPanelIds.first;
+    _triggerAnimation(
+      context,
+      sourceSide,
+      operation,
+      entries.isNotEmpty && entries.first.isDirectory,
+      destinationPanelId: firstDestinationPanelId,
+    );
+
+    final refreshTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      final currentWorkspace = ref.read(panelWorkspaceProvider);
+      for (final panelId in destinationPanelIds) {
+        if (currentWorkspace.panels.containsKey(panelId)) {
+          unawaited(
+            ref.read(panelControllerProvider.notifier).refresh(panelId),
+          );
+        }
+      }
+    });
+
+    MultiPanelTransferResult result;
+    try {
+      // One engine job for every target (AGENTS.md §3A): the source stays
+      // locked until a move has deleted it.
+      result = await service.transferToPanels(
+        operation: operation,
+        sourceProvider: sourceProvider,
+        entries: entries,
+        destinationPanelIds: destinationPanelIds,
+        destinationProviders: destinationProviders,
+        destinationPaths: destinationPaths,
+        overwriteCallback: overwritePolicy.callback(
+          context,
+          _showOverwriteDialog,
+        ),
+      );
+    } finally {
+      refreshTimer.cancel();
+    }
+
+    final currentWorkspace = ref.read(panelWorkspaceProvider);
+    for (final panelId in result.successfulPanelIds) {
+      if (currentWorkspace.panels.containsKey(panelId)) {
+        await ref.read(panelControllerProvider.notifier).refresh(panelId);
+      }
+    }
+    if (result.sourceDeleted &&
+        currentWorkspace.panels.containsKey(sourceSide)) {
+      ref.read(panelWorkspaceProvider.notifier).clearSelection(sourceSide);
+      await ref.read(panelControllerProvider.notifier).refresh(sourceSide);
+    }
+
+    if (!context.mounted) return;
+    if (result.isSuccessful) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.multiTransferSuccess(result.successfulTargetCount),
+          ),
+        ),
+      );
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => MultiPanelTransferResultDialog(
+        result: result,
+        panelNumbers: {
+          for (final panelId in destinationPanelIds)
+            panelId: workspaceSnapshot.panelOrder.indexOf(panelId) + 1,
+        },
+      ),
+    );
   }
 
-  /// Shows a dialog asking what to do when a destination file already exists.
-  /// Returns: 'overwrite', 'rename', 'skip', or null (cancel all).
-  Future<String?> _showOverwriteDialog(
+  /// Asks once for a collision decision; the policy may reuse it afterwards.
+  Future<_OverwriteDialogResult?> _showOverwriteDialog(
     BuildContext context,
     String fileName,
   ) async {
     final theme = Theme.of(context);
-    return showDialog<String>(
+    return showDialog<_OverwriteDialogResult>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: theme.colorScheme.error),
-            const SizedBox(width: 10),
-            const Text('Dosya Zaten Var'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Hedef konumda aynı isimde bir dosya mevcut:'),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.insert_drive_file_outlined,
-                    size: 18,
-                    color: theme.colorScheme.onSurfaceVariant,
+      builder: (context) {
+        var applyToAll = false;
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: Row(
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  color: theme.colorScheme.error,
+                ),
+                const SizedBox(width: 10),
+                const Text('Dosya Zaten Var'),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Hedef konumda aynı isimde bir dosya mevcut:'),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      fileName,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.insert_drive_file_outlined,
+                        size: 18,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          fileName,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+                const SizedBox(height: 12),
+                const Text('Ne yapmak istersiniz?'),
+                const SizedBox(height: 4),
+                CheckboxListTile(
+                  value: applyToAll,
+                  onChanged: (value) =>
+                      setDialogState(() => applyToAll = value ?? false),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Bu kararı tüm dosyalara uygula'),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('İptal'),
               ),
-            ),
-            const SizedBox(height: 12),
-            const Text('Ne yapmak istersiniz?'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, null),
-            child: const Text('İptal'),
+              TextButton(
+                onPressed: () => Navigator.pop(
+                  context,
+                  _OverwriteDialogResult('skip', applyToAll),
+                ),
+                child: const Text('Atla'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(
+                  context,
+                  _OverwriteDialogResult('rename', applyToAll),
+                ),
+                icon: const Icon(Icons.drive_file_rename_outline, size: 16),
+                label: const Text('Yeniden Adlandır'),
+              ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.colorScheme.error,
+                ),
+                onPressed: () => Navigator.pop(
+                  context,
+                  _OverwriteDialogResult('overwrite', applyToAll),
+                ),
+                icon: const Icon(Icons.file_copy_outlined, size: 16),
+                label: const Text('Üzerine Yaz'),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'skip'),
-            child: const Text('Atla'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.pop(context, 'rename'),
-            icon: const Icon(Icons.drive_file_rename_outline, size: 16),
-            label: const Text('Yeniden Adlandır'),
-          ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(context, 'overwrite'),
-            icon: const Icon(Icons.file_copy_outlined, size: 16),
-            label: const Text('Üzerine Yaz'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -648,174 +1019,184 @@ class FileOperationsActions extends _$FileOperationsActions {
     String title,
     String buttonLabel,
     String initialDestPath,
-  ) async {
-    final l10n = gen.AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: initialDestPath);
-    final theme = Theme.of(context);
+  ) => showTransferDestinationDialog(
+    context,
+    title: title,
+    buttonLabel: buttonLabel,
+    initialDestPath: initialDestPath,
+  );
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(
-              Icons.drive_file_move_outline,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 8),
-            Text(title),
-          ],
-        ),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Destination Path:',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                style: theme.textTheme.bodyMedium,
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.5),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
-                  prefixIcon: const Icon(Icons.folder_open, size: 20),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Please review the destination path before proceeding.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.actionCancel),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            icon: const Icon(Icons.check, size: 18),
-            label: Text(buttonLabel),
-          ),
-        ],
-      ),
+  /// Synchronize one source panel to every selected target panel.
+  Future<void> syncPanels(BuildContext context, PanelId sourceSide) async {
+    final l10n = gen.AppLocalizations.of(context)!;
+    // Targets are chosen before anything is analysed. If the selector cannot
+    // offer a usable target the command used to return without a word, which
+    // looks exactly like a menu entry that does nothing.
+    final destinationPanelIds = await _selectTargetPanels(
+      context,
+      sourceSide,
+      PanelTargetOperation.sync,
+      allowMultiple: true,
     );
+    if (!context.mounted) return;
+    if (destinationPanelIds.isEmpty) {
+      _showWarningSnackBar(context, l10n.syncNoTargetSelected);
+      return;
+    }
 
-    controller.dispose();
-    return result;
-  }
-
-  /// Synchronize selected panel to the other panel
-  Future<void> syncPanels(BuildContext context, PanelSide sourceSide) async {
-    final l10n = gen.AppLocalizations.of(context)!;
-    final destSide = sourceSide == PanelSide.a ? PanelSide.b : PanelSide.a;
-
-    final sourceState = sourceSide == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
-    final destState = destSide == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
-
+    final workspaceSnapshot = ref.read(panelWorkspaceProvider);
+    final sourceState = workspaceSnapshot.panel(sourceSide);
     final sourcePath = sourceState.activeTab.currentPath;
-    final destPath = destState.activeTab.currentPath;
-
     final sourceProvider = _getProviderForSide(sourceSide);
-    final destProvider = _getProviderForSide(destSide);
-
+    final destinationStates = {
+      for (final panelId in destinationPanelIds)
+        panelId: workspaceSnapshot.panel(panelId),
+    };
+    final destinationProviders = <PanelId, StorageProvider?>{};
+    for (final panelId in destinationPanelIds) {
+      try {
+        destinationProviders[panelId] = _getProviderForSide(panelId);
+      } catch (_) {
+        destinationProviders[panelId] = null;
+      }
+    }
     final service = ref.read(fileOperationsServiceProvider.notifier);
+    const coordinator = MultiPanelSyncCoordinator();
 
-    // Step 1: Analyze
-    final syncItems = await service.analyzeSync(
-      sourceProvider: sourceProvider,
-      sourcePath: sourcePath,
-      destProvider: destProvider,
-      destPath: destPath,
-    );
-
-    if (syncItems.isEmpty) {
+    // Every phase of a sync on a large tree is silent for a while, and the
+    // menu entry that started it gives no feedback of its own. Without these
+    // the command looked dead. Failures below must surface too: never leave the
+    // user with a silent no-op (AGENTS.md §4).
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l10n.syncScanningTarget),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    final MultiPanelSyncResult result;
+    try {
+      result = await coordinator.execute(
+        targetPanelIds: destinationPanelIds,
+        analyzeTarget: (panelId) {
+          final destinationProvider = destinationProviders[panelId];
+          if (destinationProvider == null) {
+            throw StateError('Destination panel connection is unavailable.');
+          }
+          return service.analyzeSync(
+            sourceProvider: sourceProvider,
+            sourcePath: sourcePath,
+            destProvider: destinationProvider,
+            destPath: destinationStates[panelId]!.activeTab.currentPath,
+            publishCompletion: false,
+          );
+        },
+        previewTarget: (panelId, syncItems) async {
+          if (!context.mounted) return null;
+          final destinationState = destinationStates[panelId]!;
+          final destinationProvider = destinationProviders[panelId]!;
+          final destinationPath = destinationState.activeTab.currentPath;
+          return showDialog<List<SyncItem>>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialogContext) => SyncPreviewDialog(
+              sourcePath: sourcePath,
+              destPath: destinationPath,
+              items: syncItems,
+              onSave: (selection) => _saveSyncJob(
+                dialogContext,
+                sourceProviderId: sourceState.activeTab.providerId,
+                sourcePath: sourcePath,
+                sourceDisplayName: sourceProvider.displayName,
+                destinationProviderId: destinationState.activeTab.providerId,
+                destinationPath: destinationPath,
+                destinationDisplayName: destinationProvider.displayName,
+                selection: selection,
+              ),
+            ),
+          );
+        },
+        executeTarget: (panelId, selectedItems) => service.executeSync(
+          sourceProvider: sourceProvider,
+          destProvider: destinationProviders[panelId]!,
+          destPath: destinationStates[panelId]!.activeTab.currentPath,
+          selectedItems: selectedItems,
+          publishCompletion: false,
+        ),
+        publishFinalProgress: ref
+            .read(operationProgressProvider.notifier)
+            .setProgress,
+      );
+    } catch (error) {
+      // A throw here used to leave the overlay greying the whole window out.
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.syncNoChanges)));
+        messenger
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(l10n.syncFailedWithReason('$error')),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
       }
       return;
     }
 
-    // Step 2: Show Preview Dialog
-    if (!context.mounted) return;
+    // A cancelled sync must end here. Re-listing every panel after a cancel
+    // (a full directory read per panel) is what kept the spinner turning for
+    // minutes after the user had already pressed cancel, and the result dialog
+    // has nothing to report for an operation the user stopped.
+    if (result.targets.any(
+      (target) => target.state == PanelSyncTargetState.cancelled,
+    )) {
+      return;
+    }
 
-    final selectedItems = await showDialog<List<SyncItem>>(
+    // The coordinator records a failed target instead of throwing, so its
+    // verdict has to be read as well; otherwise a refused sync finished with
+    // nothing on screen at all.
+    final failure = result.targets
+        .where((target) => target.error != null)
+        .map((target) => target.error!)
+        .firstOrNull;
+    if (result.targets.isEmpty || result.failedTargetCount > 0) {
+      if (context.mounted) {
+        messenger
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                l10n.syncFailedWithReason(failure ?? l10n.syncNoTargetSelected),
+              ),
+              backgroundColor: Theme.of(context).colorScheme.error,
+              duration: const Duration(seconds: 8),
+            ),
+          );
+      }
+      return;
+    }
+
+    final currentWorkspace = ref.read(panelWorkspaceProvider);
+    if (currentWorkspace.panels.containsKey(sourceSide)) {
+      await ref.read(panelControllerProvider.notifier).refresh(sourceSide);
+    }
+    for (final panelId in result.refreshedPanelIds) {
+      if (ref.read(panelWorkspaceProvider).panels.containsKey(panelId)) {
+        await ref.read(panelControllerProvider.notifier).refresh(panelId);
+      }
+    }
+
+    if (!context.mounted) return;
+    await showDialog<void>(
       context: context,
-      barrierDismissible: false,
-      builder: (context) => SyncPreviewDialog(
-        sourcePath: sourcePath,
-        destPath: destPath,
-        items: syncItems,
-        onSave: (selection) => _saveSyncJob(
-          context,
-          sourceProviderId: sourceState.activeTab.providerId,
-          sourcePath: sourcePath,
-          sourceDisplayName: sourceProvider.displayName,
-          destinationProviderId: destState.activeTab.providerId,
-          destinationPath: destPath,
-          destinationDisplayName: destProvider.displayName,
-          selection: selection,
-        ),
-      ),
-    );
-
-    if (selectedItems == null || selectedItems.isEmpty) return;
-
-    // Step 3: Execute Sync
-    final result = await service.executeSync(
-      sourceProvider: sourceProvider,
-      destProvider: destProvider,
-      destPath: destPath,
-      selectedItems: selectedItems,
-    );
-
-    // Refresh panels after sync
-    await ref.read(panelControllerProvider.notifier).refresh(sourceSide);
-    await ref.read(panelControllerProvider.notifier).refresh(destSide);
-
-    if (!context.mounted) return;
-    final message = result.cancelled
-        ? l10n.syncCancelled
-        : result.failedFiles > 0
-        ? l10n.syncResultFailures(
-            result.updatedFiles,
-            result.createdFiles,
-            result.failedFiles,
-          )
-        : l10n.syncResultSummary(result.updatedFiles, result.createdFiles);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: result.failedFiles > 0
-            ? Theme.of(context).colorScheme.error
-            : null,
+      builder: (context) => MultiPanelSyncResultDialog(
+        result: result,
+        panelNumbers: {
+          for (final panelId in destinationPanelIds)
+            panelId: workspaceSnapshot.panelOrder.indexOf(panelId) + 1,
+        },
       ),
     );
   }
@@ -914,21 +1295,23 @@ class FileOperationsActions extends _$FileOperationsActions {
   /// Handle Drag and Drop between panels (instant copy)
   Future<void> handleDragAndDrop(
     BuildContext context,
-    PanelSide sourceSide,
-    PanelSide destSide,
+    PanelId sourceSide,
+    PanelId destSide,
     List<FileEntry> entries,
   ) async {
-    if (sourceSide == destSide) return;
-    if (entries.isEmpty) return;
+    final resolvedDestination = PanelDragPolicy.resolveTarget(
+      sourcePanelId: sourceSide,
+      targetPanelId: destSide,
+      entryCount: entries.length,
+    );
+    if (resolvedDestination == null) return;
 
-    final destState = destSide == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
+    final destState = _panelState(resolvedDestination);
 
     final destPath = destState.activeTab.currentPath;
 
     final sourceProvider = _getProviderForSide(sourceSide);
-    final destProvider = _getProviderForSide(destSide);
+    final destProvider = _getProviderForSide(resolvedDestination);
     final service = ref.read(fileOperationsServiceProvider.notifier);
 
     _triggerAnimation(
@@ -936,6 +1319,7 @@ class FileOperationsActions extends _$FileOperationsActions {
       sourceSide,
       TransferOperation.copy,
       entries.isNotEmpty && entries.first.isDirectory,
+      destinationPanelId: resolvedDestination,
     );
 
     await service.copy(
@@ -945,14 +1329,14 @@ class FileOperationsActions extends _$FileOperationsActions {
       destPath: destPath,
     );
 
-    await ref.read(panelControllerProvider.notifier).refresh(destSide);
+    await ref
+        .read(panelControllerProvider.notifier)
+        .refresh(resolvedDestination);
   }
 
   /// Delete selected entries from the given panel
-  Future<void> deleteSelected(BuildContext context, PanelSide side) async {
-    final state = side == PanelSide.a
-        ? ref.read(panelAProvider)
-        : ref.read(panelBProvider);
+  Future<void> deleteSelected(BuildContext context, PanelId side) async {
+    final state = _panelState(side);
 
     final entries = state.activeTab.selectedEntries;
     if (entries.isEmpty) return;
@@ -963,7 +1347,7 @@ class FileOperationsActions extends _$FileOperationsActions {
   /// Open a file with the system default application.
   Future<void> openWithDefault(
     BuildContext context,
-    PanelSide side,
+    PanelId side,
     FileEntry entry,
   ) async {
     final archiveService = ref.read(archiveServiceProvider.notifier);
@@ -977,7 +1361,24 @@ class FileOperationsActions extends _$FileOperationsActions {
     if (success) {
       await ref.read(recentServiceProvider.notifier).addRecentFile(entry.path);
     } else if (context.mounted) {
-      _showErrorSnackBar(context, 'Açılamadı: ${entry.name}');
+      // A bare "could not open" leaves the user with no way forward. Offer the
+      // one action that always works on a Mac: pick the application by hand.
+      final l10n = gen.AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.fileOpenFailed(entry.name)),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: l10n.actionOpenWith,
+            onPressed: () {
+              if (context.mounted) {
+                unawaited(chooseAppAndOpen(context, entry));
+              }
+            },
+          ),
+        ),
+      );
     }
   }
 
@@ -1064,17 +1465,44 @@ class FileOperationsActions extends _$FileOperationsActions {
     }
   }
 
+  Future<MultiPanelTransferResult> _compressToPanels({
+    required List<FileEntry> entries,
+    required StorageProvider sourceProvider,
+    required List<PanelId> destinationPanelIds,
+    required Map<PanelId, String> destinationPaths,
+    required String archiveName,
+    required ArchiveFormat format,
+    String? password,
+  }) {
+    // Runs in the operation engine as one compress job (AGENTS.md §3A).
+    return ref
+        .read(fileOperationsServiceProvider.notifier)
+        .compressToPanels(
+          entries: entries,
+          sourceProvider: sourceProvider,
+          destinationPanelIds: destinationPanelIds,
+          destinationPaths: destinationPaths,
+          archiveName: archiveName,
+          format: format,
+          password: password,
+        );
+  }
+
   /// Compress selected entries into an archive
   Future<void> compressEntries(
     BuildContext context,
-    PanelSide side,
+    PanelId side,
     List<FileEntry> entries,
     ArchiveFormat format,
   ) async {
     final l10n = gen.AppLocalizations.of(context)!;
-    final destPanelState = side == PanelSide.a
-        ? ref.read(panelBProvider)
-        : ref.read(panelAProvider);
+    final destinationPanelIds = await _selectArchiveTargetPanels(context, side);
+    if (destinationPanelIds.isEmpty || !context.mounted) return;
+    final workspaceSnapshot = ref.read(panelWorkspaceProvider);
+    final destinationPaths = <PanelId, String>{
+      for (final panelId in destinationPanelIds)
+        panelId: workspaceSnapshot.panel(panelId).activeTab.currentPath,
+    };
 
     // Suggest archive name based on first entry or selection
     final suggestedName = entries.length == 1 ? entries.first.name : 'archive';
@@ -1112,54 +1540,78 @@ class FileOperationsActions extends _$FileOperationsActions {
     controller.dispose();
 
     if (result == null || result.isEmpty) return;
+    if (!context.mounted) return;
 
-    final archiveService = ref.read(archiveServiceProvider.notifier);
-    final progressNotifier = ref.read(operationProgressProvider.notifier);
-
-    // Sıkıştırma başladığında tek bir kopyalama animasyonu göster
+    // Show one animation at the start; completion is published only once.
     _triggerAnimation(
       context,
       side,
       TransferOperation.copy,
       entries.isNotEmpty && entries.first.isDirectory,
+      destinationPanelId: destinationPanelIds.first,
     );
 
+    MultiPanelTransferResult multiResult;
     try {
-      final progressStream = archiveService.compress(
+      multiResult = await _compressToPanels(
         entries: entries,
-        destDir: destPanelState.activeTab.currentPath,
+        sourceProvider: _getProviderForSide(side),
+        destinationPanelIds: destinationPanelIds,
+        destinationPaths: destinationPaths,
         archiveName: result,
         format: format,
       );
+    } catch (error) {
+      if (context.mounted) _showErrorSnackBar(context, error.toString());
+      return;
+    }
 
-      await for (final progress in progressStream) {
-        progressNotifier.setProgress(progress);
-      }
-
-      progressNotifier.clear();
-
-      // Refresh the destination panel
-      await ref
-          .read(panelControllerProvider.notifier)
-          .refresh(side == PanelSide.a ? PanelSide.b : PanelSide.a);
-    } catch (e) {
-      ref.read(operationProgressProvider.notifier).clear();
-      if (context.mounted) {
-        _showErrorSnackBar(context, e.toString());
+    final currentWorkspace = ref.read(panelWorkspaceProvider);
+    for (final panelId in multiResult.successfulPanelIds) {
+      if (currentWorkspace.panels.containsKey(panelId)) {
+        await ref.read(panelControllerProvider.notifier).refresh(panelId);
       }
     }
+
+    if (!context.mounted) return;
+    if (multiResult.isSuccessful) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.multiArchiveSuccess(multiResult.successfulTargetCount),
+          ),
+        ),
+      );
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => MultiPanelTransferResultDialog(
+        result: multiResult,
+        panelNumbers: {
+          for (final panelId in destinationPanelIds)
+            panelId: workspaceSnapshot.panelOrder.indexOf(panelId) + 1,
+        },
+      ),
+    );
   }
 
   /// Compress entries into a password-protected ZIP.
   /// Shows an archive name dialog + password dialog before compressing.
   Future<void> compressEntriesWithPassword(
     BuildContext context,
-    PanelSide side,
+    PanelId side,
     List<FileEntry> entries,
   ) async {
-    final destPanelState = side == PanelSide.a
-        ? ref.read(panelBProvider)
-        : ref.read(panelAProvider);
+    final l10n = gen.AppLocalizations.of(context)!;
+    final destinationPanelIds = await _selectArchiveTargetPanels(context, side);
+    if (destinationPanelIds.isEmpty || !context.mounted) return;
+    final workspaceSnapshot = ref.read(panelWorkspaceProvider);
+    final destinationPaths = <PanelId, String>{
+      for (final panelId in destinationPanelIds)
+        panelId: workspaceSnapshot.panel(panelId).activeTab.currentPath,
+    };
 
     // 1. Ask for archive name
     final suggestedName = entries.length == 1 ? entries.first.name : 'archive';
@@ -1179,7 +1631,7 @@ class FileOperationsActions extends _$FileOperationsActions {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('İptal'),
+            child: Text(l10n.actionCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, nameCtrl.text),
@@ -1190,6 +1642,7 @@ class FileOperationsActions extends _$FileOperationsActions {
     );
     nameCtrl.dispose();
     if (archiveName == null || archiveName.isEmpty) return;
+    if (!context.mounted) return;
 
     // 2. Ask for password (with confirmation)
     final pwdCtrl = TextEditingController();
@@ -1231,7 +1684,7 @@ class FileOperationsActions extends _$FileOperationsActions {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx2),
-                child: const Text('İptal'),
+                child: Text(l10n.actionCancel),
               ),
               FilledButton(
                 onPressed: () {
@@ -1249,7 +1702,7 @@ class FileOperationsActions extends _$FileOperationsActions {
                   }
                   Navigator.pop(ctx2, pwdCtrl.text);
                 },
-                child: const Text('Sıkıştır'),
+                child: Text(l10n.actionCompress),
               ),
             ],
           ),
@@ -1260,80 +1713,67 @@ class FileOperationsActions extends _$FileOperationsActions {
     pwd2Ctrl.dispose();
     if (password == null) return;
 
-    // 3. Compress using native zip -e -P (macOS/Linux)
-    final destDir = destPanelState.activeTab.currentPath;
-    final sourceDir = side == PanelSide.a
-        ? ref.read(panelAProvider).activeTab.currentPath
-        : ref.read(panelBProvider).activeTab.currentPath;
+    // 3. Use the same manifest, producer and fan-out path as normal archives.
+    MultiPanelTransferResult multiResult;
+    try {
+      multiResult = await _compressToPanels(
+        entries: entries,
+        sourceProvider: _getProviderForSide(side),
+        destinationPanelIds: destinationPanelIds,
+        destinationPaths: destinationPaths,
+        archiveName: archiveName,
+        format: ArchiveFormat.zip,
+        password: password,
+      );
+    } catch (error) {
+      if (context.mounted) _showErrorSnackBar(context, error.toString());
+      return;
+    }
 
-    final outputPath = '$destDir/$archiveName.zip';
-    // Use relative names so we don't capture full absolute paths in the zip
-    final sourceNames = entries.map((e) => e.name).toList();
+    final currentWorkspace = ref.read(panelWorkspaceProvider);
+    for (final panelId in multiResult.successfulPanelIds) {
+      if (currentWorkspace.panels.containsKey(panelId)) {
+        await ref.read(panelControllerProvider.notifier).refresh(panelId);
+      }
+    }
 
-    // Show loading dialog
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => const AlertDialog(
-        content: Row(
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
-            Text('Şifreli ZIP oluşturuluyor, lütfen bekleyin...'),
-          ],
+    if (!context.mounted) return;
+    if (multiResult.isSuccessful) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.multiArchiveSuccess(multiResult.successfulTargetCount),
+          ),
         ),
+      );
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => MultiPanelTransferResultDialog(
+        result: multiResult,
+        panelNumbers: {
+          for (final panelId in destinationPanelIds)
+            panelId: workspaceSnapshot.panelOrder.indexOf(panelId) + 1,
+        },
       ),
     );
-
-    try {
-      // GÜVENLIK: Şifreyi -P argümanı yerine stdin üzerinden gönderiyoruz
-      // böylece `ps aux` ile şifre görünmez.
-      final args = ['-r', '-e', '-P', '-', outputPath, ...sourceNames];
-      final process = await Process.start(
-        'zip',
-        args,
-        workingDirectory: sourceDir,
-      );
-      process.stdin.writeln(password); // şifreyi stdin'e yaz
-      await process.stdin.close();
-      final exitCode = await process.exitCode;
-      final stderr = await process.stderr.transform(utf8.decoder).join();
-
-      // Close loading dialog
-      if (context.mounted) Navigator.pop(context);
-
-      if (exitCode != 0) {
-        throw Exception(stderr);
-      }
-
-      final destSide = side == PanelSide.a ? PanelSide.b : PanelSide.a;
-      await ref.read(panelControllerProvider.notifier).refresh(destSide);
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$archiveName.zip başarıyla oluşturuldu!')),
-        );
-      }
-    } catch (e) {
-      // Close loading dialog if still open
-      if (context.mounted) Navigator.pop(context);
-      if (context.mounted) _showErrorSnackBar(context, e.toString());
-    }
   }
 
   Future<void> extractArchive(
     BuildContext context,
-    PanelSide side,
+    PanelId side,
     FileEntry entry,
   ) async {
-    final destPanelState = side == PanelSide.a
-        ? ref.read(panelBProvider)
-        : ref.read(panelAProvider);
+    final destinationPanelId = _otherPanelId(side);
+    final destPanelState = _panelState(destinationPanelId);
 
     final archiveService = ref.read(archiveServiceProvider.notifier);
 
     // 1. Check if encrypted
     final isEncrypted = await archiveService.isEncryptedZip(entry.path);
+    if (!context.mounted) return;
     String? password;
 
     if (isEncrypted) {
@@ -1378,40 +1818,36 @@ class FileOperationsActions extends _$FileOperationsActions {
     }
 
     try {
-      final destSide = side == PanelSide.a ? PanelSide.b : PanelSide.a;
       final progressNotifier = ref.read(operationProgressProvider.notifier);
 
-      Stream<TransferProgress> progressStream;
-      if (isEncrypted && password != null) {
-        progressStream = archiveService.extract(
-          archivePath: entry.path,
-          destDir: destPanelState.activeTab.currentPath,
-          password: password,
-        );
-      } else {
-        progressStream = archiveService.extract(
-          archivePath: entry.path,
-          destDir: destPanelState.activeTab.currentPath,
-        );
-      }
-
+      // Runs in the operation engine as one extract job (AGENTS.md §3A); the
+      // engine publishes progress, this callback only drives the animation.
       String? lastFile;
-      await for (final progress in progressStream) {
-        progressNotifier.setProgress(progress);
-
-        // Trigger animation only for new files (avoid spamming)
-        if (progress.currentFile != null &&
-            progress.currentFile!.name != lastFile &&
-            progress.currentFile!.name != 'Done') {
-          lastFile = progress.currentFile!.name;
-          _triggerAnimation(context, side, TransferOperation.copy, false);
-        }
-      }
+      final result = await ref
+          .read(fileOperationsServiceProvider.notifier)
+          .extractArchive(
+            archivePath: entry.path,
+            destDir: destPanelState.activeTab.currentPath,
+            password: isEncrypted ? password : null,
+            onProgress: (progress) {
+              // Trigger animation only for new files (avoid spamming)
+              if (progress.currentFile != null &&
+                  progress.currentFile!.name != lastFile &&
+                  progress.currentFile!.name != 'Done' &&
+                  context.mounted) {
+                lastFile = progress.currentFile!.name;
+                _triggerAnimation(context, side, TransferOperation.copy, false);
+              }
+            },
+          );
 
       progressNotifier.clear();
 
-      await ref.read(panelControllerProvider.notifier).refresh(destSide);
+      await ref
+          .read(panelControllerProvider.notifier)
+          .refresh(destinationPanelId);
 
+      if (result.state == TransferState.cancelled) return;
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Arşiv başarıyla çıkartıldı!')),
@@ -1420,17 +1856,19 @@ class FileOperationsActions extends _$FileOperationsActions {
     } catch (e) {
       ref.read(operationProgressProvider.notifier).clear();
       if (context.mounted) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Arşiv Hatası'),
-            content: Text(e.toString().replaceAll('Exception:', '').trim()),
-            actions: [
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Tamam'),
-              ),
-            ],
+        unawaited(
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Arşiv Hatası'),
+              content: Text(e.toString().replaceAll('Exception:', '').trim()),
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Tamam'),
+                ),
+              ],
+            ),
           ),
         );
       }
@@ -1445,10 +1883,18 @@ class FileOperationsActions extends _$FileOperationsActions {
   }
 
   void _showErrorSnackBar(BuildContext context, String message) {
+    final explainable = ref.read(settingsProvider).assistantEnabled;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Theme.of(context).colorScheme.error,
+      errorSnackBar(
+        context,
+        message,
+        onAsk: explainable
+            ? () => unawaited(
+                ref
+                    .read(assistantControllerProvider.notifier)
+                    .explain(AssistantErrorReport(message: message)),
+              )
+            : null,
       ),
     );
   }
@@ -1490,20 +1936,7 @@ class FileOperationsActions extends _$FileOperationsActions {
   /// Show dialog to share a file or folder via SMB
   Future<void> showShareSmbDialog(BuildContext context, FileEntry entry) async {
     // 1. Get local IPs
-    final ips = <String>[];
-    try {
-      final interfaces = await NetworkInterface.list(
-        type: InternetAddressType.IPv4,
-      );
-      for (final interface in interfaces) {
-        for (final addr in interface.addresses) {
-          if (!addr.isLoopback) {
-            ips.add(addr.address);
-          }
-        }
-      }
-    } catch (_) {}
-    if (ips.isEmpty) ips.add('127.0.0.1');
+    final ips = await localIpv4Addresses();
 
     // 2. Fetch existing share points from macOS sharing command
     String shareName = entry.name.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
@@ -1525,11 +1958,12 @@ class FileOperationsActions extends _$FileOperationsActions {
           if (line.startsWith('name:')) {
             currentName = line.split('name:')[1].trim();
           } else if (trimmed.startsWith('path:')) {
-            currentPath = line.split('path:')[1].trim();
+            final parsedPath = line.split('path:')[1].trim();
+            currentPath = parsedPath;
 
-            if (currentName != null && currentPath != null) {
+            if (currentName != null) {
               final ep = entry.path.replaceAll(RegExp(r'/+$'), '');
-              final sp = currentPath.replaceAll(RegExp(r'/+$'), '');
+              final sp = parsedPath.replaceAll(RegExp(r'/+$'), '');
               if (ep == sp) {
                 isShared = true;
                 matchedShareName = currentName;
@@ -1548,23 +1982,26 @@ class FileOperationsActions extends _$FileOperationsActions {
     } catch (_) {}
 
     if (context.mounted) {
-      showDialog<void>(
-        context: context,
-        builder: (context) {
-          return _SmbShareDialog(
-            entry: entry,
-            localIps: ips,
-            defaultShareName: shareName,
-            matchedShareName: matchedShareName,
-            relativePath: relativePath,
-            isAlreadyShared: isShared,
-          );
-        },
-      ).then((_) {
-        // Automatically refresh panels when the dialog is closed
-        ref.read(panelControllerProvider.notifier).refresh(PanelSide.a);
-        ref.read(panelControllerProvider.notifier).refresh(PanelSide.b);
-      });
+      unawaited(
+        showDialog<void>(
+          context: context,
+          builder: (context) {
+            return _SmbShareDialog(
+              entry: entry,
+              localIps: ips,
+              defaultShareName: shareName,
+              matchedShareName: matchedShareName,
+              relativePath: relativePath,
+              isAlreadyShared: isShared,
+            );
+          },
+        ).then((_) {
+          // Automatically refresh panels when the dialog is closed
+          for (final panelId in ref.read(panelWorkspaceProvider).panelOrder) {
+            ref.read(panelControllerProvider.notifier).refresh(panelId);
+          }
+        }),
+      );
     }
   }
 }

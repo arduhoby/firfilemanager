@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../../core/persistence/app_preferences.dart';
 import '../../core/server/ftp_server.dart';
 import '../../core/server/webdav_server.dart';
 
@@ -55,10 +58,26 @@ class ServerConfigState {
   }
 }
 
+@visibleForTesting
+const kServerSharedFolderPref = 'server_shared_folder';
+@visibleForTesting
+const kServerFtpPortPref = 'server_ftp_port';
+@visibleForTesting
+const kServerWebDavPortPref = 'server_webdav_port';
+@visibleForTesting
+const kServerUsernamePref = 'server_username';
+
 @Riverpod(keepAlive: true)
 class ServerState extends _$ServerState {
   FtpServerInstance? _ftpServer;
   WebDavServerInstance? _webDavServer;
+  bool _configMutated = false;
+  final Completer<void> _configLoadCompleter = Completer<void>();
+  @visibleForTesting
+  Future<void> lastPersist = Future<void>.value();
+
+  @visibleForTesting
+  Future<void> get configLoaded => _configLoadCompleter.future;
 
   @override
   ServerConfigState build() {
@@ -70,7 +89,31 @@ class ServerState extends _$ServerState {
         defaultFolder = Platform.environment['USERPROFILE'] ?? '';
       }
     } catch (_) {}
+    unawaited(_loadPersistedConfig(defaultFolder));
     return ServerConfigState(sharedFolder: defaultFolder);
+  }
+
+  Future<void> _loadPersistedConfig(String defaultFolder) async {
+    try {
+      if (_configMutated) return;
+      final prefs = await AppPreferences.getInstance();
+      final folder = prefs.getString(kServerSharedFolderPref) ?? defaultFolder;
+      final ftpPort = prefs.getInt(kServerFtpPortPref) ?? 2121;
+      final webDavPort = prefs.getInt(kServerWebDavPortPref) ?? 8080;
+      final username = prefs.getString(kServerUsernamePref) ?? 'admin';
+      if (_configMutated) return;
+      state = state.copyWith(
+        sharedFolder: folder,
+        ftpPort: ftpPort,
+        webDavPort: webDavPort,
+        username: username,
+      );
+    } catch (_) {
+    } finally {
+      if (!_configLoadCompleter.isCompleted) {
+        _configLoadCompleter.complete();
+      }
+    }
   }
 
   void updateConfig({
@@ -80,6 +123,7 @@ class ServerState extends _$ServerState {
     String? username,
     String? password,
   }) {
+    _configMutated = true;
     state = state.copyWith(
       sharedFolder: sharedFolder,
       ftpPort: ftpPort,
@@ -87,6 +131,17 @@ class ServerState extends _$ServerState {
       username: username,
       password: password,
     );
+    unawaited(lastPersist = _persistConfig());
+  }
+
+  Future<void> _persistConfig() async {
+    try {
+      final prefs = await AppPreferences.getInstance();
+      await prefs.setString(kServerSharedFolderPref, state.sharedFolder);
+      await prefs.setInt(kServerFtpPortPref, state.ftpPort);
+      await prefs.setInt(kServerWebDavPortPref, state.webDavPort);
+      await prefs.setString(kServerUsernamePref, state.username);
+    } catch (_) {}
   }
 
   void addLog(String message) {
@@ -108,6 +163,7 @@ class ServerState extends _$ServerState {
       addLog('Error: Shared folder is not set.');
       return;
     }
+    state = state.copyWith(isFtpRunning: true);
 
     try {
       _ftpServer = FtpServerInstance(
@@ -132,9 +188,9 @@ class ServerState extends _$ServerState {
       );
 
       await _ftpServer!.start();
-      state = state.copyWith(isFtpRunning: true);
       addLog('FTP Server successfully started.');
     } catch (e) {
+      state = state.copyWith(isFtpRunning: false);
       addLog('Failed to start FTP Server: $e');
       _ftpServer = null;
     }
@@ -142,15 +198,13 @@ class ServerState extends _$ServerState {
 
   Future<void> stopFtp() async {
     if (!state.isFtpRunning) return;
+    state = state.copyWith(isFtpRunning: false, activeConnections: []);
     try {
       await _ftpServer?.stop();
       _ftpServer = null;
-      state = state.copyWith(
-        isFtpRunning: false,
-        activeConnections: [],
-      );
       addLog('FTP Server stopped.');
     } catch (e) {
+      state = state.copyWith(isFtpRunning: true);
       addLog('Error stopping FTP Server: $e');
     }
   }
@@ -161,6 +215,7 @@ class ServerState extends _$ServerState {
       addLog('Error: Shared folder is not set.');
       return;
     }
+    state = state.copyWith(isWebDavRunning: true);
 
     try {
       _webDavServer = WebDavServerInstance(
@@ -185,9 +240,9 @@ class ServerState extends _$ServerState {
       );
 
       await _webDavServer!.start();
-      state = state.copyWith(isWebDavRunning: true);
       addLog('WebDAV Server successfully started.');
     } catch (e) {
+      state = state.copyWith(isWebDavRunning: false);
       addLog('Failed to start WebDAV Server: $e');
       _webDavServer = null;
     }
@@ -195,15 +250,13 @@ class ServerState extends _$ServerState {
 
   Future<void> stopWebDav() async {
     if (!state.isWebDavRunning) return;
+    state = state.copyWith(isWebDavRunning: false, activeConnections: []);
     try {
       await _webDavServer?.stop();
       _webDavServer = null;
-      state = state.copyWith(
-        isWebDavRunning: false,
-        activeConnections: [],
-      );
       addLog('WebDAV Server stopped.');
     } catch (e) {
+      state = state.copyWith(isWebDavRunning: true);
       addLog('Error stopping WebDAV Server: $e');
     }
   }

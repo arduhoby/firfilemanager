@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/platform/llama_server_locator.dart';
+import '../assistant/assistant_model_offer.dart';
+
 import 'double_back_exit_wrapper.dart';
 import 'dual_pane_shell.dart';
 import 'layout_resolver.dart';
@@ -24,35 +27,17 @@ class ShellAdaptive extends StatelessWidget {
     final layout = LayoutResolver.resolve(context);
 
     return DoubleBackExitWrapper(
-      child: switch (layout) {
-        ShellLayout.dualPane => DualPaneShell(child: child),
-        ShellLayout.category => MobileShell(),
-        ShellLayout.singleWithToggle => MobileShell(),
-      },
-    );
-  }
-
-  Widget _buildPlaceholder(BuildContext context, String label) {
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.folder_outlined, size: 64),
-            const SizedBox(height: 16),
-            Text(
-              'Fir File Manager',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-            ),
-          ],
-        ),
+      child: SafeArea(
+        top: true,
+        bottom: false,
+        child: switch (layout) {
+          ShellLayout.dualPane => AssistantModelOffer(
+            supported: localAssistantSupported,
+            child: DualPaneShell(child: child),
+          ),
+          ShellLayout.category => const MobileShell(),
+          ShellLayout.singleWithToggle => const MobileShell(),
+        },
       ),
     );
   }

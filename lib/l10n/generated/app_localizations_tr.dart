@@ -404,6 +404,34 @@ class AppLocalizationsTr extends AppLocalizations {
   String get syncPreviewTitle => 'Akıllı Senkronizasyon';
 
   @override
+  String get syncScanningFiles => 'Dosyalar karşılaştırılıyor…';
+
+  @override
+  String get syncSelectingTargets => 'Hedefler hazırlanıyor…';
+
+  @override
+  String contextMenuFailed(String reason) {
+    return 'Menü açılamadı: $reason';
+  }
+
+  @override
+  String fileOpenFailed(String name) {
+    return 'Açılamadı: $name';
+  }
+
+  @override
+  String get syncNoTargetSelected =>
+      'Eşitlenecek hedef panel bulunamadı. Hedef panelin bağlı ve kaynaktan farklı bir konumda olması gerekir.';
+
+  @override
+  String get syncScanningTarget => 'Hedefler aranıyor…';
+
+  @override
+  String syncFailedWithReason(String reason) {
+    return 'Senkronizasyon başlatılamadı: $reason';
+  }
+
+  @override
   String get syncSourcePanel => 'Seçili panel';
 
   @override
@@ -601,4 +629,1133 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get syncHistory => 'Geçmiş';
+
+  @override
+  String get panelAdd => 'Panel ekle';
+
+  @override
+  String get panelClose => 'Paneli kapat';
+
+  @override
+  String panelNumber(int number) {
+    return 'Panel $number';
+  }
+
+  @override
+  String get targetPanels => 'Hedef paneller';
+
+  @override
+  String get targetSourcePanel => 'Kaynak panel';
+
+  @override
+  String get targetOperationSync => 'Senkron';
+
+  @override
+  String targetSelectedSummary(int selected, int total) {
+    return '$total hedeften $selected tanesi seçili';
+  }
+
+  @override
+  String get targetSameLocation => 'Kaynak panelle aynı konum';
+
+  @override
+  String get targetConnectionUnavailable => 'Bağlantı kullanılamıyor';
+
+  @override
+  String get targetLocalPanelRequired =>
+      'Sıkıştırma için yerel bir hedef panel seçin';
+
+  @override
+  String get targetContinue => 'Devam et';
+
+  @override
+  String get multiTransferResultTitle => 'Aktarım sonuçları';
+
+  @override
+  String multiTransferSuccess(int count) {
+    return 'Aktarım $count hedef panel için tamamlandı';
+  }
+
+  @override
+  String multiTransferPartial(int successful, int total) {
+    return '$total hedef panelden $successful tanesi başarıyla tamamlandı';
+  }
+
+  @override
+  String get multiTransferCompleted => 'Tamamlandı';
+
+  @override
+  String get multiTransferFailed => 'Başarısız';
+
+  @override
+  String get multiTransferCancelled => 'İptal edildi';
+
+  @override
+  String get multiTransferSkipped => 'Başlatılmadı';
+
+  @override
+  String get multiTransferSourcePreserved =>
+      'Bütün hedefler başarıyla tamamlanmadığı için kaynak korundu.';
+
+  @override
+  String get multiArchiveResultTitle => 'Sıkıştırma sonuçları';
+
+  @override
+  String multiArchiveSuccess(int count) {
+    return 'Arşiv $count hedef panelde oluşturuldu';
+  }
+
+  @override
+  String get archiveLocalSourceRequired =>
+      'Sıkıştırma şu anda yalnızca yerel paneldeki dosyaları destekliyor.';
+
+  @override
+  String get multiSyncResultTitle => 'Senkron sonuçları';
+
+  @override
+  String multiSyncSummary(int successful, int total) {
+    return '$total hedef panelden $successful tanesi başarıyla tamamlandı';
+  }
+
+  @override
+  String get multiSyncCompleted => 'Senkron tamamlandı';
+
+  @override
+  String get multiSyncNoChanges => 'Zaten güncel';
+
+  @override
+  String get multiSyncFailed => 'Senkron başarısız';
+
+  @override
+  String get multiSyncCancelled => 'Senkron iptal edildi';
+
+  @override
+  String get multiSyncSkipped => 'Başlatılmadı';
+
+  @override
+  String get itemIconChangeAction => 'İkonu değiştir';
+
+  @override
+  String get itemIconSearchHint => 'İkon ara';
+
+  @override
+  String get itemIconNoMatch => 'Eşleşen ikon yok';
+
+  @override
+  String get itemIconReset => 'Varsayılana dön';
+
+  @override
+  String get itemIconColor => 'Renk';
+
+  @override
+  String get itemIconDefaultColor => 'Varsayılan renk';
+
+  @override
+  String get fontsSectionTitle => 'Yazı tipleri';
+
+  @override
+  String get fontMenuLabel => 'Menü';
+
+  @override
+  String get fontPanelLabel => 'Panel içi';
+
+  @override
+  String get fontMenuPickerTitle => 'Menü yazı tipi';
+
+  @override
+  String get fontPanelPickerTitle => 'Panel yazı tipi';
+
+  @override
+  String get fontSystemDefault => 'Sistem yazı tipi';
+
+  @override
+  String get fontSameAsMenu => 'Menü yazı tipiyle aynı';
+
+  @override
+  String get fontSearchHint => 'Yazı tipi ara';
+
+  @override
+  String get fontListUnavailable => 'Yüklü yazı tipleri okunamadı';
+
+  @override
+  String get fontNoMatch => 'Eşleşen yazı tipi yok';
+
+  @override
+  String get fontSizeLabel => 'Boyut';
+
+  @override
+  String progressPercent(String value) {
+    return '%$value';
+  }
+
+  @override
+  String get progressPhasePreparing => 'Hazırlık';
+
+  @override
+  String get progressPhaseTransferring => 'Aktarım';
+
+  @override
+  String get progressPhaseFinishing => 'Tamamlama';
+
+  @override
+  String get progressPhaseVerifying => 'Doğrulama';
+
+  @override
+  String progressTimeAbout(String time) {
+    return 'yaklaşık $time';
+  }
+
+  @override
+  String get progressTimeUnknown => 'süre bilinmiyor';
+
+  @override
+  String get progressTimeCalculating => 'süre hesaplanıyor…';
+
+  @override
+  String progressDurationHours(String hours, String minutes) {
+    return '$hours sa $minutes dk';
+  }
+
+  @override
+  String progressDurationMinutes(String minutes, String seconds) {
+    return '$minutes dk $seconds sn';
+  }
+
+  @override
+  String progressDurationSeconds(String seconds) {
+    return '$seconds sn';
+  }
+
+  @override
+  String get progressPaused => 'duraklatıldı';
+
+  @override
+  String progressFiles(String done, String total) {
+    return '$done/$total dosya';
+  }
+
+  @override
+  String get progressScanning => 'İçerik taranıyor';
+
+  @override
+  String progressScanned(String count, String size) {
+    return '$count dosya, $size bulundu';
+  }
+
+  @override
+  String get progressDone => 'Tamamlandı';
+
+  @override
+  String get progressFailed => 'Başarısız';
+
+  @override
+  String get progressCancelled => 'İptal edildi';
+
+  @override
+  String get progressPause => 'Duraklat';
+
+  @override
+  String get progressResume => 'Sürdür';
+
+  @override
+  String get progressMinimize => 'Arka plana al';
+
+  @override
+  String get progressRetryAsAdmin => 'Yönetici yetkisiyle yeniden dene';
+
+  @override
+  String progressInaccessible(String paths) {
+    return 'Erişilemeyen yollar: $paths';
+  }
+
+  @override
+  String progressZipping(String done, String total) {
+    return '$done/$total öğe sıkıştırılıyor…';
+  }
+
+  @override
+  String progressUnzipping(String count) {
+    return '$count öğe arşivden çıkarılıyor…';
+  }
+
+  @override
+  String get progressSyncing => 'Eşitleniyor…';
+
+  @override
+  String get progressReading => 'Okunuyor…';
+
+  @override
+  String get progressWriting => 'Yazılıyor…';
+
+  @override
+  String get progressRestore => 'Paneli aç';
+
+  @override
+  String get assistantTitle => 'Asistan';
+
+  @override
+  String get assistantInputHint =>
+      'Ne yapayım? Örn: Masaüstündeki raporu Belgeler\'e kopyala';
+
+  @override
+  String get assistantSend => 'Gönder';
+
+  @override
+  String get assistantThinking => 'Düşünüyor…';
+
+  @override
+  String get assistantClear => 'Konuşmayı temizle';
+
+  @override
+  String get assistantClose => 'Kapat';
+
+  @override
+  String get assistantEmpty =>
+      'Dosya işlerini kendi cümlelerinle iste. Her işlem önce sana gösterilir; onaylamadan hiçbir şey yapılmaz.';
+
+  @override
+  String get assistantApprove => 'Onayla';
+
+  @override
+  String get assistantDecline => 'Vazgeç';
+
+  @override
+  String get assistantStatusRunning => 'Çalışıyor…';
+
+  @override
+  String get assistantStatusDone => 'Tamamlandı';
+
+  @override
+  String assistantStatusFailed(String error) {
+    return 'Başarısız: $error';
+  }
+
+  @override
+  String get assistantStatusDeclined => 'Vazgeçildi';
+
+  @override
+  String get assistantProposalCopy => 'Kopyala';
+
+  @override
+  String get assistantProposalMove => 'Taşı';
+
+  @override
+  String get assistantProposalRename => 'Yeniden adlandır';
+
+  @override
+  String get assistantProposalCreateFolder => 'Yeni klasör';
+
+  @override
+  String get assistantFieldSource => 'Kaynak';
+
+  @override
+  String get assistantFieldTarget => 'Hedef';
+
+  @override
+  String get assistantFieldNewName => 'Yeni ad';
+
+  @override
+  String get assistantFieldLocation => 'Konum';
+
+  @override
+  String get assistantKeepBothNote =>
+      'Hedefte aynı adda öğe varsa üzerine yazılmaz; yeni öğe kopya adıyla eklenir.';
+
+  @override
+  String assistantRefusalUnknownTool(String detail) {
+    return 'Bunu henüz yapamıyorum: $detail';
+  }
+
+  @override
+  String assistantRefusalMissingArgument(String detail) {
+    return 'Bir bilgi eksik kaldı ($detail). İsteği biraz daha açık yazar mısın?';
+  }
+
+  @override
+  String assistantRefusalNotFound(String detail) {
+    return 'Bulunamadı: $detail';
+  }
+
+  @override
+  String assistantRefusalNotAFolder(String detail) {
+    return 'Hedef bir klasör değil: $detail';
+  }
+
+  @override
+  String assistantRefusalRemote(String detail) {
+    return 'Uzak adreslere henüz erişemiyorum: $detail. Hedefi diğer panelde açıp klasörün adını yaz.';
+  }
+
+  @override
+  String get assistantRefusalMixedSources =>
+      'Farklı yerlerdeki öğeleri tek işlemde işleyemiyorum.';
+
+  @override
+  String assistantRefusalAlreadyExists(String detail) {
+    return 'Bu ad zaten kullanılıyor: $detail';
+  }
+
+  @override
+  String assistantRefusalInvalidName(String detail) {
+    return 'Geçersiz ad: $detail';
+  }
+
+  @override
+  String get assistantErrorModelMissing =>
+      'Model dosyası bulunamadı. Ayarlar → Asistan bölümünden model dosyasını seç.';
+
+  @override
+  String get assistantErrorServerMissing =>
+      'llama-server bulunamadı. Ayarlar → Asistan bölümünden programın yerini seç.';
+
+  @override
+  String get assistantErrorStartFailed => 'Model başlatılamadı. Ayrıntı logda.';
+
+  @override
+  String get assistantErrorTimeout => 'Model zamanında cevap vermedi.';
+
+  @override
+  String get assistantErrorCancelled => 'Durduruldu.';
+
+  @override
+  String get assistantStop => 'Durdur';
+
+  @override
+  String get assistantErrorServer =>
+      'Modelle konuşurken hata oluştu. Ayrıntı logda.';
+
+  @override
+  String get assistantSettingsTitle => 'Asistan (deneysel)';
+
+  @override
+  String get assistantSettingsEnable => 'Asistanı göster';
+
+  @override
+  String get assistantSettingsEnableHint =>
+      'Model uygulama açıkken bu bilgisayarda çalışır; dosya adları hiçbir yere gönderilmez.';
+
+  @override
+  String get assistantSettingsModel => 'Model dosyası';
+
+  @override
+  String get assistantSettingsServer => 'llama-server programı';
+
+  @override
+  String get assistantSettingsDefault => 'Varsayılan konum';
+
+  @override
+  String get assistantSettingsAuto => 'Otomatik bulunur';
+
+  @override
+  String get assistantSettingsChoose => 'Seç';
+
+  @override
+  String get assistantSettingsReset => 'Varsayılana dön';
+
+  @override
+  String assistantModelMissing(String size) {
+    return 'Model henüz bu bilgisayarda yok ($size).';
+  }
+
+  @override
+  String get assistantModelReady => 'Model hazır.';
+
+  @override
+  String get assistantModelChecking => 'Model denetleniyor…';
+
+  @override
+  String get assistantModelDownload => 'Modeli indir';
+
+  @override
+  String get assistantModelRetry => 'Yeniden dene';
+
+  @override
+  String get assistantModelCancel => 'Durdur';
+
+  @override
+  String assistantModelDownloading(String done, String total) {
+    return 'Model indiriliyor: $done / $total';
+  }
+
+  @override
+  String get assistantModelResumeNote =>
+      'Durdurulan indirme kaldığı yerden devam eder.';
+
+  @override
+  String get assistantModelFailedNetwork =>
+      'İndirme yarıda kaldı; bağlantıyı denetleyip yeniden dene. Kaldığı yerden devam eder.';
+
+  @override
+  String get assistantModelFailedIntegrity =>
+      'İndirilen dosya bozuktu ve silindi. Yeniden dene.';
+
+  @override
+  String get assistantModelFailedStorage =>
+      'Model kaydedilemedi. Diskte yeterli boş yer var mı?';
+
+  @override
+  String get assistantOfferTitle => 'Yerel asistan';
+
+  @override
+  String assistantOfferBody(String size) {
+    return 'Fir File Manager, dosya işlerini kendi cümlelerinle istediğinde yapan bir asistan içerebilir. Asistan yalnızca uygulama açıkken bu bilgisayarda çalışır; dosya adların hiçbir yere gönderilmez. Bunun için $size boyutunda bir model indirilir.\n\nİstemezsen uygulama asistansız, eskisi gibi çalışır. Sonradan Ayarlar → Asistan bölümünden açabilirsin.';
+  }
+
+  @override
+  String get assistantOfferDownload => 'İndir ve aç';
+
+  @override
+  String get assistantOfferSkip => 'Şimdi değil';
+
+  @override
+  String get assistantSettingsModelFolder => 'İndirme klasörü';
+
+  @override
+  String get assistantSettingsAppFolder => 'Uygulamanın kendi klasörü';
+
+  @override
+  String get assistantSettingsFolderNote =>
+      'Önceden indirilen model yerinde kalır; yeni klasöre taşı ya da yeniden indir.';
+
+  @override
+  String get assistantAsk => 'Asistana sor';
+
+  @override
+  String get assistantExplainCaption => 'Bu hata ne anlama geliyor?';
+
+  @override
+  String assistantRefusalInvalidSchedule(String detail) {
+    return 'Zaman anlaşılamadı: $detail. Saati SS:DD biçiminde, günü ya da tarihi açıkça yazar mısın?';
+  }
+
+  @override
+  String assistantRefusalJobNotFound(String detail) {
+    return 'Bu adda kayıtlı iş yok: $detail';
+  }
+
+  @override
+  String assistantRefusalJobNameTaken(String detail) {
+    return 'Bu adda bir kayıtlı iş zaten var: $detail';
+  }
+
+  @override
+  String assistantRefusalSameFolder(String detail) {
+    return 'Hedef, kaynak klasörün kendisi ya da içinde: $detail';
+  }
+
+  @override
+  String get assistantProposalSaveJob => 'Kayıtlı iş oluştur';
+
+  @override
+  String get assistantProposalRunJob => 'Kayıtlı işi çalıştır';
+
+  @override
+  String get assistantFieldName => 'Ad';
+
+  @override
+  String get assistantFieldSchedule => 'Zaman';
+
+  @override
+  String get assistantScheduleManual => 'Elle, sen çalıştırınca';
+
+  @override
+  String assistantScheduleDaily(String time) {
+    return 'Her gün $time';
+  }
+
+  @override
+  String assistantScheduleWeekly(String days, String time) {
+    return 'Her $days $time';
+  }
+
+  @override
+  String assistantScheduleOnce(String date) {
+    return 'Bir kez, $date';
+  }
+
+  @override
+  String get assistantSaveJobNote =>
+      'Yeni ve değişen dosyalar hedefe kopyalanır; hedefte hiçbir şey silinmez. Zamanlanan iş uygulama kapalıyken de çalışır.';
+
+  @override
+  String get assistantJobsTitle => 'Kayıtlı işler';
+
+  @override
+  String get assistantJobsEmpty => 'Henüz kayıtlı iş yok.';
+
+  @override
+  String assistantJobNext(String date) {
+    return 'Sonraki çalışma: $date';
+  }
+
+  @override
+  String assistantJobLast(String date, String outcome) {
+    return 'Son çalışma: $date, $outcome';
+  }
+
+  @override
+  String assistantReportTitle(String name) {
+    return 'Rapor: $name';
+  }
+
+  @override
+  String get assistantReportNone => 'Bu iş henüz çalışmadı.';
+
+  @override
+  String get assistantReportNoneAny => 'Henüz hiçbir kayıtlı iş çalışmadı.';
+
+  @override
+  String get assistantOutcomeSuccess => 'başarılı';
+
+  @override
+  String get assistantOutcomePartial => 'hatalarla tamamlandı';
+
+  @override
+  String get assistantOutcomeFailed => 'başarısız';
+
+  @override
+  String get assistantOutcomeCancelled => 'iptal edildi';
+
+  @override
+  String assistantReportCounts(
+    String scanned,
+    String created,
+    String updated,
+    String failed,
+  ) {
+    return '$scanned dosya denetlendi, $created yeni, $updated güncellendi, $failed hata';
+  }
+
+  @override
+  String assistantReportTransfer(String size, String duration) {
+    return '$size kopyalandı, $duration sürdü';
+  }
+
+  @override
+  String assistantReportMoreFailures(String count) {
+    return 've $count tane daha';
+  }
+
+  @override
+  String get assistantMakeJob => 'Kayıtlı iş yap';
+
+  @override
+  String assistantMakeJobDraft(String source, String destination) {
+    return '$source klasörünü $destination klasörüne her gün 02:00\'de eşitleyen kayıtlı iş oluştur';
+  }
+
+  @override
+  String assistantRefusalUnknownConnectionType(String detail) {
+    return 'Bağlantı türü anlaşılamadı: $detail. SFTP, FTP, WebDAV, SMB ya da bir bulut sürücüsü mü?';
+  }
+
+  @override
+  String assistantRefusalInvalidAddress(String detail) {
+    return 'Bu sunucu adresi kullanılamıyor: $detail';
+  }
+
+  @override
+  String assistantRefusalInvalidPort(String detail) {
+    return 'Port 1 ile 65535 arasında bir sayı olmalı: $detail';
+  }
+
+  @override
+  String assistantRefusalConnectionExists(String detail) {
+    return 'Bu bağlantı zaten kayıtlı: $detail';
+  }
+
+  @override
+  String get assistantProposalConnection => 'Yeni bağlantı';
+
+  @override
+  String get assistantProposalScan => 'Yerel ağı tara';
+
+  @override
+  String get assistantScanNote =>
+      'Bu bilgisayarın ağındaki cihazlarda dosya sunucusu portları (21, 22, 443, 445, 8080) denenir. Birkaç saniye sürer.';
+
+  @override
+  String get assistantFieldType => 'Tür';
+
+  @override
+  String get assistantFieldAddress => 'Adres';
+
+  @override
+  String get assistantFieldUser => 'Kullanıcı';
+
+  @override
+  String get assistantFieldFolder => 'Klasör';
+
+  @override
+  String get assistantConnectionPasswordNote =>
+      'Parolayı açılan pencerede sen yazarsın; asistan parolanı görmez.';
+
+  @override
+  String get assistantConnectionCloudNote =>
+      'Hesabına tarayıcıda giriş yaparsın; asistan bu bilgileri görmez.';
+
+  @override
+  String get assistantOpenForm => 'Formu aç';
+
+  @override
+  String get assistantConnectionSaved =>
+      'Bağlantı kaydedildi. Soldaki bağlantılardan açabilirsin.';
+
+  @override
+  String get assistantConnectionsTitle => 'Kayıtlı bağlantılar';
+
+  @override
+  String get assistantConnectionsEmpty => 'Henüz kayıtlı bağlantı yok.';
+
+  @override
+  String get assistantScanTitle => 'Ağda bulunanlar';
+
+  @override
+  String get assistantScanEmpty =>
+      'Dosya sunucusu bulunamadı. Cihaz açık ve aynı ağda mı?';
+
+  @override
+  String get assistantScanPrepare => 'Hazırla';
+
+  @override
+  String get assistantScanSaved => 'Kayıtlı';
+
+  @override
+  String get assistantScanWebHint =>
+      '443 ve 8080 her web sunucusunda açıktır; WebDAV olmayabilir.';
+
+  @override
+  String assistantRefusalUnknownSetting(String detail) {
+    return 'Asistan bu ayarı değiştiremiyor: $detail. Bunun için Ayarlar\'ı aç.';
+  }
+
+  @override
+  String assistantRefusalInvalidSettingValue(String detail) {
+    return 'Bu ayar bu değeri alamıyor: $detail';
+  }
+
+  @override
+  String assistantRefusalSettingUnchanged(String detail) {
+    return 'Ayar zaten bu değerde: $detail';
+  }
+
+  @override
+  String get assistantProposalSetting => 'Ayarı değiştir';
+
+  @override
+  String get assistantFieldSetting => 'Ayar';
+
+  @override
+  String get assistantFieldNow => 'Şu an';
+
+  @override
+  String get assistantFieldNew => 'Yeni';
+
+  @override
+  String get assistantSettingSinglePanel => 'Tek panel';
+
+  @override
+  String get assistantSettingShowHidden => 'Gizli dosyaları göster';
+
+  @override
+  String get assistantSettingVerifyCopies => 'Kopyaları doğrula';
+
+  @override
+  String get assistantSettingAnimationSounds => 'Animasyon sesleri';
+
+  @override
+  String get assistantSettingMenuFontSize => 'Menü yazı boyutu';
+
+  @override
+  String get assistantSettingPanelFontSize => 'Panel yazı boyutu';
+
+  @override
+  String get assistantSettingSortBy => 'Dosya sıralaması';
+
+  @override
+  String get assistantSettingSortAscending => 'Sıralama yönü';
+
+  @override
+  String get assistantSettingDriveDisplay => 'Sürücü düğmeleri';
+
+  @override
+  String get assistantSettingFilePartSize => 'Dosya bölme parça boyutu (MB)';
+
+  @override
+  String get assistantValueOn => 'Açık';
+
+  @override
+  String get assistantValueOff => 'Kapalı';
+
+  @override
+  String get assistantValueAscending => 'Artan';
+
+  @override
+  String get assistantValueDescending => 'Azalan';
+
+  @override
+  String get assistantValueSortName => 'Ad';
+
+  @override
+  String get assistantValueSortDate => 'Tarih';
+
+  @override
+  String get assistantValueSortSize => 'Boyut';
+
+  @override
+  String get assistantValueSortType => 'Tür';
+
+  @override
+  String get assistantValueIconOnly => 'Yalnız simge';
+
+  @override
+  String get assistantValueLabelOnly => 'Yalnız ad';
+
+  @override
+  String get assistantValueIconAndLabel => 'Simge ve ad';
+
+  @override
+  String get assistantValueSystemLanguage => 'Sistem dili';
+
+  @override
+  String get assistantRefusalEmptySearch =>
+      'Ne arayayım? Bir ad, tür (fotoğraf, video, belge…), boyut ya da tarih söyle.';
+
+  @override
+  String get assistantSearchTitle => 'Dosya arama';
+
+  @override
+  String get assistantAnalysisTitle => 'Disk analizi';
+
+  @override
+  String assistantTaskScanned(String count) {
+    return '$count dosya tarandı';
+  }
+
+  @override
+  String get assistantTaskStop => 'Durdur';
+
+  @override
+  String assistantSearchFound(String count) {
+    return '$count dosya bulundu';
+  }
+
+  @override
+  String get assistantSearchNone => 'Eşleşen dosya yok.';
+
+  @override
+  String assistantSearchShowing(String count) {
+    return 'En yeni $count tanesi gösteriliyor.';
+  }
+
+  @override
+  String get assistantRevealHint => 'Klasörünü açmak için bir dosyaya tıkla.';
+
+  @override
+  String assistantGapUnreadable(String count) {
+    return '$count öğe okunamadı ve atlandı.';
+  }
+
+  @override
+  String get assistantGapLimit =>
+      'Klasörde çok fazla öğe var; yalnızca bir kısmı tarandı.';
+
+  @override
+  String get assistantGapStopped => 'Durduruldu; o ana kadar bulunanlar bu.';
+
+  @override
+  String assistantTaskFailed(String error) {
+    return 'Tamamlanamadı: $error';
+  }
+
+  @override
+  String assistantAnalysisTotal(String size, String count) {
+    return '$count dosyada $size';
+  }
+
+  @override
+  String assistantAnalysisDisk(String free, String total) {
+    return 'Disk: $total alanın $free kadarı boş';
+  }
+
+  @override
+  String get assistantAnalysisBiggest => 'En büyük öğeler';
+
+  @override
+  String get assistantAnalysisLargestFiles => 'En büyük dosyalar';
+
+  @override
+  String get assistantAnalysisKinds => 'Türe göre';
+
+  @override
+  String assistantAnalysisHidden(String size) {
+    return 'Gizli dosyalar: $size';
+  }
+
+  @override
+  String get assistantKindImage => 'Fotoğraflar';
+
+  @override
+  String get assistantKindVideo => 'Videolar';
+
+  @override
+  String get assistantKindAudio => 'Ses';
+
+  @override
+  String get assistantKindDocument => 'Belgeler';
+
+  @override
+  String get assistantKindArchive => 'Arşivler';
+
+  @override
+  String get assistantKindOther => 'Diğer';
+
+  @override
+  String get assistantRefusalNoPackageManager =>
+      'Bu bilgisayarda uygulamanın kullanabileceği bir paket yöneticisi yok. Mac\'te brew.sh adresinden Homebrew\'u kur; Windows\'ta winget, Uygulama Yükleyici ile gelir.';
+
+  @override
+  String assistantRefusalPackageNotFound(String detail) {
+    return 'Bu adla program bulunamadı: $detail';
+  }
+
+  @override
+  String assistantRefusalAlreadyInstalled(String detail) {
+    return 'Bu program zaten kurulu: $detail';
+  }
+
+  @override
+  String get assistantProposalInstall => 'Program kur';
+
+  @override
+  String get assistantFieldProgram => 'Program';
+
+  @override
+  String get assistantFieldAbout => 'Ne işe yarar';
+
+  @override
+  String get assistantFieldVersion => 'Sürüm';
+
+  @override
+  String get assistantFieldCommand => 'Komut';
+
+  @override
+  String assistantInstallNote(String manager) {
+    return 'Program internetten indirilir ve $manager ile kurulur. Kurulumla birlikte lisansı da kabul edilmiş olur.';
+  }
+
+  @override
+  String get assistantInstallAdminNote =>
+      'Bu kurulum yönetici parolası isteyebilir; buradan kurulursa başarısız olabilir. Öyle olursa komutu Terminal\'de kendin çalıştır.';
+
+  @override
+  String get assistantInstallDone => 'Kuruldu.';
+
+  @override
+  String assistantPackagesTitle(String query) {
+    return '“$query” için programlar';
+  }
+
+  @override
+  String get assistantPackagesEmpty => 'Program bulunamadı.';
+
+  @override
+  String get assistantPackageInstalled => 'Kurulu';
+
+  @override
+  String get assistantPackageInstall => 'Kur';
+
+  @override
+  String get assistantPackageApp => 'Uygulama';
+
+  @override
+  String get assistantPackageTool => 'Komut satırı aracı';
+
+  @override
+  String get assistantRefusalNoMole =>
+      'Temizlik ve uygulama kaldırma için Mole gerekiyor ama kurulu değil. “Mole\'u kur” dersen kurarım.';
+
+  @override
+  String assistantRefusalAppNotFound(String detail) {
+    return 'Bu adla kurulu bir uygulama yok: $detail';
+  }
+
+  @override
+  String assistantRefusalAppAmbiguous(String detail) {
+    return 'Bu ada birden çok uygulama uyuyor, hangisi olduğunu söyle: $detail';
+  }
+
+  @override
+  String get assistantCleanScanTitle => 'Temizlik taraması';
+
+  @override
+  String get assistantCleanScanning =>
+      'Mole önbellekleri, günlükleri ve kalıntıları arıyor…';
+
+  @override
+  String assistantCleanFound(String size) {
+    return 'Yaklaşık $size yer açılabilir';
+  }
+
+  @override
+  String get assistantCleanNothing => 'Temizlenecek bir şey yok.';
+
+  @override
+  String get assistantCleanSystemSkipped =>
+      'Sistem önbellekleri atlandı, çünkü yönetici parolası istiyorlar.';
+
+  @override
+  String get assistantProposalClean => 'Temizle';
+
+  @override
+  String get assistantFieldSpace => 'Yer';
+
+  @override
+  String get assistantFieldItems => 'Öğe';
+
+  @override
+  String get assistantCleanNote =>
+      'Mole bunları çöp kutusuna taşır, oradan geri alınabilir. Yer, çöp kutusu boşaltılınca açılır.';
+
+  @override
+  String get assistantCleanDone => 'Temizlendi, dosyalar çöp kutusunda.';
+
+  @override
+  String get assistantProposalUninstall => 'Uygulamayı kaldır';
+
+  @override
+  String get assistantFieldApp => 'Uygulama';
+
+  @override
+  String get assistantFieldFiles => 'Dosyalar';
+
+  @override
+  String get assistantUninstallNote =>
+      'Uygulama ve kalıntıları çöp kutusuna taşınır, oradan geri alınabilir. Yönetici parolası isteyen bir uygulama buradan kaldırılamaz.';
+
+  @override
+  String get assistantUninstallDone => 'Kaldırıldı, çöp kutusunda.';
+
+  @override
+  String assistantMoreFiles(String count) {
+    return 've $count tane daha';
+  }
+
+  @override
+  String get assistantProposalCompress => 'Sıkıştır';
+
+  @override
+  String get assistantProposalExtract => 'Arşivi aç';
+
+  @override
+  String get assistantFieldExcluded => 'Hariç';
+
+  @override
+  String get assistantFieldArchive => 'Arşiv';
+
+  @override
+  String assistantRefusalArchiveNotLocal(String detail) {
+    return 'Arşiv yalnızca bu bilgisayarda oluşturulur ve açılır: $detail';
+  }
+
+  @override
+  String get assistantRefusalNothingToArchive =>
+      'Hariç tutulanlardan sonra arşivlenecek bir şey kalmadı.';
+
+  @override
+  String assistantRefusalNotAnArchive(String detail) {
+    return 'Zip, tar veya tar.gz arşivi değil: $detail';
+  }
+
+  @override
+  String get assistantHintUnknownTool =>
+      'Bunu uygulamanın kendisinden yapabilirsin: öğeye sağ tıklayıp menüyü aç ya da alttaki düğmeleri kullan.';
+
+  @override
+  String get assistantHintMissingArgument =>
+      'Neyi ve nereye istediğini tek cümlede yaz; örneğin “Masaüstündeki rapor.pdf\'i Belgeler\'e kopyala”.';
+
+  @override
+  String get assistantHintNotFound =>
+      'Adı panelde göründüğü gibi yaz ya da tam yolu ver (örn. ~/Belgeler/rapor.pdf). “panel 1”, “panel 2” diyerek paneli seçebilirsin.';
+
+  @override
+  String get assistantHintNotAFolder => 'Hedef olarak bir klasör adı yaz.';
+
+  @override
+  String get assistantHintMixedSources => 'Her yer için ayrı bir istek yaz.';
+
+  @override
+  String get assistantHintAlreadyExists =>
+      'Başka bir ad söyle ya da önce var olanın adını değiştir.';
+
+  @override
+  String get assistantHintInvalidName =>
+      'Adda / \\ : * ? \" < > | işaretleri olmasın.';
+
+  @override
+  String get assistantHintJobNotFound =>
+      'Adlarını görmek için “Kayıtlı işlerimi göster” de.';
+
+  @override
+  String get assistantHintJobNameTaken => 'İşe başka bir ad ver.';
+
+  @override
+  String get assistantHintSameFolder =>
+      'Hedef olarak kaynak klasörün dışında bir yer seç.';
+
+  @override
+  String get assistantHintInvalidAddress =>
+      'Adresi 192.168.1.10 ya da nas.local gibi yaz.';
+
+  @override
+  String get assistantHintConnectionExists =>
+      'Sol kenar çubuğundaki Bağlantılar\'dan açabilirsin.';
+
+  @override
+  String get assistantHintInvalidSettingValue =>
+      'Bu ayarın alabileceği değerleri sol alttaki Ayarlar\'da görebilirsin.';
+
+  @override
+  String get assistantHintPackageNotFound =>
+      '“… programını ara” dersen benzer adlı programları listelerim.';
+
+  @override
+  String get assistantHintAppNotFound =>
+      'Uygulamanın adını Uygulamalar klasöründe göründüğü gibi yaz.';
+
+  @override
+  String get assistantHintArchiveNotLocal =>
+      'Önce öğeleri bu bilgisayara kopyala, sonra sıkıştır.';
+
+  @override
+  String get assistantHintNothingToArchive => 'Daha az öğeyi hariç tut.';
+
+  @override
+  String get assistantHintNotAnArchive =>
+      'Bir .zip, .tar ya da .tar.gz dosyası seç.';
+
+  @override
+  String assistantDidYouMean(String names) {
+    return 'Bunu mu demek istedin: $names';
+  }
+
+  @override
+  String get assistantExplainFailure => 'Neden?';
+
+  @override
+  String get assistantRefusalCannotDelete =>
+      'Dosya silmem: yanlış bir silme geri alınamayabilir.';
+
+  @override
+  String get assistantHintCannotDelete =>
+      'Silmek istediklerini panelde seç ve alttaki F8 Sil düğmesine bas. Önce görmek istersen “Masaüstündeki fotoğrafları bul” de, listeleyeyim.';
+
+  @override
+  String get assistantRefusalNeedsPassword =>
+      'Şifreli ZIP için parola gerekir; ben parola sormam ve almam.';
+
+  @override
+  String get assistantHintNeedsPassword =>
+      'Öğeleri seç, sağ tıkla ve Sıkıştır > Şifreli ZIP... seçeneğini kullan; parolayı orada kendin girersin.';
 }
