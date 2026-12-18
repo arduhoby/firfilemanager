@@ -46,6 +46,10 @@ class LocalModelService {
   LocalModelClient? _client;
   Future<LocalModelClient>? _starting;
 
+  /// The model that failed to load on the GPU; later starts of it use the
+  /// CPU only, so the graphics driver is not reset again.
+  String? _cpuOnlyModel;
+
   bool get isRunning => _server?.isRunning ?? false;
 
   Future<AiReply> chat(
@@ -70,7 +74,7 @@ class LocalModelService {
     _client = null;
     _server = null;
     await _stopLeftoverServer();
-    final server = await _startServer(await _config());
+    final server = await _startOnGpuOrCpu(await _config());
     _server = server;
     await _writePid(server.pid);
     return _client = LocalModelClient(
@@ -78,6 +82,33 @@ class LocalModelService {
       authorization: server.authorization,
     );
   }
+
+  /// A model that does not fit the graphics card makes the driver drop the
+  /// device while loading (seen on a 4 GB card); it then runs on the CPU,
+  /// which still uses the card for the prompt.
+  Future<LlamaServer> _startOnGpuOrCpu(LlamaServerConfig config) async {
+    if (_cpuOnlyModel == config.modelPath || config.gpuLayers == 0) {
+      return _startServer(_withoutGpuLayers(config));
+    }
+    try {
+      return await _startServer(config);
+    } on AiException catch (error) {
+      if (error.code != AiErrorCode.startFailed) rethrow;
+      debugPrint('AI SERVER GPU LOAD FAILED, retrying on the CPU');
+      final server = await _startServer(_withoutGpuLayers(config));
+      _cpuOnlyModel = config.modelPath;
+      return server;
+    }
+  }
+
+  static LlamaServerConfig _withoutGpuLayers(LlamaServerConfig config) =>
+      LlamaServerConfig(
+        serverPath: config.serverPath,
+        modelPath: config.modelPath,
+        contextSize: config.contextSize,
+        gpuLayers: 0,
+        startupTimeout: config.startupTimeout,
+      );
 
   /// Stops the question being answered; the server keeps running.
   void cancel() => _client?.cancel();

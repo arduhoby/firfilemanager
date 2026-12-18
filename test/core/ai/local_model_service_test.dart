@@ -91,6 +91,42 @@ void main() {
     expect(fake.starts, hasLength(2));
   });
 
+  test('a GPU that cannot hold the model falls back to the CPU', () async {
+    // A 4 GB card loses the device while loading the whole model
+    // ("vk::Queue::submit: ErrorDeviceLost"); without GPU layers it loads.
+    final model = File('${temporary.path}/model.gguf');
+    final cpuFallback = LocalModelService(
+      config: () async => LlamaServerConfig(
+        serverPath: '/bin/llama-server',
+        modelPath: model.path,
+      ),
+      startServer: (config) {
+        fake.crashWhileLoading = config.gpuLayers > 0;
+        return LlamaServer.start(
+          config,
+          starter: fake.start,
+          pollInterval: const Duration(milliseconds: 10),
+        );
+      },
+      pidFile: () async => pidFile,
+      stopLeftover: (_) async => true,
+    );
+    addTearDown(cpuFallback.stop);
+
+    await cpuFallback.chat(const [AiMessage.user('bir')]);
+
+    expect(fake.starts, hasLength(2));
+    expect(fake.argument('--n-gpu-layers'), '0');
+
+    // The next start goes straight to the CPU, without crashing the GPU
+    // again.
+    await cpuFallback.stop();
+    await cpuFallback.chat(const [AiMessage.user('iki')]);
+
+    expect(fake.starts, hasLength(3));
+    expect(fake.argument('--n-gpu-layers'), '0');
+  });
+
   group('locator', () {
     test('a configured program wins', () {
       final locator = LlamaServerLocator(
