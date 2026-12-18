@@ -7,6 +7,8 @@
 
 **Hata:** Klasör kopyası, hedefte bütün klasör ağacını oluşturmadan tek bir dosyayı kopyalamaya başlamıyordu. USB (FAT) diskte binlerce klasör dakikalar sürdüğü için ilerleme %0–2'de bekliyor, uygulama durmuş gibi görünüyordu. Artık her dosya yalnızca kendi klasörünün oluşmasını bekliyor; kopya hemen başlıyor. Boşta bekleyen kopyalama işçileri de artık sürekli işlemci harcamıyor.
 
+**Silme yüzdesi:** Silme ilerlemesi artık bayta göre değil, silinen öğe sayısına göre gösteriliyor. Önceden çok dosyalı bir klasörde %100 görünürken silme sürüyordu.
+
 **Doğrulanmayan:** Gerçek USB diskte yeni sürümle denenmedi. FAT disk binlerce küçük dosyada yine yavaştır; fark, ilerlemenin baştan görünmesidir.
 
 ## v1.4.3 (2026-12-17) — USB'ye Kopyalarken Donma
