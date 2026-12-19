@@ -10,10 +10,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../platform/llama_server_locator.dart';
 import '../settings/settings_provider.dart';
+import 'ai_backend.dart';
 import 'ai_exception.dart';
 import 'ai_models.dart';
 import 'llama_server.dart';
-import 'local_model_client.dart';
+import 'openai_backend.dart';
 
 part 'local_model_service.g.dart';
 
@@ -26,7 +27,7 @@ const defaultModelFileName = 'Qwen3.5-4B-Q4_K_M.gguf';
 /// app's provider container is disposed, so the model only takes memory
 /// while the app is open. One that an earlier run left behind is stopped
 /// before a new one starts.
-class LocalModelService {
+class LocalModelService implements AiBackend {
   LocalModelService({
     required Future<LlamaServerConfig> Function() config,
     Future<LlamaServer> Function(LlamaServerConfig config)? startServer,
@@ -46,8 +47,8 @@ class LocalModelService {
   final Future<bool> Function(int pid) _stopLeftover;
 
   LlamaServer? _server;
-  LocalModelClient? _client;
-  Future<LocalModelClient>? _starting;
+  OpenAiBackend? _client;
+  Future<OpenAiBackend>? _starting;
 
   /// The model that failed to load on the GPU; later starts of it use the
   /// CPU only, so the graphics driver is not reset again. [_cpuOnlyFile]
@@ -59,24 +60,36 @@ class LocalModelService {
 
   bool get isRunning => _server?.isRunning ?? false;
 
+  /// Thinking is off by default: on the tool tests it made answers four
+  /// times slower without making them better.
+  @override
   Future<AiReply> chat(
     List<AiMessage> messages, {
     List<AiToolSpec> tools = const [],
     bool thinking = false,
   }) async {
     final client = await _ensureStarted();
-    return client.chat(messages, tools: tools, thinking: thinking);
+    return client.chat(
+      messages,
+      tools: tools,
+      extra: {
+        // Reuse the cached prompt prefix: the tool definitions are the same
+        // on every request and are most of the prompt.
+        'cache_prompt': true,
+        'chat_template_kwargs': {'enable_thinking': thinking},
+      },
+    );
   }
 
   /// Starts the server once, however many requests ask for it meanwhile;
   /// starts it again when it has stopped.
-  Future<LocalModelClient> _ensureStarted() {
+  Future<OpenAiBackend> _ensureStarted() {
     final client = _client;
     if (client != null && isRunning) return Future.value(client);
     return _starting ??= _start().whenComplete(() => _starting = null);
   }
 
-  Future<LocalModelClient> _start() async {
+  Future<OpenAiBackend> _start() async {
     _client?.close();
     _client = null;
     _server = null;
@@ -84,8 +97,8 @@ class LocalModelService {
     final server = await _startOnGpuOrCpu(await _config());
     _server = server;
     await _writePid(server.pid);
-    return _client = LocalModelClient(
-      baseUri: server.baseUri,
+    return _client = OpenAiBackend(
+      baseUri: server.baseUri.resolve('/v1'),
       authorization: server.authorization,
     );
   }
@@ -145,6 +158,7 @@ class LocalModelService {
       );
 
   /// Stops the question being answered; the server keeps running.
+  @override
   void cancel() => _client?.cancel();
 
   Future<void> stop() async {

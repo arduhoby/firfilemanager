@@ -2,20 +2,29 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'ai_backend.dart';
 import 'ai_exception.dart';
 import 'ai_models.dart';
 
-/// Sends a conversation to llama-server's OpenAI-compatible endpoint.
-class LocalModelClient {
-  LocalModelClient({
+/// Asks any service that speaks the OpenAI chat-completions format.
+class OpenAiBackend implements AiBackend {
+  OpenAiBackend({
     required this.baseUri,
-    required String authorization,
+    this.model,
+    String? authorization,
     this.timeout = const Duration(minutes: 3),
     this.maxTokens = 1024,
   }) : _authorization = authorization;
 
+  /// The address the service's documentation gives, such as
+  /// `https://api.openai.com/v1`.
   final Uri baseUri;
-  final String _authorization;
+
+  /// The model to ask; null for a server that runs only one.
+  final String? model;
+
+  /// The Authorization header; null for a service without a key.
+  final String? _authorization;
   final Duration timeout;
 
   /// The longest answer: tool calls and short replies fit easily; a model
@@ -25,8 +34,9 @@ class LocalModelClient {
   final Set<HttpClientRequest> _open = {};
 
   /// Drops every request still waiting for an answer; each throws
-  /// [AiErrorCode.cancelled]. Closing the connection also makes llama-server
-  /// stop generating.
+  /// [AiErrorCode.cancelled]. Closing the connection also makes a local
+  /// server stop generating.
+  @override
   void cancel() {
     for (final request in _open.toList()) {
       request.abort(
@@ -36,26 +46,21 @@ class LocalModelClient {
     _open.clear();
   }
 
-  /// One reply to [messages]. With [tools] the model may answer with tool
-  /// calls instead of text; nothing runs here, the caller decides.
-  ///
-  /// Thinking is off by default: on the tool tests it made answers four
-  /// times slower without making them better.
+  /// [extra] adds fields that only this service knows.
+  @override
   Future<AiReply> chat(
     List<AiMessage> messages, {
     List<AiToolSpec> tools = const [],
-    bool thinking = false,
     double temperature = 0,
+    Map<String, Object?> extra = const {},
   }) async {
     final body = jsonEncode({
+      if (model != null) 'model': model,
       'messages': [for (final message in messages) message.toJson()],
       if (tools.isNotEmpty) 'tools': [for (final tool in tools) tool.toJson()],
       'temperature': temperature,
       'max_tokens': maxTokens,
-      // Reuse the cached prompt prefix: the tool definitions are the same
-      // on every request and are most of the prompt.
-      'cache_prompt': true,
-      'chat_template_kwargs': {'enable_thinking': thinking},
+      ...extra,
     });
     final Map<String, Object?> json;
     try {
@@ -68,28 +73,35 @@ class LocalModelClient {
     } on SocketException catch (error) {
       throw AiException(
         AiErrorCode.serverError,
-        'llama-server unreachable: ${error.message}',
+        'model service unreachable: ${error.message}',
       );
     } on HttpException catch (error) {
       throw AiException(
         AiErrorCode.serverError,
-        'llama-server connection failed: ${error.message}',
+        'model service connection failed: ${error.message}',
       );
     }
     return _parseReply(json);
   }
 
+  Uri get _endpoint => baseUri.replace(
+    pathSegments: [
+      ...baseUri.pathSegments.where((segment) => segment.isNotEmpty),
+      'chat',
+      'completions',
+    ],
+  );
+
   Future<Map<String, Object?>> _post(String body) async {
-    final request = await _http.postUrl(
-      baseUri.resolve('/v1/chat/completions'),
-    );
+    final request = await _http.postUrl(_endpoint);
     _open.add(request);
     final String text;
     final HttpClientResponse response;
     try {
-      request.headers
-        ..contentType = ContentType.json
-        ..set(HttpHeaders.authorizationHeader, _authorization);
+      request.headers.contentType = ContentType.json;
+      if (_authorization case final authorization?) {
+        request.headers.set(HttpHeaders.authorizationHeader, authorization);
+      }
       request.add(utf8.encode(body));
       response = await request.close();
       text = await response.transform(utf8.decoder).join();
@@ -97,10 +109,13 @@ class LocalModelClient {
       _open.remove(request);
     }
     if (response.statusCode != 200) {
+      // The message goes to the log; some services repeat the key they got.
+      final key = _authorization?.split(' ').last ?? '';
+      final shown = key.isEmpty ? text : text.replaceAll(key, '<key>');
       throw AiException(
         AiErrorCode.serverError,
-        'llama-server answered HTTP ${response.statusCode}: '
-        '${text.length > 300 ? text.substring(0, 300) : text}',
+        'model service answered HTTP ${response.statusCode}: '
+        '${shown.length > 300 ? shown.substring(0, 300) : shown}',
       );
     }
     try {
@@ -108,7 +123,7 @@ class LocalModelClient {
     } on FormatException {
       throw const AiException(
         AiErrorCode.serverError,
-        'llama-server answer is not JSON',
+        'model service answer is not JSON',
       );
     }
   }
@@ -118,7 +133,7 @@ class LocalModelClient {
     if (choices is! List || choices.isEmpty) {
       throw const AiException(
         AiErrorCode.serverError,
-        'llama-server answer has no choices',
+        'model service answer has no choices',
       );
     }
     final message = ((choices.first as Map)['message'] as Map?) ?? const {};

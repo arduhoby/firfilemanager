@@ -1,8 +1,9 @@
-/// The messages, tools and replies exchanged with the local model.
+/// The messages, tools and replies exchanged with a model.
 ///
-/// They follow the OpenAI chat-completions shape that llama-server speaks, so
-/// the same types can later carry a cloud model's replies too.
+/// Their JSON is the OpenAI chat-completions format.
 library;
+
+import 'dart:convert';
 
 enum AiRole { system, user, assistant, tool }
 
@@ -82,7 +83,8 @@ class AiToolCall {
   Map<String, Object?> toJson() => {
     'id': id,
     'type': 'function',
-    'function': {'name': name, 'arguments': arguments},
+    // The format wants the arguments as JSON text, not as an object.
+    'function': {'name': name, 'arguments': jsonEncode(arguments)},
   };
 }
 

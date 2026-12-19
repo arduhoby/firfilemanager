@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:fir_file_manager/core/ai/ai_exception.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
 import 'package:fir_file_manager/core/ai/llama_server.dart';
-import 'package:fir_file_manager/core/ai/local_model_client.dart';
+import 'package:fir_file_manager/core/ai/openai_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_llama_server.dart';
@@ -83,8 +83,8 @@ void main() {
   test('the client sends the key and reads tool calls', () async {
     final server = await start();
     addTearDown(server.stop);
-    final client = LocalModelClient(
-      baseUri: server.baseUri,
+    final client = OpenAiBackend(
+      baseUri: server.baseUri.resolve('/v1'),
       authorization: server.authorization,
     );
     addTearDown(client.close);
@@ -104,9 +104,7 @@ void main() {
     expect(reply.toolCalls.single.arguments, {'name': 'VLC'});
     expect(reply.cachedPromptTokens, 1350);
     final body = fake.chatBodies.single;
-    expect(body['cache_prompt'], isTrue);
     expect(body['max_tokens'], 1024);
-    expect(body['chat_template_kwargs'], {'enable_thinking': false});
     expect((body['tools']! as List).single, isA<Map<String, Object?>>());
   });
 
@@ -115,8 +113,8 @@ void main() {
     final silent = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => silent.close(force: true));
     silent.listen((request) => request.drain<void>());
-    final client = LocalModelClient(
-      baseUri: Uri.parse('http://127.0.0.1:${silent.port}'),
+    final client = OpenAiBackend(
+      baseUri: Uri.parse('http://127.0.0.1:${silent.port}/v1'),
       authorization: 'Bearer x',
     );
     addTearDown(client.close);
@@ -136,8 +134,8 @@ void main() {
   test('a request without the key is refused', () async {
     final server = await start();
     addTearDown(server.stop);
-    final client = LocalModelClient(
-      baseUri: server.baseUri,
+    final client = OpenAiBackend(
+      baseUri: server.baseUri.resolve('/v1'),
       authorization: 'Bearer wrong',
     );
     addTearDown(client.close);

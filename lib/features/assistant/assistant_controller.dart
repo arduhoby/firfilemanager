@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/ai/ai_backend.dart';
 import '../../core/ai/ai_exception.dart';
 import '../../core/ai/ai_models.dart';
-import '../../core/ai/local_model_service.dart';
 import '../../core/platform/mole.dart';
 import '../../core/platform/package_manager.dart';
 import '../../core/settings/settings_provider.dart';
@@ -384,7 +384,7 @@ class AssistantController extends Notifier<AssistantState> {
   void stopAsking() {
     if (!state.busy) return;
     _question++;
-    ref.read(localModelServiceProvider).cancel();
+    ref.read(aiBackendProvider).cancel();
     _add(AssistantErrorItem(_nextId++, AiErrorCode.cancelled));
     state = state.copyWith(busy: false);
   }
@@ -520,7 +520,7 @@ class AssistantController extends Notifier<AssistantState> {
       final shownInfo = <String>{};
       for (var round = 0; ; round++) {
         final reply = await ref
-            .read(localModelServiceProvider)
+            .read(aiBackendProvider)
             .chat(messages, tools: tools);
         if (stopped()) return;
         // Without tools offered (an explanation) no call becomes a proposal.

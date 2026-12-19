@@ -1,6 +1,6 @@
 // An in-process stand-in for llama-server: a fake Process whose "server" is
 // a real HttpServer on the port the arguments name, so LlamaServer and
-// LocalModelClient are tested over real HTTP without a model.
+// OpenAiBackend are tested over real HTTP without a model.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

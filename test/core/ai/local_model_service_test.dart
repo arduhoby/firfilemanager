@@ -57,6 +57,11 @@ void main() {
 
     expect(fake.starts, hasLength(1));
     expect(fake.chatBodies, hasLength(2));
+    // The tool definitions come from the cache, and the model does not think.
+    expect(fake.chatBodies.first['cache_prompt'], isTrue);
+    expect(fake.chatBodies.first['chat_template_kwargs'], {
+      'enable_thinking': false,
+    });
     expect(pidFile.readAsStringSync(), '${fake.process!.pid}');
   });
 
