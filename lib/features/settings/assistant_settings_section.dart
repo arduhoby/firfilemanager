@@ -8,6 +8,7 @@ import '../../core/settings/settings_provider.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../assistant/model_setup_controller.dart';
 import '../assistant/model_setup_tile.dart';
+import 'ai_permissions_section.dart';
 import 'assistant_source_row.dart';
 import 'custom_services_section.dart';
 
@@ -48,6 +49,7 @@ class AssistantSettingsSection extends ConsumerWidget {
         ),
         if (settings.assistantEnabled) ...const [
           AssistantSourceRow(),
+          AiPermissionsSection(),
           CustomServicesSection(),
         ],
         // What follows is about the app's own model.

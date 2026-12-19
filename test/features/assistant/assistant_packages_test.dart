@@ -357,7 +357,11 @@ void main() {
 
       final list = items().whereType<AssistantPackageListItem>().single;
       expect(list.info.packages, hasLength(2));
-      controller.proposeInstall(list.info.manager, list.info.packages.first);
+      controller.proposeInstall(
+        list.info.manager,
+        list.info.packages.first,
+        from: list.id,
+      );
       final card = items().last as AssistantProposalItem;
       expect(
         (card.proposal as InstallPackageProposal).package.id,

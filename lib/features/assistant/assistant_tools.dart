@@ -610,6 +610,15 @@ abstract final class AssistantTools {
     ];
   }
 
+  /// For a model on the internet that may not act on this computer.
+  static const chatOnlyPrompt =
+      'Sen Fir File Manager dosya yöneticisinin asistanısın. Kullanıcıya '
+      'Türkçe, sade ve kısa cevap ver. Bu bilgisayardaki dosyaları göremezsin '
+      've işlem yapamazsın; yaptığını ya da baktığını söyleme. Bir işlem '
+      'istenirse bunun için Ayarlar → Asistan bölümünden işlem izni '
+      'verilmesi ya da araç kullanabilen bir model seçilmesi gerektiğini '
+      'söyle. Parola veya anahtar isteme.';
+
   /// The system prompt with today's date, so "yarın" and "cuma" resolve.
   static String systemPromptFor(DateTime now) {
     const days = [

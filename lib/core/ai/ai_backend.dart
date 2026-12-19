@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../settings/settings_provider.dart';
 import 'ai_models.dart';
+import 'ai_permissions.dart';
 import 'ai_service.dart';
+import 'internet_backend.dart';
 import 'lm_studio_backend.dart';
 import 'local_model_service.dart';
 import 'ollama_backend.dart';
@@ -57,6 +59,16 @@ final aiBackendProvider = Provider<AiBackend>((ref) {
         unawaited(backend.close());
       });
       return backend;
+    case AiService.ollamaCloud || AiService.internet:
+      final backend = InternetBackend(ref, choice!);
+      // Taking a permission back also stops the question on its way.
+      ref.listen(aiPermissionsProvider, (before, after) {
+        if ((after.value?.length ?? 0) < (before?.value?.length ?? 0)) {
+          backend.cancel();
+        }
+      });
+      ref.onDispose(backend.cancel);
+      return backend;
   }
 });
 
@@ -67,5 +79,7 @@ final serviceModelsProvider = FutureProvider.autoDispose
       (ref, service) => switch (service) {
         AiService.ollama => findOllamaModels(),
         AiService.lmStudio => findLmStudioModels(),
+        // These are not asked; their models are the services themselves.
+        AiService.ollamaCloud || AiService.internet => const ServiceModels([]),
       },
     );

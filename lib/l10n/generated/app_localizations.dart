@@ -1895,7 +1895,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantErrorUnreachable.
   ///
   /// In en, this message translates to:
-  /// **'The model service could not be reached. Check that Ollama or LM Studio is running and try again.'**
+  /// **'The model service could not be reached. Check that Ollama or LM Studio is running, or your connection for a service on the internet, and try again.'**
   String get assistantErrorUnreachable;
 
   /// No description provided for @assistantErrorModelRemoved.
@@ -1937,7 +1937,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantSourceCloud.
   ///
   /// In en, this message translates to:
-  /// **'runs on the internet, not supported yet'**
+  /// **'runs on the internet'**
   String get assistantSourceCloud;
 
   /// No description provided for @assistantSourceRefresh.
@@ -2018,6 +2018,138 @@ abstract class AppLocalizations {
   /// **'The service\'s usage limit was reached. Try again in {seconds} seconds.'**
   String assistantErrorRateLimitedWait(int seconds);
 
+  /// No description provided for @assistantSourceGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted service'**
+  String get assistantSourceGone;
+
+  /// No description provided for @assistantPlaceHere.
+  ///
+  /// In en, this message translates to:
+  /// **'on this computer'**
+  String get assistantPlaceHere;
+
+  /// No description provided for @assistantPlaceNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'on the local network'**
+  String get assistantPlaceNetwork;
+
+  /// No description provided for @assistantPlaceInternet.
+  ///
+  /// In en, this message translates to:
+  /// **'internet'**
+  String get assistantPlaceInternet;
+
+  /// No description provided for @assistantDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send data to {name}?'**
+  String assistantDataTitle(String name);
+
+  /// No description provided for @assistantDataSent.
+  ///
+  /// In en, this message translates to:
+  /// **'With this model, your questions, the errors you ask about and the earlier messages of this conversation go to {host}. If you also allow actions, the paths of open folders and the names of saved jobs and connections may go there too. Your connection passwords are not sent.'**
+  String assistantDataSent(String host);
+
+  /// No description provided for @assistantDataTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Free services may store what you write or use it for training. Read the service\'s terms first.'**
+  String get assistantDataTerms;
+
+  /// No description provided for @assistantDataActions.
+  ///
+  /// In en, this message translates to:
+  /// **'This does not let it act on your computer; that is asked separately when needed.'**
+  String get assistantDataActions;
+
+  /// No description provided for @assistantDataAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get assistantDataAllow;
+
+  /// No description provided for @assistantPermissionData.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: send data'**
+  String assistantPermissionData(String name);
+
+  /// No description provided for @assistantPermissionDataHint.
+  ///
+  /// In en, this message translates to:
+  /// **'While off, nothing is sent to this service.'**
+  String get assistantPermissionDataHint;
+
+  /// No description provided for @assistantPermissionActions.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: scans and actions on this computer'**
+  String assistantPermissionActions(String name);
+
+  /// No description provided for @assistantPermissionActionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'While on, it can scan and propose actions; every action still waits for your approval.'**
+  String get assistantPermissionActionsHint;
+
+  /// No description provided for @assistantActionsAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'For your question, {name} may scan this computer, look at lists and propose actions. What it finds may go to the service. Do you allow this? Every action still waits for your approval.'**
+  String assistantActionsAsk(String name);
+
+  /// No description provided for @assistantActionsOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this time'**
+  String get assistantActionsOnce;
+
+  /// No description provided for @assistantActionsAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Always for this service'**
+  String get assistantActionsAlways;
+
+  /// No description provided for @assistantActionsNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get assistantActionsNo;
+
+  /// No description provided for @assistantActionsOnceGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'You allowed {name} to scan and act for this question only.'**
+  String assistantActionsOnceGiven(String name);
+
+  /// No description provided for @assistantActionsAlwaysGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'You allowed {name} to scan and act. You can take this back under Settings → Assistant.'**
+  String assistantActionsAlwaysGiven(String name);
+
+  /// No description provided for @assistantActionsNotGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'You did not allow {name}; it only answers with text in this conversation.'**
+  String assistantActionsNotGiven(String name);
+
+  /// No description provided for @assistantErrorDataNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending data to this service is not allowed. You can allow it under Settings → Assistant.'**
+  String get assistantErrorDataNotAllowed;
+
+  /// No description provided for @assistantErrorActionsNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'This service may not scan or act on this computer; nothing was done.'**
+  String get assistantErrorActionsNotAllowed;
+
   /// No description provided for @assistantServicesTitle.
   ///
   /// In en, this message translates to:
@@ -2027,7 +2159,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantServicesHint.
   ///
   /// In en, this message translates to:
-  /// **'Enter the address and key and try the connection. The assistant cannot use these yet; a permission to send data to the internet comes first.'**
+  /// **'Enter the address and key and try the connection. Then choose it in the list above.'**
   String get assistantServicesHint;
 
   /// No description provided for @assistantServiceAdd.
@@ -2249,7 +2381,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantSettingsEnableHint.
   ///
   /// In en, this message translates to:
-  /// **'The model runs on this computer while the app is open; file names are not sent anywhere.'**
+  /// **'A model on this computer sends nothing anywhere. A service on the internet needs your permission first.'**
   String get assistantSettingsEnableHint;
 
   /// No description provided for @assistantSettingsModel.

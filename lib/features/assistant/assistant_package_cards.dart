@@ -90,7 +90,11 @@ class AssistantPackageListCard extends ConsumerWidget {
                         key: ValueKey('package-install-${package.id}'),
                         onPressed: () => ref
                             .read(assistantControllerProvider.notifier)
-                            .proposeInstall(info.manager, package),
+                            .proposeInstall(
+                              info.manager,
+                              package,
+                              from: item.id,
+                            ),
                         child: Text(l10n.assistantPackageInstall),
                       ),
                   ],

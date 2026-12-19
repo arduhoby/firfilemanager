@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/ai/ai_backend.dart';
 import '../../core/ai/ai_exception.dart';
 import '../../core/ai/ai_models.dart';
+import '../../core/ai/ai_permissions.dart';
+import '../../core/ai/internet_backend.dart';
 import '../../core/platform/mole.dart';
 import '../../core/platform/package_manager.dart';
 import '../../core/settings/settings_provider.dart';
@@ -98,6 +100,19 @@ class AssistantErrorItem extends AssistantItem {
   const AssistantErrorItem(super.id, this.code);
 
   final AiErrorCode code;
+}
+
+enum PermissionAnswer { once, always, no }
+
+/// Asks whether a model on the internet may act on this computer, before
+/// the question that needs it is sent.
+class AssistantPermissionItem extends AssistantItem {
+  const AssistantPermissionItem(super.id, this.source, {this.answer});
+
+  final InternetSource source;
+
+  /// Null while it waits.
+  final PermissionAnswer? answer;
 }
 
 enum ProposalStatus { pending, running, done, failed, declined }
@@ -354,9 +369,20 @@ String plainModelText(String text) => text
     )
     .trim();
 
-/// The assistant conversation: questions go to the local model, tool calls
+/// A question that waits for the user's answer on a permission card.
+typedef _Waiting = ({
+  int card,
+  InternetSource source,
+  List<AiMessage> history,
+  String question,
+  String system,
+  List<AiToolSpec> tools,
+});
+
+/// The assistant conversation: questions go to the chosen model, tool calls
 /// become proposals, and approved proposals run through the operation
-/// engine. Nothing runs without the user's approval.
+/// engine. Nothing runs without the user's approval, and a model on the
+/// internet needs a permission before it can propose or look up anything.
 class AssistantController extends Notifier<AssistantState> {
   var _nextId = 0;
 
@@ -364,7 +390,40 @@ class AssistantController extends Notifier<AssistantState> {
   static const historyTurns = 6;
 
   @override
-  AssistantState build() => const AssistantState();
+  AssistantState build() {
+    // A scan of a service that lost its permission stops.
+    // Weak: without a model on the internet nothing reads the permissions.
+    ref.listen(aiPermissionsProvider, weak: true, (_, _) {
+      for (final MapEntry(key: id, value: token) in _tasks.entries) {
+        if (!_mayRun(id)) token.cancel();
+      }
+    });
+    return const AssistantState();
+  }
+
+  _Waiting? _waiting;
+
+  /// The services the user said no to, until the conversation is cleared.
+  final Set<String> _chatOnly = {};
+
+  /// Why an item of a model on the internet may run; an item of a model on
+  /// this computer has no entry.
+  final Map<int, ActionGrant> _grants = {};
+
+  bool _mayRun(int id) {
+    final grant = _grants[id];
+    return grant == null ||
+        ref.read(aiPermissionsProvider.notifier).allows(grant);
+  }
+
+  /// Whether card [id] may still run. A card whose service lost its
+  /// permission is closed and the reason shown.
+  bool checkPermission(int id) {
+    if (_mayRun(id)) return true;
+    decline(id);
+    _add(AssistantErrorItem(_nextId++, AiErrorCode.actionsNotAllowed));
+    return false;
+  }
 
   void toggle() => state = state.copyWith(open: !state.open);
 
@@ -373,6 +432,9 @@ class AssistantController extends Notifier<AssistantState> {
   void clear() {
     stopAsking();
     stopAllTasks();
+    _waiting = null;
+    _chatOnly.clear();
+    _grants.clear();
     state = state.copyWith(items: const []);
   }
 
@@ -503,14 +565,133 @@ class AssistantController extends Notifier<AssistantState> {
     required List<AiToolSpec> tools,
     AssistantUserKind kind = AssistantUserKind.question,
   }) async {
+    // A new question instead of an answer on the card.
+    if (_waiting case final waiting?) _closeCard(waiting, PermissionAnswer.no);
     final history = _history();
     _add(AssistantUserItem(_nextId++, shown, kind: kind));
+    await _run(
+      history: history,
+      question: question,
+      system: system,
+      tools: tools,
+    );
+  }
+
+  void _closeCard(_Waiting waiting, PermissionAnswer answer) {
+    _waiting = null;
+    _replace(
+      AssistantPermissionItem(waiting.card, waiting.source, answer: answer),
+    );
+  }
+
+  /// The user answered permission card [id]; the question goes on.
+  Future<void> answerPermission(int id, PermissionAnswer answer) async {
+    final waiting = _waiting;
+    if (waiting == null || waiting.card != id || state.busy) return;
+    _closeCard(waiting, answer);
+    final permissions = ref.read(aiPermissionsProvider.notifier);
+    final scope = waiting.source.scope;
+    ActionGrant? once;
+    switch (answer) {
+      case PermissionAnswer.once:
+        once = permissions.allowOnce(scope);
+      case PermissionAnswer.always:
+        await permissions.setActions(scope, allowed: true);
+      case PermissionAnswer.no:
+        _chatOnly.add(scope);
+    }
+    await _run(
+      history: waiting.history,
+      question: waiting.question,
+      system: waiting.system,
+      tools: waiting.tools,
+      once: once,
+    );
+  }
+
+  /// What the chosen model on the internet may do for a question; null for
+  /// a model on this computer.
+  Future<({InternetSource source, ActionGrant? grant, bool ask})?> _access({
+    required bool needsTools,
+    ActionGrant? once,
+  }) async {
+    final choice = ref.read(settingsProvider).aiModel;
+    if (choice == null || !choice.runsOnInternet) return null;
+    await ref.read(aiPermissionsProvider.future);
+    final source = await ref.read(internetSourceProvider.future);
+    if (ref.read(settingsProvider).aiModel != choice) {
+      throw const AiException(AiErrorCode.cancelled, 'the model was changed');
+    }
+    if (source == null) {
+      throw const AiException(
+        AiErrorCode.modelRemoved,
+        'the service was deleted',
+      );
+    }
+    final permissions = ref.read(aiPermissionsProvider.notifier);
+    if (!permissions.allowsData(source.scope)) {
+      throw const AiException(
+        AiErrorCode.dataNotAllowed,
+        'sending data to this service is not allowed',
+      );
+    }
+    if (!needsTools || !source.canUseTools) {
+      return (source: source, grant: null, ask: false);
+    }
+    final grant = once != null && once.scope == source.scope
+        ? once
+        : ActionGrant(source.scope);
+    if (permissions.allows(grant)) {
+      return (source: source, grant: grant, ask: false);
+    }
+    return (
+      source: source,
+      grant: null,
+      ask: !_chatOnly.contains(source.scope),
+    );
+  }
+
+  Future<void> _run({
+    required List<AiMessage> history,
+    required String question,
+    required String system,
+    required List<AiToolSpec> tools,
+    ActionGrant? once,
+  }) async {
     state = state.copyWith(busy: true);
     final asked = ++_question;
     bool stopped() => asked != _question;
     try {
+      final access = await _access(needsTools: tools.isNotEmpty, once: once);
+      if (stopped()) return;
+      if (access != null && access.ask) {
+        final card = _nextId++;
+        _waiting = (
+          card: card,
+          source: access.source,
+          history: history,
+          question: question,
+          system: system,
+          tools: tools,
+        );
+        _add(AssistantPermissionItem(card, access.source));
+        return;
+      }
+      // The model asked now gets the whole answer; another one chosen
+      // meanwhile must not get this one's permission.
+      final backend = ref.read(aiBackendProvider);
+      final grant = access?.grant;
+      bool allowed() =>
+          access == null ||
+          (grant != null &&
+              ref.read(aiPermissionsProvider.notifier).allows(grant));
+      final offered = allowed() ? tools : const <AiToolSpec>[];
       final messages = [
-        AiMessage.system(system),
+        AiMessage.system(
+          tools.isNotEmpty && offered.isEmpty
+              ? AssistantTools.chatOnlyPrompt
+              : system,
+        ),
         ...history,
         AiMessage.user(question),
       ];
@@ -519,20 +700,28 @@ class AssistantController extends Notifier<AssistantState> {
       );
       final shownInfo = <String>{};
       for (var round = 0; ; round++) {
-        final reply = await ref
-            .read(aiBackendProvider)
-            .chat(messages, tools: tools);
+        final reply = await backend.chat(messages, tools: offered);
         if (stopped()) return;
+        // Planning a call already looks around on this computer.
+        if (reply.toolCalls.isNotEmpty && !allowed()) {
+          _add(AssistantErrorItem(_nextId++, AiErrorCode.actionsNotAllowed));
+          break;
+        }
         // Without tools offered (an explanation) no call becomes a proposal.
         final calls = tools.isEmpty ? const <AiToolCall>[] : reply.toolCalls;
         final plans = [for (final call in calls) await planner.plan(call)];
         if (stopped()) return;
+        if (plans.isNotEmpty && !allowed()) {
+          _add(AssistantErrorItem(_nextId++, AiErrorCode.actionsNotAllowed));
+          break;
+        }
         for (final (index, plan) in plans.indexed) {
           // A list the model asks for again is already on screen.
           if (plan is AssistantInfo && !shownInfo.add(calls[index].name)) {
             continue;
           }
           _showPlan(plan);
+          if (grant != null) _grants[state.items.last.id] = grant;
         }
         // A model that only looked something up (often before doing what
         // was asked) gets the answer and one more turn.
@@ -607,6 +796,7 @@ class AssistantController extends Notifier<AssistantState> {
     // A connection draft is approved in the connection form, where the
     // user also types the password; see [connectionFormClosed].
     if (item.proposal is ConnectionDraftProposal) return;
+    if (!checkPermission(id)) return;
     _replace(item.copyWith(status: ProposalStatus.running));
     switch (item.proposal) {
       case final FileOperationProposal proposal:
@@ -717,8 +907,13 @@ class AssistantController extends Notifier<AssistantState> {
     }
   }
 
-  /// Offers to install [package], chosen from a search result.
-  void proposeInstall(PackageManager manager, PackageInfo package) {
+  /// Offers to install [package], chosen from the search result [from].
+  void proposeInstall(
+    PackageManager manager,
+    PackageInfo package, {
+    required int from,
+  }) {
+    if (!checkPermission(from)) return;
     if (package.installed) {
       _add(
         AssistantRefusalItem(
@@ -737,6 +932,7 @@ class AssistantController extends Notifier<AssistantState> {
         InstallPackageProposal(manager, package),
       ),
     );
+    _keepGrant(from);
   }
 
   /// The connection form opened from proposal [id] was closed; [saved] is
@@ -903,6 +1099,7 @@ class AssistantController extends Notifier<AssistantState> {
             CleanProposal(item.task.mole, preview),
           ),
         );
+        _keepGrant(item.id);
       }
     } on MoleException catch (error) {
       if (cancel.isCancelled) {
@@ -934,6 +1131,11 @@ class AssistantController extends Notifier<AssistantState> {
     // The caller adds the item first; the run then updates it in place.
     scheduleMicrotask(() => unawaited(_runTask(item)));
     return item;
+  }
+
+  /// The card just added came from item [from] and needs its permission.
+  void _keepGrant(int from) {
+    if (_grants[from] case final grant?) _grants[state.items.last.id] = grant;
   }
 
   AssistantProposalItem? _proposal(int id) {

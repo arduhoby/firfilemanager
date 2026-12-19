@@ -28,6 +28,12 @@ enum AiErrorCode {
   /// Too many questions, or tokens, for now.
   rateLimited,
 
+  /// The user has not allowed sending data to this service.
+  dataNotAllowed,
+
+  /// The user has not allowed this service to act on this computer.
+  actionsNotAllowed,
+
   /// The model declined to answer.
   refused,
 

@@ -8,9 +8,8 @@ import '../../core/ai/custom_service_store.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'custom_service_dialog.dart';
 
-/// The services the user added by address. They can be set up and tried
-/// here; the assistant cannot use one before the permission for models on
-/// the internet exists.
+/// The services the user added by address, to set up and try. One is chosen
+/// for the assistant in the list of models.
 class CustomServicesSection extends ConsumerWidget {
   const CustomServicesSection({super.key});
 

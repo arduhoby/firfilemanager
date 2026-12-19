@@ -1026,7 +1026,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantErrorUnreachable =>
-      'Model servisine ulaşılamadı. Ollama ya da LM Studio açık mı bak ve yeniden dene.';
+      'Model servisine ulaşılamadı. Ollama ya da LM Studio açık mı, internetteki bir hizmetse bağlantın var mı bak ve yeniden dene.';
 
   @override
   String get assistantErrorModelRemoved =>
@@ -1050,7 +1050,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get assistantSourceNoTools => 'araç kullanamıyor';
 
   @override
-  String get assistantSourceCloud => 'internette çalışır, henüz desteklenmiyor';
+  String get assistantSourceCloud => 'internette çalışır';
 
   @override
   String get assistantSourceRefresh => 'Listeyi yenile';
@@ -1115,11 +1115,99 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get assistantSourceGone => 'Silinmiş hizmet';
+
+  @override
+  String get assistantPlaceHere => 'bu bilgisayarda';
+
+  @override
+  String get assistantPlaceNetwork => 'yerel ağda';
+
+  @override
+  String get assistantPlaceInternet => 'internet';
+
+  @override
+  String assistantDataTitle(String name) {
+    return '$name hizmetine veri gönderilsin mi?';
+  }
+
+  @override
+  String assistantDataSent(String host) {
+    return 'Bu modeli kullanırsan soruların, açıklamasını istediğin hatalar ve bu sohbetteki önceki mesajlar $host adresine gider. İşlem izni de verirsen açık klasörlerin yolları ile kayıtlı iş ve bağlantı adları da gidebilir. Bağlantı parolaların gönderilmez.';
+  }
+
+  @override
+  String get assistantDataTerms =>
+      'Ücretsiz hizmetler yazdıklarını saklayabilir ya da model eğitiminde kullanabilir. Göndermeden önce hizmetin koşullarına bak.';
+
+  @override
+  String get assistantDataActions =>
+      'Bu izin bilgisayarında işlem yapmasına yetmez; gerektiğinde o ayrıca sorulur.';
+
+  @override
+  String get assistantDataAllow => 'İzin ver';
+
+  @override
+  String assistantPermissionData(String name) {
+    return '$name: veri gönderme';
+  }
+
+  @override
+  String get assistantPermissionDataHint =>
+      'Kapalıyken bu hizmete hiçbir şey gönderilmez.';
+
+  @override
+  String assistantPermissionActions(String name) {
+    return '$name: bu bilgisayarda tarama ve işlem';
+  }
+
+  @override
+  String get assistantPermissionActionsHint =>
+      'Açıkken tarama ve işlem önerebilir; her işlem yine senin onayını bekler.';
+
+  @override
+  String assistantActionsAsk(String name) {
+    return 'Soruna göre $name bu bilgisayarda tarama yapabilir, listelere bakabilir ve işlem önerebilir. Bulduğu bilgiler hizmete gidebilir. İzin veriyor musun? Her işlem yine ayrıca onayını bekler.';
+  }
+
+  @override
+  String get assistantActionsOnce => 'Yalnızca bu kez';
+
+  @override
+  String get assistantActionsAlways => 'Bu hizmet için hep';
+
+  @override
+  String get assistantActionsNo => 'Hayır';
+
+  @override
+  String assistantActionsOnceGiven(String name) {
+    return '$name için yalnızca bu soruda tarama ve işlem izni verdin.';
+  }
+
+  @override
+  String assistantActionsAlwaysGiven(String name) {
+    return '$name için tarama ve işlem izni verdin. Ayarlar → Asistan bölümünden geri alabilirsin.';
+  }
+
+  @override
+  String assistantActionsNotGiven(String name) {
+    return '$name için izin vermedin; bu sohbette yalnızca yazıyla cevap verir.';
+  }
+
+  @override
+  String get assistantErrorDataNotAllowed =>
+      'Bu hizmete veri gönderme izni yok. Ayarlar → Asistan bölümünden izin verebilirsin.';
+
+  @override
+  String get assistantErrorActionsNotAllowed =>
+      'Bu hizmetin bu bilgisayarda tarama ve işlem izni yok; hiçbir şey yapılmadı.';
+
+  @override
   String get assistantServicesTitle => 'Claude ve OpenAI uyumlu hizmetler';
 
   @override
   String get assistantServicesHint =>
-      'Adresini ve anahtarını gir, çalıştığını dene. Asistan bunları henüz kullanamaz; önce internete veri gönderme izni eklenecek.';
+      'Adresini ve anahtarını gir, çalıştığını dene. Sonra yukarıdaki listeden seç.';
 
   @override
   String get assistantServiceAdd => 'Hizmet ekle';
@@ -1252,7 +1340,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantSettingsEnableHint =>
-      'Model uygulama açıkken bu bilgisayarda çalışır; dosya adları hiçbir yere gönderilmez.';
+      'Bu bilgisayardaki bir model hiçbir şeyi dışarı göndermez. İnternetteki bir hizmet için önce izin istenir.';
 
   @override
   String get assistantSettingsModel => 'Model dosyası';

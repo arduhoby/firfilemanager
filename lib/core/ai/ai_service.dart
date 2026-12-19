@@ -1,9 +1,18 @@
 import 'package:flutter/foundation.dart';
 
-/// The programs on this computer whose models can answer.
+/// Where a chosen model runs.
 enum AiService {
   ollama('Ollama'),
-  lmStudio('LM Studio');
+  lmStudio('LM Studio'),
+
+  /// Ollama on this computer passes the question on to the internet.
+  ollamaCloud('Ollama'),
+
+  /// A service the user added; the choice names its id.
+  internet('');
+
+  /// The programs on this computer that are asked for their models.
+  static const programs = [ollama, lmStudio];
 
   const AiService(this.label);
 
@@ -18,6 +27,11 @@ class AiModelChoice {
 
   final AiService service;
   final String model;
+
+  bool get runsOnInternet => switch (service) {
+    AiService.ollama || AiService.lmStudio => false,
+    AiService.ollamaCloud || AiService.internet => true,
+  };
 
   /// For the settings; [parse] reads it back.
   String encode() => '${service.name}:$model';

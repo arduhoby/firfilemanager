@@ -1027,7 +1027,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantErrorUnreachable =>
-      'The model service could not be reached. Check that Ollama or LM Studio is running and try again.';
+      'The model service could not be reached. Check that Ollama or LM Studio is running, or your connection for a service on the internet, and try again.';
 
   @override
   String get assistantErrorModelRemoved =>
@@ -1051,7 +1051,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantSourceNoTools => 'cannot use tools';
 
   @override
-  String get assistantSourceCloud => 'runs on the internet, not supported yet';
+  String get assistantSourceCloud => 'runs on the internet';
 
   @override
   String get assistantSourceRefresh => 'Refresh the list';
@@ -1118,11 +1118,99 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get assistantSourceGone => 'Deleted service';
+
+  @override
+  String get assistantPlaceHere => 'on this computer';
+
+  @override
+  String get assistantPlaceNetwork => 'on the local network';
+
+  @override
+  String get assistantPlaceInternet => 'internet';
+
+  @override
+  String assistantDataTitle(String name) {
+    return 'Send data to $name?';
+  }
+
+  @override
+  String assistantDataSent(String host) {
+    return 'With this model, your questions, the errors you ask about and the earlier messages of this conversation go to $host. If you also allow actions, the paths of open folders and the names of saved jobs and connections may go there too. Your connection passwords are not sent.';
+  }
+
+  @override
+  String get assistantDataTerms =>
+      'Free services may store what you write or use it for training. Read the service\'s terms first.';
+
+  @override
+  String get assistantDataActions =>
+      'This does not let it act on your computer; that is asked separately when needed.';
+
+  @override
+  String get assistantDataAllow => 'Allow';
+
+  @override
+  String assistantPermissionData(String name) {
+    return '$name: send data';
+  }
+
+  @override
+  String get assistantPermissionDataHint =>
+      'While off, nothing is sent to this service.';
+
+  @override
+  String assistantPermissionActions(String name) {
+    return '$name: scans and actions on this computer';
+  }
+
+  @override
+  String get assistantPermissionActionsHint =>
+      'While on, it can scan and propose actions; every action still waits for your approval.';
+
+  @override
+  String assistantActionsAsk(String name) {
+    return 'For your question, $name may scan this computer, look at lists and propose actions. What it finds may go to the service. Do you allow this? Every action still waits for your approval.';
+  }
+
+  @override
+  String get assistantActionsOnce => 'Only this time';
+
+  @override
+  String get assistantActionsAlways => 'Always for this service';
+
+  @override
+  String get assistantActionsNo => 'No';
+
+  @override
+  String assistantActionsOnceGiven(String name) {
+    return 'You allowed $name to scan and act for this question only.';
+  }
+
+  @override
+  String assistantActionsAlwaysGiven(String name) {
+    return 'You allowed $name to scan and act. You can take this back under Settings → Assistant.';
+  }
+
+  @override
+  String assistantActionsNotGiven(String name) {
+    return 'You did not allow $name; it only answers with text in this conversation.';
+  }
+
+  @override
+  String get assistantErrorDataNotAllowed =>
+      'Sending data to this service is not allowed. You can allow it under Settings → Assistant.';
+
+  @override
+  String get assistantErrorActionsNotAllowed =>
+      'This service may not scan or act on this computer; nothing was done.';
+
+  @override
   String get assistantServicesTitle => 'Claude and OpenAI-compatible services';
 
   @override
   String get assistantServicesHint =>
-      'Enter the address and key and try the connection. The assistant cannot use these yet; a permission to send data to the internet comes first.';
+      'Enter the address and key and try the connection. Then choose it in the list above.';
 
   @override
   String get assistantServiceAdd => 'Add a service';
@@ -1259,7 +1347,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantSettingsEnableHint =>
-      'The model runs on this computer while the app is open; file names are not sent anywhere.';
+      'A model on this computer sends nothing anywhere. A service on the internet needs your permission first.';
 
   @override
   String get assistantSettingsModel => 'Model file';

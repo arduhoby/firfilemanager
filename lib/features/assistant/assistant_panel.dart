@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ai/ai_exception.dart';
+import '../../core/ai/custom_service.dart';
+import '../../core/ai/internet_backend.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/storage_provider.dart';
@@ -63,6 +65,7 @@ class AssistantSidePanel extends ConsumerWidget {
                   child: Column(
                     children: [
                       _Header(),
+                      _SourceLine(),
                       _ModelNotice(),
                       Divider(height: 1),
                       Expanded(child: _Conversation()),
@@ -113,6 +116,111 @@ class _Header extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Which model answers and where the questions go.
+class _SourceLine extends ConsumerWidget {
+  const _SourceLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = gen.AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final choice = ref.watch(settingsProvider.select((s) => s.aiModel));
+    final source = ref.watch(internetSourceProvider).value;
+    final address = source?.address;
+    final String text;
+    if (choice == null) {
+      text = '${l10n.assistantSourceOwn} · ${l10n.assistantPlaceHere}';
+    } else if (!choice.runsOnInternet) {
+      text =
+          '${choice.model} · ${choice.service.label} · '
+          '${l10n.assistantPlaceHere}';
+    } else if (source == null) {
+      text = l10n.assistantSourceGone;
+    } else {
+      final place = address != null && isOnThisComputer(address)
+          ? l10n.assistantPlaceHere
+          : address != null && isOnLocalNetwork(address)
+          ? l10n.assistantPlaceNetwork
+          : l10n.assistantPlaceInternet;
+      text = '${source.name} · $place · ${source.model}';
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          text,
+          key: const ValueKey('assistant-source-line'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks whether a model on the internet may act on this computer.
+class _PermissionCard extends ConsumerWidget {
+  const _PermissionCard({required this.item});
+
+  final AssistantPermissionItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = gen.AppLocalizations.of(context)!;
+    final name = item.source.name;
+    if (item.answer case final answer?) {
+      return _Notice(
+        icon: Icons.privacy_tip_outlined,
+        text: switch (answer) {
+          PermissionAnswer.once => l10n.assistantActionsOnceGiven(name),
+          PermissionAnswer.always => l10n.assistantActionsAlwaysGiven(name),
+          PermissionAnswer.no => l10n.assistantActionsNotGiven(name),
+        },
+      );
+    }
+    void reply(PermissionAnswer answer) => unawaited(
+      ref
+          .read(assistantControllerProvider.notifier)
+          .answerPermission(item.id, answer),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Notice(
+          icon: Icons.privacy_tip_outlined,
+          text: l10n.assistantActionsAsk(name),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 4,
+          children: [
+            TextButton(
+              key: const ValueKey('assistant-actions-no'),
+              onPressed: () => reply(PermissionAnswer.no),
+              child: Text(l10n.assistantActionsNo),
+            ),
+            TextButton(
+              key: const ValueKey('assistant-actions-always'),
+              onPressed: () => reply(PermissionAnswer.always),
+              child: Text(l10n.assistantActionsAlways),
+            ),
+            FilledButton(
+              key: const ValueKey('assistant-actions-once'),
+              onPressed: () => reply(PermissionAnswer.once),
+              child: Text(l10n.assistantActionsOnce),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -194,6 +302,7 @@ class _Conversation extends ConsumerWidget {
               text: errorText(l10n, code),
               error: true,
             ),
+            AssistantPermissionItem() => _PermissionCard(item: item),
             AssistantProposalItem() => _ProposalCard(item: item),
             AssistantJobListItem(:final jobs) => AssistantJobListCard(
               jobs: jobs,
@@ -357,6 +466,8 @@ String errorText(gen.AppLocalizations l10n, AiErrorCode code) => switch (code) {
   AiErrorCode.timeout => l10n.assistantErrorTimeout,
   AiErrorCode.serverError => l10n.assistantErrorServer,
   AiErrorCode.unreachable => l10n.assistantErrorUnreachable,
+  AiErrorCode.dataNotAllowed => l10n.assistantErrorDataNotAllowed,
+  AiErrorCode.actionsNotAllowed => l10n.assistantErrorActionsNotAllowed,
   AiErrorCode.keyRejected => l10n.assistantErrorKeyRejected,
   AiErrorCode.outOfCredit => l10n.assistantErrorOutOfCredit,
   AiErrorCode.rateLimited => l10n.assistantErrorRateLimited,
@@ -791,6 +902,7 @@ class _ProposalCard extends ConsumerWidget {
                     FilledButton(
                       key: const ValueKey('assistant-open-form'),
                       onPressed: () async {
+                        if (!controller.checkPermission(item.id)) return;
                         final saved = await openConnectionForm(context, draft);
                         controller.connectionFormClosed(
                           item.id,

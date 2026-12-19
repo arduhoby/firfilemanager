@@ -5,11 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ai/ai_backend.dart';
 import '../../core/ai/ai_service.dart';
+import '../../core/ai/custom_service.dart';
+import '../../core/ai/custom_service_store.dart';
+import '../../core/ai/internet_backend.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../l10n/generated/app_localizations.dart';
+import 'ai_permission_dialog.dart';
 
-/// Which model answers: the app's own, or one a program on this computer
-/// has.
+/// Which model answers: the app's own, one a program on this computer has,
+/// or a service the user added. One on the internet is only chosen after the
+/// user allowed sending data to it.
 class AssistantSourceRow extends ConsumerWidget {
   const AssistantSourceRow({super.key});
 
@@ -18,14 +23,18 @@ class AssistantSourceRow extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final chosen = ref.watch(settingsProvider.select((s) => s.aiModel));
     final found = {
-      for (final service in AiService.values)
+      for (final service in AiService.programs)
         service: ref.watch(serviceModelsProvider(service)),
     };
     final models = {
       for (final MapEntry(key: service, value: answer) in found.entries)
         for (final model in answer.value?.models ?? const <ServiceModel>[])
-          AiModelChoice(service, model.name): model,
+          AiModelChoice(
+            model.runsInCloud ? AiService.ollamaCloud : service,
+            model.name,
+          ): model,
     };
+    final services = ref.watch(customServicesProvider).value;
     final looking = found.values.any((answer) => answer.isLoading);
     return ListTile(
       key: const ValueKey('assistant-source'),
@@ -45,20 +54,35 @@ class AssistantSourceRow extends ConsumerWidget {
               for (final MapEntry(key: choice, value: model) in models.entries)
                 DropdownMenuItem(
                   value: choice,
-                  // A model on the internet needs a permission of its own.
-                  enabled: model.canUseTools && !model.runsInCloud,
+                  enabled: model.canUseTools,
                   child: _ModelName(choice.service, model),
                 ),
+              for (final service in services ?? const <CustomService>[])
+                DropdownMenuItem(
+                  value: AiModelChoice(AiService.internet, service.id),
+                  child: Text(
+                    '${service.name} · ${service.model}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               // The chosen model stays visible while its program is closed.
-              if (chosen != null && !models.containsKey(chosen))
+              if (chosen != null &&
+                  !models.containsKey(chosen) &&
+                  !(services ?? const <CustomService>[]).any(
+                    (s) => _isChosen(s, chosen),
+                  ))
                 DropdownMenuItem(
                   value: chosen,
-                  child: Text('${chosen.model} · ${chosen.service.label}'),
+                  child: Text(
+                    chosen.service != AiService.internet
+                        ? '${chosen.model} · ${chosen.service.label}'
+                        : services == null
+                        ? '…'
+                        : l10n.assistantSourceGone,
+                  ),
                 ),
             ],
-            onChanged: (choice) => unawaited(
-              ref.read(settingsProvider.notifier).setAiModel(choice),
-            ),
+            onChanged: (choice) => unawaited(_choose(context, ref, choice)),
           ),
           for (final MapEntry(key: service, value: answer) in found.entries)
             Text(
@@ -76,6 +100,33 @@ class AssistantSourceRow extends ConsumerWidget {
       ),
     );
   }
+}
+
+bool _isChosen(CustomService service, AiModelChoice choice) =>
+    choice.service == AiService.internet && choice.model == service.id;
+
+Future<void> _choose(
+  BuildContext context,
+  WidgetRef ref,
+  AiModelChoice? choice,
+) async {
+  final settings = ref.read(settingsProvider.notifier);
+  if (choice != null && choice.runsOnInternet) {
+    final InternetSource source;
+    if (choice.service == AiService.ollamaCloud) {
+      source = InternetSource.ollamaCloud(choice.model);
+    } else {
+      final service = ref
+          .read(customServicesProvider)
+          .value
+          ?.where((s) => _isChosen(s, choice))
+          .firstOrNull;
+      if (service == null) return;
+      source = InternetSource.service(service);
+    }
+    if (!await askDataPermission(context, ref, source)) return;
+  }
+  await settings.setAiModel(choice);
 }
 
 String _status(AppLocalizations l10n, AiService service, ServiceModels? found) {
@@ -100,16 +151,16 @@ class _ModelName extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final reason = model.runsInCloud
+    final reason = !model.canUseTools
+        ? l10n.assistantSourceNoTools
+        : model.runsInCloud
         ? l10n.assistantSourceCloud
-        : model.canUseTools
-        ? null
-        : l10n.assistantSourceNoTools;
+        : null;
     final name = '${model.label} · ${service.label}';
     return Text(
       reason == null ? name : '$name ($reason)',
       overflow: TextOverflow.ellipsis,
-      style: reason == null
+      style: model.canUseTools
           ? null
           : TextStyle(color: Theme.of(context).disabledColor),
     );

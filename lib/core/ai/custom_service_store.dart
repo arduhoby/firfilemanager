@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/app_database.dart';
 import '../security/credential_key_store.dart';
+import 'ai_permissions.dart';
 import 'custom_service.dart';
+import 'internet_backend.dart';
 
 const _servicesKey = 'settings_ai_services';
 
@@ -42,6 +44,10 @@ class CustomServices extends AsyncNotifier<List<CustomService>> {
     final index = services.indexWhere((s) => s.id == service.id);
     final moved =
         index >= 0 && services[index].address.origin != service.address.origin;
+    // A permission was for the old address.
+    if (index >= 0 && services[index].address != service.address) {
+      await _forgetPermission(services[index]);
+    }
     var saved = true;
     if (key != null && key.isNotEmpty) {
       saved = await _writeKey(service, key);
@@ -54,9 +60,15 @@ class CustomServices extends AsyncNotifier<List<CustomService>> {
   }
 
   Future<void> remove(String id) async {
+    for (final service in await future) {
+      if (service.id == id) await _forgetPermission(service);
+    }
     await _deleteKey(id);
     await _write([...(await future).where((s) => s.id != id)]);
   }
+
+  Future<void> _forgetPermission(CustomService service) =>
+      ref.read(aiPermissionsProvider.notifier).forget(permissionScope(service));
 
   /// The key of [service]; null when it has none, or when the key was given
   /// for another server.

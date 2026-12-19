@@ -1,5 +1,7 @@
 import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_service.dart';
+import 'package:fir_file_manager/core/ai/custom_service.dart';
+import 'package:fir_file_manager/core/ai/custom_service_store.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:fir_file_manager/features/settings/assistant_source_row.dart';
 import 'package:fir_file_manager/l10n/generated/app_localizations.dart';
@@ -19,6 +21,11 @@ class _Settings extends Settings {
       state = state.copyWith(aiModel: choice, clearAiModel: choice == null);
 }
 
+class _NoServices extends CustomServices {
+  @override
+  Future<List<CustomService>> build() async => const [];
+}
+
 void main() {
   Future<ProviderContainer> show(
     WidgetTester tester, {
@@ -28,6 +35,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         settingsProvider.overrideWith(() => _Settings(chosen)),
+        customServicesProvider.overrideWith(_NoServices.new),
         serviceModelsProvider.overrideWith(
           (ref, service) async => find(service),
         ),
@@ -49,7 +57,7 @@ void main() {
     return container;
   }
 
-  testWidgets('a local model with tools can be chosen, others cannot', (
+  testWidgets('a model with tools can be chosen, others cannot', (
     tester,
   ) async {
     final container = await show(
@@ -57,23 +65,20 @@ void main() {
       find: (service) => switch (service) {
         AiService.ollama => const ServiceModels([
           ServiceModel(name: 'gemma:2b', canUseTools: false),
-          ServiceModel(name: 'big:cloud', runsInCloud: true),
           ServiceModel(name: 'qwen3.5:4b'),
         ]),
         AiService.lmStudio => const ServiceModels([
           ServiceModel(name: 'qwen/qwen3.5-4b', label: 'Qwen3.5 4B'),
         ]),
+        _ => throw StateError('$service is not a program to look for'),
       },
     );
-    expect(find.text('Ollama: 3 model bulundu.'), findsOneWidget);
+    expect(find.text('Ollama: 2 model bulundu.'), findsOneWidget);
     AiModelChoice? model() => container.read(settingsProvider).aiModel;
 
     await tester.tap(find.byKey(const ValueKey('assistant-source-model')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('gemma:2b · Ollama (araç kullanamıyor)').last);
-    await tester.pumpAndSettle();
-    expect(model(), isNull);
-    await tester.tap(find.textContaining('big:cloud').last);
     await tester.pumpAndSettle();
     expect(model(), isNull);
 

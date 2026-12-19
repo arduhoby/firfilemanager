@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
+import 'package:fir_file_manager/core/ai/ai_permissions.dart';
+import 'package:fir_file_manager/core/ai/ai_service.dart';
+import 'package:fir_file_manager/core/ai/internet_backend.dart';
 import 'package:fir_file_manager/core/ai/llama_server.dart';
 import 'package:fir_file_manager/core/ai/local_model_service.dart';
 import 'package:fir_file_manager/core/platform/mole.dart';
@@ -31,6 +35,27 @@ class _AssistantOn extends Settings {
     assistantEnabled: true,
     locale: Locale('tr'),
   );
+}
+
+class _CloudModel extends Settings {
+  @override
+  SettingsState build() => const SettingsState(
+    loaded: true,
+    verifyCopies: false,
+    assistantEnabled: true,
+    locale: Locale('tr'),
+    aiModel: AiModelChoice(AiService.ollamaCloud, 'big:cloud'),
+  );
+}
+
+/// Questions may be sent; actions are not allowed yet.
+class _DataOnly extends AiPermissions {
+  @override
+  Future<Map<String, AiPermission>> build() async => {
+    const InternetSource.ollamaCloud('').scope: const AiPermission(
+      label: 'Ollama',
+    ),
+  };
 }
 
 class _ScriptedModel extends LocalModelService {
@@ -190,12 +215,21 @@ void main() {
   tearDown(() => home.deleteSync(recursive: true));
 
   /// The panel inside shortcuts like the shell's, which count what fires.
-  Future<List<String>> pumpPanel(WidgetTester tester) async {
+  Future<List<String>> pumpPanel(
+    WidgetTester tester, {
+    bool cloud = false,
+  }) async {
     final fired = <String>[];
     final local = LocalProvider(homePathOverride: home.path);
     final container = ProviderContainer(
       overrides: [
-        settingsProvider.overrideWith(_AssistantOn.new),
+        settingsProvider.overrideWith(
+          cloud ? _CloudModel.new : _AssistantOn.new,
+        ),
+        if (cloud) ...[
+          aiBackendProvider.overrideWithValue(model),
+          aiPermissionsProvider.overrideWith(_DataOnly.new),
+        ],
         localModelServiceProvider.overrideWithValue(model),
         assistantContextProvider.overrideWithValue(
           () async => AssistantContext(
@@ -256,6 +290,58 @@ void main() {
     await tester.pumpAndSettle();
     return fired;
   }
+
+  testWidgets('the panel names the model and where questions go', (
+    tester,
+  ) async {
+    await pumpPanel(tester);
+    expect(
+      find.text('Uygulamanın kendi modeli · bu bilgisayarda'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await pumpPanel(tester, cloud: true);
+    expect(find.text('Ollama · internet · big:cloud'), findsOneWidget);
+  });
+
+  testWidgets('a model on the internet asks before it may act', (tester) async {
+    await pumpPanel(tester, cloud: true);
+    final field = find.byKey(const ValueKey('assistant-question'));
+    model.replies.add(
+      const AiReply(
+        text: '',
+        toolCalls: [
+          AiToolCall(
+            id: 'c',
+            name: 'copy_items',
+            arguments: {
+              'sources': ['Masaüstü/rapor.pdf'],
+              'destination': 'Belgeler',
+            },
+          ),
+        ],
+      ),
+    );
+    await tester.enterText(field, 'raporu belgelere kopyala');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bu hizmet için hep'), findsOneWidget);
+    expect(find.text('Hayır'), findsOneWidget);
+    expect(model.replies, hasLength(1));
+
+    await tester.tap(find.text('Yalnızca bu kez'));
+    await tester.pump();
+    await waitForText(tester, 'Onayla');
+
+    // The card above may have scrolled out of view.
+    expect(
+      find.textContaining('yalnızca bu soruda', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.text('Onayla'), findsOneWidget);
+    expect(File('${home.path}/Documents/rapor.pdf').existsSync(), isFalse);
+  });
 
   testWidgets('typing in the question never fires the shell shortcuts', (
     tester,
