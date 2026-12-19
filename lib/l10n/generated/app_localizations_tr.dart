@@ -1025,6 +1025,55 @@ class AppLocalizationsTr extends AppLocalizations {
       'Modelle konuşurken hata oluştu. Ayrıntı logda.';
 
   @override
+  String get assistantErrorUnreachable =>
+      'Model servisine ulaşılamadı. Ollama kullanıyorsan açık olduğundan emin ol ve yeniden dene.';
+
+  @override
+  String get assistantErrorModelRemoved =>
+      'Seçili model Ollama\'da bulunamadı. Ayarlar → Asistan bölümünden başka bir model seç.';
+
+  @override
+  String get assistantErrorTooLong =>
+      'Konuşma bu model için çok uzun. Konuşmayı temizleyip yeniden sor.';
+
+  @override
+  String get assistantErrorEmpty =>
+      'Model boş cevap verdi. Soruyu başka sözlerle yeniden sor ya da başka bir model seç.';
+
+  @override
+  String get assistantSourceModel => 'Cevap veren model';
+
+  @override
+  String get assistantSourceOwn => 'Uygulamanın kendi modeli';
+
+  @override
+  String get assistantSourceNoTools => 'araç kullanamıyor';
+
+  @override
+  String get assistantSourceCloud => 'internette çalışır, henüz desteklenmiyor';
+
+  @override
+  String get assistantSourceRefresh => 'Listeyi yenile';
+
+  @override
+  String get assistantSourceLooking => 'Ollama aranıyor…';
+
+  @override
+  String assistantSourceFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ollama\'da $count model bulundu.',
+      zero: 'Ollama açık ama modeli yok.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistantSourceClosed =>
+      'Ollama\'ya ulaşılamadı. Kuruluysa açıp listeyi yenile.';
+
+  @override
   String get assistantSettingsTitle => 'Asistan (deneysel)';
 
   @override

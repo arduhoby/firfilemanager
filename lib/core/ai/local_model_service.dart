@@ -255,11 +255,16 @@ LocalModelService localModelService(Ref ref) {
         File(p.join((await aiSupportDirectory()).path, 'cpu-only-model.txt')),
   );
   // A new model or program takes effect on the next question; switching the
-  // assistant off frees the memory now.
+  // assistant off or to another source frees the memory now.
   ref.listen(
     settingsProvider.select(
-      (s) =>
-          (s.aiModelPath, s.aiModelFolder, s.aiServerPath, s.assistantEnabled),
+      (s) => (
+        s.aiModelPath,
+        s.aiModelFolder,
+        s.aiServerPath,
+        s.assistantEnabled,
+        s.aiOllamaModel,
+      ),
     ),
     (_, _) => unawaited(service.stop()),
   );

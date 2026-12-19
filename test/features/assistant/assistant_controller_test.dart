@@ -197,6 +197,18 @@ void main() {
     },
   );
 
+  test('an empty answer is told instead of shown as nothing', () async {
+    model.replies.add(const AiReply(text: ' ', toolCalls: []));
+
+    await controller().send('merhaba');
+
+    expect(
+      (state().items.last as AssistantErrorItem).code,
+      AiErrorCode.emptyAnswer,
+    );
+    expect(state().busy, isFalse);
+  });
+
   test('a question can be stopped while the model thinks', () async {
     final late = Completer<AiReply>();
     model.replies.add(late);

@@ -1026,6 +1026,56 @@ class AppLocalizationsEn extends AppLocalizations {
       'Talking to the model failed. The log has the details.';
 
   @override
+  String get assistantErrorUnreachable =>
+      'The model service could not be reached. If you use Ollama, make sure it is running and try again.';
+
+  @override
+  String get assistantErrorModelRemoved =>
+      'Ollama no longer has the chosen model. Choose another one under Settings → Assistant.';
+
+  @override
+  String get assistantErrorTooLong =>
+      'The conversation is too long for this model. Clear it and ask again.';
+
+  @override
+  String get assistantErrorEmpty =>
+      'The model gave an empty answer. Ask again in other words, or choose another model.';
+
+  @override
+  String get assistantSourceModel => 'Model that answers';
+
+  @override
+  String get assistantSourceOwn => 'The app\'s own model';
+
+  @override
+  String get assistantSourceNoTools => 'cannot use tools';
+
+  @override
+  String get assistantSourceCloud => 'runs on the internet, not supported yet';
+
+  @override
+  String get assistantSourceRefresh => 'Refresh the list';
+
+  @override
+  String get assistantSourceLooking => 'Looking for Ollama…';
+
+  @override
+  String assistantSourceFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Found $count models in Ollama.',
+      one: 'Found 1 model in Ollama.',
+      zero: 'Ollama is running but has no models.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistantSourceClosed =>
+      'Ollama could not be reached. If it is installed, open it and refresh the list.';
+
+  @override
   String get assistantSettingsTitle => 'Assistant (experimental)';
 
   @override

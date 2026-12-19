@@ -36,6 +36,7 @@ const _kAiModelPathKey = 'settings_ai_model_path';
 const _kAiOfferAnsweredKey = 'settings_ai_offer_answered';
 const _kAiModelFolderKey = 'settings_ai_model_folder';
 const _kAiServerPathKey = 'settings_ai_server_path';
+const _kAiOllamaModelKey = 'settings_ai_ollama_model';
 const _kMenuFontSizeKey = 'settings_menu_font_size';
 const _kPanelFontFamilyKey = 'settings_panel_font_family';
 const _kPanelFontSizeKey = 'settings_panel_font_size';
@@ -209,6 +210,7 @@ class Settings extends _$Settings {
       final aiOfferAnswered =
           value(_kAiOfferAnsweredKey, null) as bool? ?? false;
       final aiServerPath = value(_kAiServerPathKey, null) as String?;
+      final aiOllamaModel = value(_kAiOllamaModelKey, null) as String?;
       final panelFontFamily = value(_kPanelFontFamilyKey, null) as String?;
       double fontSize(String key) => AppFonts.clampSize(
         (value(key, null) as num?)?.toDouble() ?? AppFonts.defaultSize,
@@ -238,6 +240,7 @@ class Settings extends _$Settings {
         assistantEnabled: assistantEnabled,
         aiModelPath: aiModelPath,
         aiServerPath: aiServerPath,
+        aiOllamaModel: aiOllamaModel,
         aiOfferAnswered: aiOfferAnswered,
         aiModelFolder: aiModelFolder,
         loaded: true,
@@ -402,6 +405,15 @@ class Settings extends _$Settings {
     await _saveToDatabase(_kAiServerPathKey, path);
   }
 
+  /// The Ollama model that answers; null uses the app's own model.
+  Future<void> setAiOllamaModel(String? name) async {
+    state = state.copyWith(
+      aiOllamaModel: name,
+      clearAiOllamaModel: name == null,
+    );
+    await _saveToDatabase(_kAiOllamaModelKey, name);
+  }
+
   Future<void> setShowHiddenByDefault(bool value) async {
     state = state.copyWith(showHiddenByDefault: value);
     await _saveToDatabase(_kShowHiddenByDefaultKey, value);
@@ -449,6 +461,7 @@ class SettingsState {
     this.assistantEnabled = false,
     this.aiModelPath,
     this.aiServerPath,
+    this.aiOllamaModel,
     this.aiOfferAnswered = false,
     this.aiModelFolder,
   });
@@ -496,6 +509,9 @@ class SettingsState {
   /// The llama-server program; null finds it automatically.
   final String? aiServerPath;
 
+  /// The Ollama model that answers; null uses the app's own model.
+  final String? aiOllamaModel;
+
   /// Convert [AppThemeMode] to Flutter's [ThemeMode]
   ThemeMode get flutterThemeMode => switch (themeMode) {
     AppThemeMode.light => ThemeMode.light,
@@ -536,6 +552,8 @@ class SettingsState {
     bool clearAiModelFolder = false,
     String? aiServerPath,
     bool clearAiServerPath = false,
+    String? aiOllamaModel,
+    bool clearAiOllamaModel = false,
   }) {
     return SettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -576,6 +594,9 @@ class SettingsState {
       aiServerPath: clearAiServerPath
           ? null
           : aiServerPath ?? this.aiServerPath,
+      aiOllamaModel: clearAiOllamaModel
+          ? null
+          : aiOllamaModel ?? this.aiOllamaModel,
     );
   }
 }

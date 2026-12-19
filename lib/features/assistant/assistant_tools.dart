@@ -1,4 +1,5 @@
 import '../../core/ai/ai_models.dart';
+import '../../core/platform/operating_system_name.dart';
 import 'assistant_planner.dart' show AssistantRefusalReason;
 
 /// The tools the assistant offers the model.
@@ -465,7 +466,8 @@ abstract final class AssistantTools {
       'anlat. Şifreli ZIP için parola gerekir ve parolayı sen alamazsın: '
       'öğeye sağ tıklayıp Sıkıştır > Şifreli ZIP seçmesini söyle. Kullanıcı '
       '"bu klasör" veya "burası" derse yol olarak "." yaz; bu, açık '
-      'paneldeki klasördür.\n'
+      'paneldeki klasördür. Kullanıcı bir klasörün adını yazdıysa (Müzik, '
+      'Faturalar gibi) "." değil o adı yaz.\n'
       '$appGuide';
 
   /// Where things are in the app, for the model to point at. Keep it in
@@ -621,6 +623,7 @@ abstract final class AssistantTools {
     ];
     String two(int value) => value.toString().padLeft(2, '0');
     return '$systemPrompt\nBugün: ${now.year}-${two(now.month)}-'
-        '${two(now.day)} ${days[now.weekday - 1]}.';
+        '${two(now.day)} ${days[now.weekday - 1]}. '
+        'İşletim sistemi: ${operatingSystemName()}.';
   }
 }

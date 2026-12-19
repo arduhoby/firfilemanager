@@ -557,7 +557,12 @@ class AssistantController extends Notifier<AssistantState> {
           continue;
         }
         final answer = plainModelText(reply.text);
-        if (answer.isNotEmpty) _add(AssistantReplyItem(_nextId++, answer));
+        if (answer.isNotEmpty) {
+          _add(AssistantReplyItem(_nextId++, answer));
+        } else if (plans.isEmpty && shownInfo.isEmpty) {
+          // Nothing else tells the user that the model is done.
+          _add(AssistantErrorItem(_nextId++, AiErrorCode.emptyAnswer));
+        }
         break;
       }
     } on AiException catch (error) {

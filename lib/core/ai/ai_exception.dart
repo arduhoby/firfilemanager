@@ -1,4 +1,4 @@
-/// Why the local model could not answer. The UI turns [code] into a message
+/// Why the model could not answer. The UI turns [code] into a message
 /// in the user's language; [message] is for the log.
 enum AiErrorCode {
   /// The model file is not where the settings say.
@@ -13,8 +13,20 @@ enum AiErrorCode {
   /// The model did not answer in time.
   timeout,
 
-  /// llama-server answered with an error or something unreadable.
+  /// The service answered with an error or something unreadable.
   serverError,
+
+  /// Nothing answers at the service's address.
+  unreachable,
+
+  /// The service no longer has the chosen model.
+  modelRemoved,
+
+  /// The conversation does not fit into the model's context.
+  tooLong,
+
+  /// The model answered with nothing.
+  emptyAnswer,
 
   /// The user stopped the question.
   cancelled,

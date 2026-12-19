@@ -1892,6 +1892,78 @@ abstract class AppLocalizations {
   /// **'Talking to the model failed. The log has the details.'**
   String get assistantErrorServer;
 
+  /// No description provided for @assistantErrorUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The model service could not be reached. If you use Ollama, make sure it is running and try again.'**
+  String get assistantErrorUnreachable;
+
+  /// No description provided for @assistantErrorModelRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Ollama no longer has the chosen model. Choose another one under Settings → Assistant.'**
+  String get assistantErrorModelRemoved;
+
+  /// No description provided for @assistantErrorTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'The conversation is too long for this model. Clear it and ask again.'**
+  String get assistantErrorTooLong;
+
+  /// No description provided for @assistantErrorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The model gave an empty answer. Ask again in other words, or choose another model.'**
+  String get assistantErrorEmpty;
+
+  /// No description provided for @assistantSourceModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model that answers'**
+  String get assistantSourceModel;
+
+  /// No description provided for @assistantSourceOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'The app\'s own model'**
+  String get assistantSourceOwn;
+
+  /// No description provided for @assistantSourceNoTools.
+  ///
+  /// In en, this message translates to:
+  /// **'cannot use tools'**
+  String get assistantSourceNoTools;
+
+  /// No description provided for @assistantSourceCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'runs on the internet, not supported yet'**
+  String get assistantSourceCloud;
+
+  /// No description provided for @assistantSourceRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh the list'**
+  String get assistantSourceRefresh;
+
+  /// No description provided for @assistantSourceLooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for Ollama…'**
+  String get assistantSourceLooking;
+
+  /// No description provided for @assistantSourceFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Ollama is running but has no models.} =1{Found 1 model in Ollama.} other{Found {count} models in Ollama.}}'**
+  String assistantSourceFound(int count);
+
+  /// No description provided for @assistantSourceClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Ollama could not be reached. If it is installed, open it and refresh the list.'**
+  String get assistantSourceClosed;
+
   /// No description provided for @assistantSettingsTitle.
   ///
   /// In en, this message translates to:
