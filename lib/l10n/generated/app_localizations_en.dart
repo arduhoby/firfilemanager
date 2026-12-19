@@ -1097,6 +1097,157 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get assistantErrorKeyRejected =>
+      'The service did not accept the key. Check it or create a new one.';
+
+  @override
+  String get assistantErrorOutOfCredit =>
+      'Your account at the service has no credit left.';
+
+  @override
+  String get assistantErrorRateLimited =>
+      'The service\'s usage limit was reached. Try again later.';
+
+  @override
+  String assistantErrorRateLimitedWait(int seconds) {
+    return 'The service\'s usage limit was reached. Try again in $seconds seconds.';
+  }
+
+  @override
+  String get assistantServicesTitle => 'OpenAI-compatible services';
+
+  @override
+  String get assistantServicesHint =>
+      'Enter the address and key and try the connection. The assistant cannot use these yet; a permission to send data to the internet comes first.';
+
+  @override
+  String get assistantServiceAdd => 'Add a service';
+
+  @override
+  String get assistantServiceEdit => 'Edit the service';
+
+  @override
+  String get assistantServiceRemove => 'Delete the service';
+
+  @override
+  String assistantServiceRemoveAsk(String name) {
+    return 'Delete $name and its saved key?';
+  }
+
+  @override
+  String get assistantServiceToolsYes => 'can call tools';
+
+  @override
+  String get assistantServiceToolsNo => 'chat only';
+
+  @override
+  String get assistantServiceNotTried => 'not tried';
+
+  @override
+  String get assistantServiceTemplate => 'Template';
+
+  @override
+  String get assistantServiceTemplateOther => 'Other';
+
+  @override
+  String get assistantServiceName => 'Name';
+
+  @override
+  String get assistantServiceAddress => 'Address (URL)';
+
+  @override
+  String assistantServiceAddressUsed(String address) {
+    return 'Address used: $address';
+  }
+
+  @override
+  String get assistantServiceAddressInvalid => 'This is not an https address.';
+
+  @override
+  String get assistantServiceAddressSecret =>
+      'The address cannot contain a user name, a key or anything after a question mark. Enter the key in its own field.';
+
+  @override
+  String get assistantServiceAddressPlain =>
+      'An address on the internet must start with https.';
+
+  @override
+  String get assistantServiceKey => 'API key (if needed)';
+
+  @override
+  String get assistantServiceKeyKept =>
+      'Leave empty to keep a saved key; it is deleted if the address moves to another server.';
+
+  @override
+  String get assistantServiceKeyInvalid =>
+      'The key contains a space or an invalid character.';
+
+  @override
+  String get assistantServiceKeyPlain =>
+      'A key is not sent to an unencrypted address. Use https or leave the key empty.';
+
+  @override
+  String get assistantServiceKeyPage => 'Open the key page';
+
+  @override
+  String get assistantServiceKeySession =>
+      'The keychain is not available. The key is only used until the app closes.';
+
+  @override
+  String get assistantServiceModel => 'Model';
+
+  @override
+  String get assistantServiceModelHint =>
+      'Pick from the list or type its name.';
+
+  @override
+  String get assistantServiceGetModels => 'Get the models';
+
+  @override
+  String assistantServiceModelsFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Found $count models.',
+      one: 'Found 1 model.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistantServiceNoPrices =>
+      'The service gives no price information.';
+
+  @override
+  String get assistantServiceNoList =>
+      'The service gives no list of models. Type the model\'s name.';
+
+  @override
+  String get assistantServiceFreeOnly => 'Free only';
+
+  @override
+  String get assistantServiceTry =>
+      'Try the connection (uses a few hundred tokens)';
+
+  @override
+  String get assistantServiceAsking => 'Asking the service…';
+
+  @override
+  String get assistantServiceWorks => 'It works. The model can call tools.';
+
+  @override
+  String get assistantServiceWorksNoTools =>
+      'It answers but did not call a tool; it can only be used for chat.';
+
+  @override
+  String get assistantServiceUnreachable =>
+      'No secure connection to the service. Check the address and your internet connection.';
+
+  @override
+  String get assistantServiceNotFound =>
+      'The service did not find this model or address.';
+
+  @override
   String get assistantSettingsTitle => 'Assistant (experimental)';
 
   @override

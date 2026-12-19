@@ -11,6 +11,7 @@ class OpenAiBackend implements AiBackend {
     String? authorization,
     this.timeout = const Duration(minutes: 3),
     this.maxTokens = 1024,
+    this.refusedFields = const {},
   }) : _http = AiHttp(authorization: authorization);
 
   /// The address the service's documentation gives, such as
@@ -26,6 +27,12 @@ class OpenAiBackend implements AiBackend {
   /// that rambles is cut off instead of writing for minutes.
   final int maxTokens;
   final AiHttp _http;
+
+  /// Fields a service may refuse; the answer comes without them too.
+  static const optionalFields = {'temperature', 'max_tokens'};
+
+  /// Those of the [optionalFields] this service refuses.
+  final Set<String> refusedFields;
 
   @override
   void cancel() => _http.cancel();
@@ -46,8 +53,8 @@ class OpenAiBackend implements AiBackend {
         'messages': [for (final message in messages) message.toJson()],
         if (tools.isNotEmpty)
           'tools': [for (final tool in tools) tool.toJson()],
-        'temperature': temperature,
-        'max_tokens': maxTokens,
+        if (!refusedFields.contains('temperature')) 'temperature': temperature,
+        if (!refusedFields.contains('max_tokens')) 'max_tokens': maxTokens,
         ...extra,
       },
     );

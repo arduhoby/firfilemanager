@@ -19,6 +19,15 @@ enum AiErrorCode {
   /// Nothing answers at the service's address.
   unreachable,
 
+  /// The service does not accept the key, or asks for one.
+  keyRejected,
+
+  /// The account at the service has no credit left.
+  outOfCredit,
+
+  /// Too many questions, or tokens, for now.
+  rateLimited,
+
   /// The service no longer has the chosen model.
   modelRemoved,
 
@@ -36,10 +45,13 @@ enum AiErrorCode {
 }
 
 class AiException implements Exception {
-  const AiException(this.code, this.message);
+  const AiException(this.code, this.message, {this.retryAfter});
 
   final AiErrorCode code;
   final String message;
+
+  /// How long the service asks to wait; null when it does not say.
+  final Duration? retryAfter;
 
   @override
   String toString() => 'AiException(${code.name}): $message';

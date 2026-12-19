@@ -1095,6 +1095,152 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get assistantErrorKeyRejected =>
+      'Hizmet anahtarı kabul etmedi. Anahtarı denetle ya da yenisini al.';
+
+  @override
+  String get assistantErrorOutOfCredit => 'Hizmetteki kredin bitmiş.';
+
+  @override
+  String get assistantErrorRateLimited =>
+      'Hizmetin kullanım sınırına ulaşıldı. Biraz sonra yeniden dene.';
+
+  @override
+  String assistantErrorRateLimitedWait(int seconds) {
+    return 'Hizmetin kullanım sınırına ulaşıldı. $seconds saniye sonra yeniden dene.';
+  }
+
+  @override
+  String get assistantServicesTitle => 'OpenAI uyumlu hizmetler';
+
+  @override
+  String get assistantServicesHint =>
+      'Adresini ve anahtarını gir, çalıştığını dene. Asistan bunları henüz kullanamaz; önce internete veri gönderme izni eklenecek.';
+
+  @override
+  String get assistantServiceAdd => 'Hizmet ekle';
+
+  @override
+  String get assistantServiceEdit => 'Hizmeti düzenle';
+
+  @override
+  String get assistantServiceRemove => 'Hizmeti sil';
+
+  @override
+  String assistantServiceRemoveAsk(String name) {
+    return '$name ve kayıtlı anahtarı silinsin mi?';
+  }
+
+  @override
+  String get assistantServiceToolsYes => 'araç çağırabiliyor';
+
+  @override
+  String get assistantServiceToolsNo => 'yalnızca sohbet';
+
+  @override
+  String get assistantServiceNotTried => 'denenmedi';
+
+  @override
+  String get assistantServiceTemplate => 'Hazır ayar';
+
+  @override
+  String get assistantServiceTemplateOther => 'Diğer';
+
+  @override
+  String get assistantServiceName => 'Ad';
+
+  @override
+  String get assistantServiceAddress => 'Adres (URL)';
+
+  @override
+  String assistantServiceAddressUsed(String address) {
+    return 'Kullanılacak adres: $address';
+  }
+
+  @override
+  String get assistantServiceAddressInvalid => 'Bu bir https adresi değil.';
+
+  @override
+  String get assistantServiceAddressSecret =>
+      'Adresin içinde kullanıcı adı, anahtar ya da soru işaretiyle başlayan ek olamaz. Anahtarı kendi alanına yaz.';
+
+  @override
+  String get assistantServiceAddressPlain =>
+      'İnternetteki bir adres https ile başlamalı.';
+
+  @override
+  String get assistantServiceKey => 'API anahtarı (gerekiyorsa)';
+
+  @override
+  String get assistantServiceKeyKept =>
+      'Kayıtlı anahtar varsa boş bırakınca korunur; adres başka bir sunucuya geçerse silinir.';
+
+  @override
+  String get assistantServiceKeyInvalid =>
+      'Anahtarda boşluk ya da geçersiz karakter var.';
+
+  @override
+  String get assistantServiceKeyPlain =>
+      'Anahtar şifresiz adrese gönderilmez. https kullan ya da anahtarı boş bırak.';
+
+  @override
+  String get assistantServiceKeyPage => 'Anahtar sayfasını aç';
+
+  @override
+  String get assistantServiceKeySession =>
+      'Anahtar zincirine ulaşılamadı. Anahtar yalnızca uygulama kapanana kadar kullanılacak.';
+
+  @override
+  String get assistantServiceModel => 'Model';
+
+  @override
+  String get assistantServiceModelHint => 'Listeden seç ya da adını yaz.';
+
+  @override
+  String get assistantServiceGetModels => 'Modelleri getir';
+
+  @override
+  String assistantServiceModelsFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count model bulundu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistantServiceNoPrices => 'Hizmet ücret bilgisi vermiyor.';
+
+  @override
+  String get assistantServiceNoList =>
+      'Hizmet model listesi vermiyor. Model adını elle yaz.';
+
+  @override
+  String get assistantServiceFreeOnly => 'Yalnızca ücretsiz';
+
+  @override
+  String get assistantServiceTry => 'Bağlantıyı dene (birkaç yüz token harcar)';
+
+  @override
+  String get assistantServiceAsking => 'Hizmete soruluyor…';
+
+  @override
+  String get assistantServiceWorks => 'Çalışıyor. Model araç çağırabiliyor.';
+
+  @override
+  String get assistantServiceWorksNoTools =>
+      'Cevap veriyor ama araç çağırmadı; yalnızca sohbet için kullanılabilir.';
+
+  @override
+  String get assistantServiceUnreachable =>
+      'Hizmete güvenli bağlantı kurulamadı. Adresi ve internet bağlantını denetle.';
+
+  @override
+  String get assistantServiceNotFound =>
+      'Hizmet bu modeli ya da adresi bulamadı.';
+
+  @override
   String get assistantSettingsTitle => 'Asistan (deneysel)';
 
   @override

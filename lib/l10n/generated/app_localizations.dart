@@ -1988,6 +1988,246 @@ abstract class AppLocalizations {
   /// **'{service} gave an unexpected answer. It may be an old version; update it and try again.'**
   String assistantSourceUnsupported(String service);
 
+  /// No description provided for @assistantErrorKeyRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The service did not accept the key. Check it or create a new one.'**
+  String get assistantErrorKeyRejected;
+
+  /// No description provided for @assistantErrorOutOfCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account at the service has no credit left.'**
+  String get assistantErrorOutOfCredit;
+
+  /// No description provided for @assistantErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'The service\'s usage limit was reached. Try again later.'**
+  String get assistantErrorRateLimited;
+
+  /// No description provided for @assistantErrorRateLimitedWait.
+  ///
+  /// In en, this message translates to:
+  /// **'The service\'s usage limit was reached. Try again in {seconds} seconds.'**
+  String assistantErrorRateLimitedWait(int seconds);
+
+  /// No description provided for @assistantServicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI-compatible services'**
+  String get assistantServicesTitle;
+
+  /// No description provided for @assistantServicesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the address and key and try the connection. The assistant cannot use these yet; a permission to send data to the internet comes first.'**
+  String get assistantServicesHint;
+
+  /// No description provided for @assistantServiceAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a service'**
+  String get assistantServiceAdd;
+
+  /// No description provided for @assistantServiceEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the service'**
+  String get assistantServiceEdit;
+
+  /// No description provided for @assistantServiceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the service'**
+  String get assistantServiceRemove;
+
+  /// No description provided for @assistantServiceRemoveAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} and its saved key?'**
+  String assistantServiceRemoveAsk(String name);
+
+  /// No description provided for @assistantServiceToolsYes.
+  ///
+  /// In en, this message translates to:
+  /// **'can call tools'**
+  String get assistantServiceToolsYes;
+
+  /// No description provided for @assistantServiceToolsNo.
+  ///
+  /// In en, this message translates to:
+  /// **'chat only'**
+  String get assistantServiceToolsNo;
+
+  /// No description provided for @assistantServiceNotTried.
+  ///
+  /// In en, this message translates to:
+  /// **'not tried'**
+  String get assistantServiceNotTried;
+
+  /// No description provided for @assistantServiceTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get assistantServiceTemplate;
+
+  /// No description provided for @assistantServiceTemplateOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get assistantServiceTemplateOther;
+
+  /// No description provided for @assistantServiceName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get assistantServiceName;
+
+  /// No description provided for @assistantServiceAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address (URL)'**
+  String get assistantServiceAddress;
+
+  /// No description provided for @assistantServiceAddressUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Address used: {address}'**
+  String assistantServiceAddressUsed(String address);
+
+  /// No description provided for @assistantServiceAddressInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not an https address.'**
+  String get assistantServiceAddressInvalid;
+
+  /// No description provided for @assistantServiceAddressSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'The address cannot contain a user name, a key or anything after a question mark. Enter the key in its own field.'**
+  String get assistantServiceAddressSecret;
+
+  /// No description provided for @assistantServiceAddressPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'An address on the internet must start with https.'**
+  String get assistantServiceAddressPlain;
+
+  /// No description provided for @assistantServiceKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key (if needed)'**
+  String get assistantServiceKey;
+
+  /// No description provided for @assistantServiceKeyKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to keep a saved key; it is deleted if the address moves to another server.'**
+  String get assistantServiceKeyKept;
+
+  /// No description provided for @assistantServiceKeyInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The key contains a space or an invalid character.'**
+  String get assistantServiceKeyInvalid;
+
+  /// No description provided for @assistantServiceKeyPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'A key is not sent to an unencrypted address. Use https or leave the key empty.'**
+  String get assistantServiceKeyPlain;
+
+  /// No description provided for @assistantServiceKeyPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the key page'**
+  String get assistantServiceKeyPage;
+
+  /// No description provided for @assistantServiceKeySession.
+  ///
+  /// In en, this message translates to:
+  /// **'The keychain is not available. The key is only used until the app closes.'**
+  String get assistantServiceKeySession;
+
+  /// No description provided for @assistantServiceModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get assistantServiceModel;
+
+  /// No description provided for @assistantServiceModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from the list or type its name.'**
+  String get assistantServiceModelHint;
+
+  /// No description provided for @assistantServiceGetModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the models'**
+  String get assistantServiceGetModels;
+
+  /// No description provided for @assistantServiceModelsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Found 1 model.} other{Found {count} models.}}'**
+  String assistantServiceModelsFound(int count);
+
+  /// No description provided for @assistantServiceNoPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'The service gives no price information.'**
+  String get assistantServiceNoPrices;
+
+  /// No description provided for @assistantServiceNoList.
+  ///
+  /// In en, this message translates to:
+  /// **'The service gives no list of models. Type the model\'s name.'**
+  String get assistantServiceNoList;
+
+  /// No description provided for @assistantServiceFreeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Free only'**
+  String get assistantServiceFreeOnly;
+
+  /// No description provided for @assistantServiceTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try the connection (uses a few hundred tokens)'**
+  String get assistantServiceTry;
+
+  /// No description provided for @assistantServiceAsking.
+  ///
+  /// In en, this message translates to:
+  /// **'Asking the service…'**
+  String get assistantServiceAsking;
+
+  /// No description provided for @assistantServiceWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'It works. The model can call tools.'**
+  String get assistantServiceWorks;
+
+  /// No description provided for @assistantServiceWorksNoTools.
+  ///
+  /// In en, this message translates to:
+  /// **'It answers but did not call a tool; it can only be used for chat.'**
+  String get assistantServiceWorksNoTools;
+
+  /// No description provided for @assistantServiceUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'No secure connection to the service. Check the address and your internet connection.'**
+  String get assistantServiceUnreachable;
+
+  /// No description provided for @assistantServiceNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The service did not find this model or address.'**
+  String get assistantServiceNotFound;
+
   /// No description provided for @assistantSettingsTitle.
   ///
   /// In en, this message translates to:

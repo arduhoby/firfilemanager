@@ -9,6 +9,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../assistant/model_setup_controller.dart';
 import '../assistant/model_setup_tile.dart';
 import 'assistant_source_row.dart';
+import 'custom_services_section.dart';
 
 /// Settings for the assistant: whether it is shown, which model file it
 /// runs and which llama-server program runs it.
@@ -45,7 +46,10 @@ class AssistantSettingsSection extends ConsumerWidget {
           value: settings.assistantEnabled,
           onChanged: (value) => unawaited(notifier.setAssistantEnabled(value)),
         ),
-        if (settings.assistantEnabled) const AssistantSourceRow(),
+        if (settings.assistantEnabled) ...const [
+          AssistantSourceRow(),
+          CustomServicesSection(),
+        ],
         // What follows is about the app's own model.
         if (settings.assistantEnabled && settings.aiModel == null) ...[
           const ModelSetupTile(),

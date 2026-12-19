@@ -6,8 +6,12 @@ import 'ai_exception.dart';
 
 /// A model service that answered with an HTTP error.
 class AiHttpException extends AiException {
-  const AiHttpException(this.status, this.body, String message)
-    : super(AiErrorCode.serverError, message);
+  const AiHttpException(
+    this.status,
+    this.body,
+    String message, {
+    super.retryAfter,
+  }) : super(AiErrorCode.serverError, message);
 
   final int status;
 
@@ -43,6 +47,11 @@ class AiHttp {
         AiErrorCode.unreachable,
         'model service unreachable: ${error.message}',
       );
+    } on TlsException catch (error) {
+      throw AiException(
+        AiErrorCode.unreachable,
+        'no secure connection to the model service: ${error.message}',
+      );
     } on HttpException catch (error) {
       throw AiException(
         AiErrorCode.serverError,
@@ -62,6 +71,8 @@ class AiHttp {
     final String text;
     final HttpClientResponse response;
     try {
+      // The question and the key go to no address but this one.
+      request.followRedirects = false;
       if (_authorization case final authorization?) {
         request.headers.set(HttpHeaders.authorizationHeader, authorization);
       }
@@ -70,11 +81,16 @@ class AiHttp {
         request.add(utf8.encode(jsonEncode(body)));
       }
       response = await request.close();
-      text = await response.transform(utf8.decoder).join();
+      text = await response
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .join();
     } finally {
       _open.remove(request);
     }
     if (response.statusCode != 200) {
+      final wait = int.tryParse(
+        response.headers.value(HttpHeaders.retryAfterHeader) ?? '',
+      );
       // The message goes to the log; some services repeat the key they got.
       final key = _authorization?.split(' ').last ?? '';
       final shown = key.isEmpty ? text : text.replaceAll(key, '<key>');
@@ -83,16 +99,21 @@ class AiHttp {
         shown,
         'model service answered HTTP ${response.statusCode}: '
         '${shown.length > 300 ? shown.substring(0, 300) : shown}',
+        retryAfter: wait == null ? null : Duration(seconds: wait),
       );
     }
     try {
-      return (jsonDecode(text) as Map).cast<String, Object?>();
+      final decoded = jsonDecode(text);
+      if (decoded is Map) return decoded.cast<String, Object?>();
+      // Some services list their models without anything around the list.
+      if (decoded is List) return {'data': decoded};
     } on FormatException {
-      throw const AiException(
-        AiErrorCode.serverError,
-        'model service answer is not JSON',
-      );
+      // Told below.
     }
+    throw const AiException(
+      AiErrorCode.serverError,
+      'model service answer is not JSON',
+    );
   }
 
   /// Drops every request still waiting for an answer; each throws
