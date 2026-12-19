@@ -1,13 +1,15 @@
 // The whole assistant path with the real model: a Turkish request, the
 // model's tool call, the planner's checks and the operation engine.
 // Opt-in: set FIR_AI_MODEL to a GGUF file, or FIR_AI_OLLAMA or
-// FIR_AI_LM_STUDIO to a model of the one running on this computer.
+// FIR_AI_LM_STUDIO to a model of the one running on this computer. For Claude
+// set FIR_AI_CLAUDE to a model and ANTHROPIC_API_KEY; this costs money.
 import 'dart:io';
 
 import 'package:fir_file_manager/core/platform/mole.dart';
 import 'package:fir_file_manager/core/platform/package_manager.dart';
 import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
+import 'package:fir_file_manager/core/ai/claude_backend.dart';
 import 'package:fir_file_manager/core/ai/lm_studio_backend.dart';
 import 'package:fir_file_manager/core/ai/local_model_service.dart';
 import 'package:fir_file_manager/core/ai/ollama_backend.dart';
@@ -39,10 +41,12 @@ class _NoVerification extends Settings {
 
 final _ollamaModel = Platform.environment['FIR_AI_OLLAMA'];
 final _lmStudioModel = Platform.environment['FIR_AI_LM_STUDIO'];
+final _claudeModel = Platform.environment['FIR_AI_CLAUDE'];
 
 final Object _skip =
     _ollamaModel == null &&
         _lmStudioModel == null &&
+        _claudeModel == null &&
         Platform.environment['FIR_AI_MODEL'] == null
     ? 'No model is named in the environment; the live test is opt-in'
     : false;
@@ -55,6 +59,15 @@ AiBackend _liveBackend() {
   }
   if (_lmStudioModel case final model?) {
     final backend = LmStudioBackend(model: model);
+    addTearDown(backend.close);
+    return backend;
+  }
+  if (_claudeModel case final model?) {
+    final backend = ClaudeBackend(
+      baseUri: Uri.parse('https://api.anthropic.com/v1'),
+      model: model,
+      apiKey: Platform.environment['ANTHROPIC_API_KEY'],
+    );
     addTearDown(backend.close);
     return backend;
   }

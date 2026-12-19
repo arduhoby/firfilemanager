@@ -393,6 +393,7 @@ void main() {
         ..add(
           const AiReply(
             text: 'Önce kayıtlı işlere bakayım.',
+            native: 'as the service wrote it',
             toolCalls: [
               AiToolCall(id: 'l', name: AssistantTools.listJobs, arguments: {}),
             ],
@@ -412,6 +413,7 @@ void main() {
       final followUp = model.asked.last;
       expect(followUp.last.role, AiRole.tool);
       expect(followUp.last.toolCallId, 'l');
+      expect(followUp[followUp.length - 2].native, 'as the service wrote it');
       expect(followUp.last.content, contains('Fotoğraf yedeği'));
       expect(
         items().whereType<AssistantReplyItem>(),

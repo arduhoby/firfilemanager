@@ -545,6 +545,7 @@ class AssistantController extends Notifier<AssistantState> {
                 role: AiRole.assistant,
                 content: reply.text,
                 toolCalls: calls,
+                native: reply.native,
               ),
             )
             ..addAll([

@@ -22,10 +22,18 @@ class AiHttpException extends AiException {
 /// The JSON requests every backend sends. Network errors leave here only as
 /// an [AiException], and the key never appears in one.
 class AiHttp {
-  AiHttp({String? authorization}) : _authorization = authorization;
+  AiHttp({String? authorization, String? apiKey, this.headers = const {}})
+    : _authorization = authorization,
+      _apiKey = apiKey;
 
   /// The Authorization header; null for a service without a key.
   final String? _authorization;
+
+  /// The key of a service that wants it in a header of its own.
+  final String? _apiKey;
+
+  /// What every request carries besides; nothing secret.
+  final Map<String, String> headers;
   final HttpClient _http = HttpClient();
   final Set<HttpClientRequest> _open = {};
 
@@ -73,6 +81,8 @@ class AiHttp {
     try {
       // The question and the key go to no address but this one.
       request.followRedirects = false;
+      headers.forEach(request.headers.set);
+      if (_apiKey case final key?) request.headers.set('x-api-key', key);
       if (_authorization case final authorization?) {
         request.headers.set(HttpHeaders.authorizationHeader, authorization);
       }
@@ -92,7 +102,7 @@ class AiHttp {
         response.headers.value(HttpHeaders.retryAfterHeader) ?? '',
       );
       // The message goes to the log; some services repeat the key they got.
-      final key = _authorization?.split(' ').last ?? '';
+      final key = _apiKey ?? _authorization?.split(' ').last ?? '';
       final shown = key.isEmpty ? text : text.replaceAll(key, '<key>');
       throw AiHttpException(
         response.statusCode,

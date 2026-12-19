@@ -149,6 +149,23 @@ void main() {
     expect(find.text('openrouter.ai · araç çağırabiliyor'), findsOneWidget);
   });
 
+  testWidgets('Claude comes with its address and a model to start with', (
+    tester,
+  ) async {
+    await show(tester);
+    await tap(tester, find.text('Hizmet ekle'));
+    await tap(tester, at('template'));
+    await tap(tester, find.text('Claude').last);
+    await type(tester, 'key', 'my-key');
+    await tap(tester, at('save'));
+
+    final saved = services.state.value!.single;
+    expect(
+      (saved.name, '${saved.address}', saved.model),
+      ('Claude', 'https://api.anthropic.com/v1', 'claude-opus-5-5'),
+    );
+  });
+
   testWidgets('a key is hidden, and not sent without encryption', (
     tester,
   ) async {

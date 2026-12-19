@@ -360,6 +360,7 @@ String errorText(gen.AppLocalizations l10n, AiErrorCode code) => switch (code) {
   AiErrorCode.keyRejected => l10n.assistantErrorKeyRejected,
   AiErrorCode.outOfCredit => l10n.assistantErrorOutOfCredit,
   AiErrorCode.rateLimited => l10n.assistantErrorRateLimited,
+  AiErrorCode.refused => l10n.assistantErrorRefused,
   AiErrorCode.modelRemoved => l10n.assistantErrorModelRemoved,
   AiErrorCode.tooLong => l10n.assistantErrorTooLong,
   AiErrorCode.contextTooSmall => l10n.assistantErrorContextTooSmall,

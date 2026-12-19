@@ -1095,6 +1095,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get assistantErrorRefused =>
+      'Model bu isteği güvenlik kuralları nedeniyle yanıtlamadı. Başka sözlerle sor ya da başka bir model seç.';
+
+  @override
   String get assistantErrorKeyRejected =>
       'Hizmet anahtarı kabul etmedi. Anahtarı denetle ya da yenisini al.';
 
@@ -1111,7 +1115,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get assistantServicesTitle => 'OpenAI uyumlu hizmetler';
+  String get assistantServicesTitle => 'Claude ve OpenAI uyumlu hizmetler';
 
   @override
   String get assistantServicesHint =>

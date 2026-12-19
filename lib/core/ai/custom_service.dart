@@ -61,6 +61,10 @@ class CustomService {
   }
 }
 
+/// Claude has an interface of its own; every other service speaks the OpenAI
+/// format.
+bool speaksClaude(Uri address) => address.host == 'api.anthropic.com';
+
 enum AddressProblem {
   /// Not an http or https address.
   invalid,
@@ -143,6 +147,12 @@ bool isUsableKey(String key) => RegExp(r'^[\x21-\x7E]+$').hasMatch(key);
 /// in the service's own documentation; EVREN's came from the user and
 /// answers.
 enum ServiceTemplate {
+  claude(
+    'Claude',
+    'https://api.anthropic.com/v1',
+    'https://platform.claude.com',
+    model: 'claude-opus-5-5',
+  ),
   evren('EVREN (SSB)', 'https://evren-llmapi.ssyz.org.tr/v1', null),
   openRouter(
     'OpenRouter',
@@ -165,11 +175,14 @@ enum ServiceTemplate {
     'https://platform.openai.com/api-keys',
   );
 
-  const ServiceTemplate(this.label, this.address, this.keyPage);
+  const ServiceTemplate(this.label, this.address, this.keyPage, {this.model});
 
   final String label;
   final String address;
 
   /// Where the user makes a key; null when no page was confirmed.
   final String? keyPage;
+
+  /// What to start with; the user can pick another one.
+  final String? model;
 }

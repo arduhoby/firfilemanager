@@ -1,6 +1,8 @@
+import 'ai_backend.dart';
 import 'ai_exception.dart';
 import 'ai_http.dart';
 import 'ai_models.dart';
+import 'claude_backend.dart';
 import 'custom_service.dart';
 import 'openai_backend.dart';
 
@@ -30,18 +32,21 @@ class CustomServiceClient {
     required this.address,
     String? key,
     this.timeout = const Duration(seconds: 60),
-  }) : _authorization = key == null ? null : 'Bearer $key' {
+  }) : _key = key {
     if (key != null && (!mayReceiveKey(address) || !isUsableKey(key))) {
       throw ArgumentError('the key cannot be sent to this address');
     }
-    _http = AiHttp(authorization: _authorization);
+    _http = speaksClaude(address)
+        ? AiHttp(apiKey: key, headers: ClaudeBackend.versionHeader)
+        : AiHttp(authorization: _authorization);
   }
 
   final Uri address;
   final Duration timeout;
-  final String? _authorization;
+  final String? _key;
+  String? get _authorization => _key == null ? null : 'Bearer $_key';
   late final AiHttp _http;
-  OpenAiBackend? _asking;
+  AiBackend? _asking;
   var _closed = false;
 
   /// The service's models; null when it has no list to give.
@@ -49,7 +54,11 @@ class CustomServiceClient {
     final Map<String, Object?> json;
     try {
       json = await _http.json(
-        address.replace(pathSegments: [...address.pathSegments, 'models']),
+        address.replace(
+          pathSegments: [...address.pathSegments, 'models'],
+          // Claude's list comes in pages; this is the largest.
+          queryParameters: speaksClaude(address) ? {'limit': '1000'} : null,
+        ),
         timeout: timeout,
       );
     } on AiHttpException catch (error) {
@@ -88,27 +97,58 @@ class CustomServiceClient {
     },
   );
 
+  static const _question = [
+    AiMessage.user('Call the tool report_number with the number 7.'),
+  ];
+
+  static bool _calledProbe(AiReply reply) =>
+      reply.toolCalls.any((call) => call.name == _probe.name);
+
   /// Asks [model] to call a harmless tool. This spends a few hundred tokens.
-  Future<ServiceTrial> tryModel(String model) async {
+  Future<ServiceTrial> tryModel(String model) =>
+      speaksClaude(address) ? _tryClaude(model) : _tryOpenAi(model);
+
+  Future<ServiceTrial> _tryClaude(String model) async {
+    final asking = ClaudeBackend(
+      baseUri: address,
+      model: model,
+      apiKey: _key,
+      timeout: timeout,
+    );
+    _asking = asking;
+    try {
+      final reply = await asking.chat(_question, tools: const [_probe]);
+      return ServiceTrial(
+        canUseTools: _calledProbe(reply),
+        refusedFields: const {},
+      );
+    } on AiHttpException catch (error) {
+      throw explainServiceError(error);
+    } finally {
+      asking.close();
+      _asking = null;
+    }
+  }
+
+  Future<ServiceTrial> _tryOpenAi(String model) async {
     final refused = <String>{};
     var tools = const [_probe];
     while (true) {
       if (_closed) {
         throw const AiException(AiErrorCode.cancelled, 'trial was closed');
       }
-      final asking = _asking = OpenAiBackend(
+      final asking = OpenAiBackend(
         baseUri: address,
         model: model,
         authorization: _authorization,
         timeout: timeout,
         refusedFields: {...refused},
       );
+      _asking = asking;
       try {
-        final reply = await asking.chat(const [
-          AiMessage.user('Call the tool report_number with the number 7.'),
-        ], tools: tools);
+        final reply = await asking.chat(_question, tools: tools);
         return ServiceTrial(
-          canUseTools: reply.toolCalls.any((call) => call.name == _probe.name),
+          canUseTools: _calledProbe(reply),
           refusedFields: refused,
         );
       } on AiHttpException catch (error) {
@@ -153,6 +193,15 @@ class CustomServiceClient {
 /// Tells apart the errors a user can do something about.
 AiException explainServiceError(AiHttpException error) =>
     switch (error.status) {
+      // Claude reports these two as a wrong request.
+      400 when error.body.contains('credit balance is too low') => AiException(
+        AiErrorCode.outOfCredit,
+        error.message,
+      ),
+      400 when error.body.contains('prompt is too long') => AiException(
+        AiErrorCode.tooLong,
+        error.message,
+      ),
       401 || 403 => AiException(AiErrorCode.keyRejected, error.message),
       402 => AiException(AiErrorCode.outOfCredit, error.message),
       404 => AiException(AiErrorCode.modelRemoved, error.message),

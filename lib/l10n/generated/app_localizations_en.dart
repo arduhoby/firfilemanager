@@ -1097,6 +1097,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get assistantErrorRefused =>
+      'The model declined this request because of its safety rules. Ask in other words or choose another model.';
+
+  @override
   String get assistantErrorKeyRejected =>
       'The service did not accept the key. Check it or create a new one.';
 
@@ -1114,7 +1118,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get assistantServicesTitle => 'OpenAI-compatible services';
+  String get assistantServicesTitle => 'Claude and OpenAI-compatible services';
 
   @override
   String get assistantServicesHint =>

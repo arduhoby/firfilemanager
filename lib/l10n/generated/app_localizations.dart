@@ -1988,6 +1988,12 @@ abstract class AppLocalizations {
   /// **'{service} gave an unexpected answer. It may be an old version; update it and try again.'**
   String assistantSourceUnsupported(String service);
 
+  /// No description provided for @assistantErrorRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The model declined this request because of its safety rules. Ask in other words or choose another model.'**
+  String get assistantErrorRefused;
+
   /// No description provided for @assistantErrorKeyRejected.
   ///
   /// In en, this message translates to:
@@ -2015,7 +2021,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantServicesTitle.
   ///
   /// In en, this message translates to:
-  /// **'OpenAI-compatible services'**
+  /// **'Claude and OpenAI-compatible services'**
   String get assistantServicesTitle;
 
   /// No description provided for @assistantServicesHint.

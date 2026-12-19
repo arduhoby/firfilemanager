@@ -28,6 +28,9 @@ enum AiErrorCode {
   /// Too many questions, or tokens, for now.
   rateLimited,
 
+  /// The model declined to answer.
+  refused,
+
   /// The service no longer has the chosen model.
   modelRemoved,
 

@@ -107,6 +107,7 @@ class _CustomServiceDialogState extends ConsumerState<CustomServiceDialog> {
     if (template == null) return;
     _name.text = template.label;
     _address.text = template.address;
+    _model.text = template.model ?? '';
   });
 
   /// Runs [work] with the address and key in the form.
