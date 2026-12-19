@@ -1002,11 +1002,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantErrorModelMissing =>
-      'Model bulunamadı. Ayarlar → Asistan bölümünden bir model seç.';
-
-  @override
-  String get assistantErrorServerMissing =>
-      'llama-server bulunamadı. Ayarlar → Asistan bölümünden programın yerini seç.';
+      'Model seçilmedi. Asistan panelinden ya da Ayarlar → Asistan bölümünden bir model seç.';
 
   @override
   String get assistantErrorStartFailed => 'Model başlatılamadı. Ayrıntı logda.';
@@ -1042,9 +1038,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantSourceModel => 'Cevap veren model';
-
-  @override
-  String get assistantSourceOwn => 'Uygulamanın kendi modeli';
 
   @override
   String get assistantSourceNoTools => 'araç kullanamıyor';
@@ -1372,63 +1365,27 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu bilgisayardaki bir model hiçbir şeyi dışarı göndermez. İnternetteki bir hizmet için önce izin istenir.';
 
   @override
-  String get assistantSettingsModel => 'Model dosyası';
-
-  @override
-  String get assistantSettingsServer => 'llama-server programı';
-
-  @override
-  String get assistantSettingsDefault => 'Varsayılan konum';
-
-  @override
-  String get assistantSettingsAuto => 'Otomatik bulunur';
-
-  @override
-  String get assistantSettingsChoose => 'Seç';
-
-  @override
-  String get assistantSettingsReset => 'Varsayılana dön';
-
-  @override
-  String assistantModelMissing(String size) {
-    return 'Model henüz bu bilgisayarda yok ($size).';
+  String assistantOldModel(String size) {
+    return 'Eski model dosyası: $size GB';
   }
 
   @override
-  String get assistantModelReady => 'Model hazır.';
+  String get assistantOldModelHint =>
+      'Uygulamanın önceki sürümü indirmişti; artık kullanılmıyor.';
 
   @override
-  String get assistantModelChecking => 'Model denetleniyor…';
+  String get assistantOldModelDelete => 'Sil';
 
   @override
-  String get assistantModelDownload => 'Modeli indir';
+  String get assistantOldModelAsk => 'Eski model silinsin mi?';
 
   @override
-  String get assistantModelRetry => 'Yeniden dene';
+  String get assistantOldModelPermanent =>
+      'Dosya çöp kutusuna gitmeden kalıcı olarak silinir. Ollama ve LM Studio\'nun modellerine dokunulmaz.';
 
   @override
-  String get assistantModelCancel => 'Durdur';
-
-  @override
-  String assistantModelDownloading(String done, String total) {
-    return 'Model indiriliyor: $done / $total';
-  }
-
-  @override
-  String get assistantModelResumeNote =>
-      'Durdurulan indirme kaldığı yerden devam eder.';
-
-  @override
-  String get assistantModelFailedNetwork =>
-      'İndirme yarıda kaldı; bağlantıyı denetleyip yeniden dene. Kaldığı yerden devam eder.';
-
-  @override
-  String get assistantModelFailedIntegrity =>
-      'İndirilen dosya bozuktu ve silindi. Yeniden dene.';
-
-  @override
-  String get assistantModelFailedStorage =>
-      'Model kaydedilemedi. Diskte yeterli boş yer var mı?';
+  String get assistantOldModelFailed =>
+      'Dosya silinemedi. Başka bir program kullanıyor olabilir.';
 
   @override
   String get assistantOfferTitle => 'Asistan';
@@ -1442,16 +1399,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantOfferSkip => 'Şimdi değil';
-
-  @override
-  String get assistantSettingsModelFolder => 'İndirme klasörü';
-
-  @override
-  String get assistantSettingsAppFolder => 'Uygulamanın kendi klasörü';
-
-  @override
-  String get assistantSettingsFolderNote =>
-      'Önceden indirilen model yerinde kalır; yeni klasöre taşı ya da yeniden indir.';
 
   @override
   String get assistantAsk => 'Asistana sor';

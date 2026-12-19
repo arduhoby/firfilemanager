@@ -81,3 +81,7 @@ class AiProgramLocator {
 final aiProgramLocatorProvider = Provider<AiProgramLocator>(
   (ref) => AiProgramLocator(),
 );
+
+/// Whether this platform has the assistant: desktops only.
+bool get localAssistantSupported =>
+    Platform.isMacOS || Platform.isWindows || Platform.isLinux;

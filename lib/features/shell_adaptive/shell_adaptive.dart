@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/platform/llama_server_locator.dart';
+import '../../core/platform/ai_program_locator.dart';
 import '../assistant/assistant_model_offer.dart';
 
 import 'double_back_exit_wrapper.dart';
@@ -14,10 +14,7 @@ import 'mobile_shell.dart';
 /// This is the top-level container for the file manager UI. It wraps the
 /// router's child widget and provides the appropriate shell layout.
 class ShellAdaptive extends StatelessWidget {
-  const ShellAdaptive({
-    required this.child,
-    super.key,
-  });
+  const ShellAdaptive({required this.child, super.key});
 
   /// The router child widget to display inside the shell
   final Widget child;

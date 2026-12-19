@@ -1,13 +1,10 @@
 /// Why the model could not answer. The UI turns [code] into a message
 /// in the user's language; [message] is for the log.
 enum AiErrorCode {
-  /// The model file is not where the settings say.
+  /// No model is chosen.
   modelMissing,
 
-  /// No llama-server program was found for this platform.
-  serverMissing,
-
-  /// llama-server stopped or never became ready.
+  /// The program on this computer could not load the model.
   startFailed,
 
   /// The model did not answer in time.

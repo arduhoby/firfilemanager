@@ -23,7 +23,6 @@ import 'assistant_package_cards.dart';
 import 'assistant_planner.dart';
 import 'assistant_settings_text.dart';
 import 'assistant_task_cards.dart';
-import 'model_setup_controller.dart';
 
 /// The assistant beside the panels: the conversation, the proposals waiting
 /// for approval, and the question field. Hidden when the assistant is off
@@ -134,12 +133,7 @@ class _SourceLine extends ConsumerWidget {
     final address = source?.address;
     final String text;
     if (choice == null) {
-      final own = ref.watch(
-        modelSetupProvider.select((s) => s.phase == ModelSetupPhase.ready),
-      );
-      text = own
-          ? '${l10n.assistantSourceOwn} · ${l10n.assistantPlaceHere}'
-          : l10n.assistantSourceNone;
+      text = l10n.assistantSourceNone;
     } else if (!choice.runsOnInternet) {
       text =
           '${choice.model} · ${choice.service.label} · '
@@ -238,10 +232,6 @@ class _ModelNotice extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(settingsProvider.select((s) => s.aiModel)) != null) {
-      return const SizedBox.shrink();
-    }
-    final phase = ref.watch(modelSetupProvider.select((s) => s.phase));
-    if (phase == ModelSetupPhase.ready || phase == ModelSetupPhase.checking) {
       return const SizedBox.shrink();
     }
     final l10n = gen.AppLocalizations.of(context)!;
@@ -479,7 +469,6 @@ String? refusalHint(
 
 String errorText(gen.AppLocalizations l10n, AiErrorCode code) => switch (code) {
   AiErrorCode.modelMissing => l10n.assistantErrorModelMissing,
-  AiErrorCode.serverMissing => l10n.assistantErrorServerMissing,
   AiErrorCode.startFailed => l10n.assistantErrorStartFailed,
   AiErrorCode.timeout => l10n.assistantErrorTimeout,
   AiErrorCode.serverError => l10n.assistantErrorServer,

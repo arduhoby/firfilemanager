@@ -5,12 +5,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../settings/settings_provider.dart';
+import 'ai_exception.dart';
 import 'ai_models.dart';
 import 'ai_permissions.dart';
 import 'ai_service.dart';
 import 'internet_backend.dart';
 import 'lm_studio_backend.dart';
-import 'local_model_service.dart';
 import 'ollama_backend.dart';
 
 /// Where the assistant's answers come from: a model on this computer or a
@@ -28,16 +28,30 @@ abstract interface class AiBackend {
   void cancel();
 }
 
-/// The backend the assistant asks: the model the settings name, or the app's
-/// own model. Choosing another one, or switching the assistant off, frees
-/// what the old one holds.
+/// Answers while no model is chosen: with what to do about it.
+class _NoModel implements AiBackend {
+  const _NoModel();
+
+  @override
+  Future<AiReply> chat(
+    List<AiMessage> messages, {
+    List<AiToolSpec> tools = const [],
+  }) async =>
+      throw const AiException(AiErrorCode.modelMissing, 'no model is chosen');
+
+  @override
+  void cancel() {}
+}
+
+/// The backend the assistant asks: the model the settings name. Choosing
+/// another one, or switching the assistant off, frees what the old one holds.
 final aiBackendProvider = Provider<AiBackend>((ref) {
   final (choice, _) = ref.watch(
     settingsProvider.select((s) => (s.aiModel, s.assistantEnabled)),
   );
   switch (choice?.service) {
     case null:
-      return ref.watch(localModelServiceProvider);
+      return const _NoModel();
     case AiService.ollama:
       final backend = OllamaBackend(model: choice!.model);
       ref.onDispose(() {

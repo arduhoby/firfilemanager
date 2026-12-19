@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -55,7 +56,7 @@ void main() {
 
   OpenAiBackend backend(
     String path, {
-    String? model,
+    String model = 'm',
     String? authorization,
     Duration timeout = const Duration(seconds: 5),
   }) {
@@ -206,6 +207,7 @@ void main() {
     silent.listen((request) => request.drain<void>());
     final waiting = OpenAiBackend(
       baseUri: Uri.parse('http://127.0.0.1:${silent.port}/v1'),
+      model: 'm',
       timeout: const Duration(milliseconds: 100),
     );
     addTearDown(waiting.close);
@@ -214,5 +216,31 @@ void main() {
       waiting.chat(const [AiMessage.user('a')]),
       fails(AiErrorCode.timeout),
     );
+  });
+
+  test('a question that is stopped ends at once', () async {
+    // A server that reads the request and never answers.
+    final silent = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => silent.close(force: true));
+    final asked = Completer<void>();
+    silent.listen((request) async {
+      await request.drain<void>();
+      asked.complete();
+    });
+    final waiting = OpenAiBackend(
+      baseUri: Uri.parse('http://127.0.0.1:${silent.port}/v1'),
+      model: 'm',
+    );
+    addTearDown(waiting.close);
+
+    final asking = expectLater(
+      waiting
+          .chat(const [AiMessage.user('zip le')])
+          .timeout(const Duration(seconds: 2)),
+      fails(AiErrorCode.cancelled),
+    );
+    await asked.future;
+    waiting.cancel();
+    await asking;
   });
 }

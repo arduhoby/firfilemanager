@@ -7,7 +7,7 @@ import 'ai_models.dart';
 class OpenAiBackend implements AiBackend {
   OpenAiBackend({
     required this.baseUri,
-    this.model,
+    required this.model,
     String? authorization,
     this.timeout = const Duration(minutes: 3),
     this.maxTokens = 1024,
@@ -18,8 +18,7 @@ class OpenAiBackend implements AiBackend {
   /// `https://api.openai.com/v1`.
   final Uri baseUri;
 
-  /// The model to ask; null for a server that runs only one.
-  final String? model;
+  final String model;
 
   final Duration timeout;
 
@@ -37,25 +36,22 @@ class OpenAiBackend implements AiBackend {
   @override
   void cancel() => _http.cancel();
 
-  /// [extra] adds fields that only this service knows.
   @override
   Future<AiReply> chat(
     List<AiMessage> messages, {
     List<AiToolSpec> tools = const [],
     double temperature = 0,
-    Map<String, Object?> extra = const {},
   }) async {
     final json = await _http.json(
       _endpoint,
       timeout: timeout,
       body: {
-        if (model != null) 'model': model,
+        'model': model,
         'messages': [for (final message in messages) message.toJson()],
         if (tools.isNotEmpty)
           'tools': [for (final tool in tools) tool.toJson()],
         if (!refusedFields.contains('temperature')) 'temperature': temperature,
         if (!refusedFields.contains('max_tokens')) 'max_tokens': maxTokens,
-        ...extra,
       },
     );
     return _parseReply(json);

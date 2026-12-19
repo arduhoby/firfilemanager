@@ -1853,14 +1853,8 @@ abstract class AppLocalizations {
   /// No description provided for @assistantErrorModelMissing.
   ///
   /// In en, this message translates to:
-  /// **'The model was not found. Choose one under Settings → Assistant.'**
+  /// **'No model is chosen. Choose one in the assistant panel or under Settings → Assistant.'**
   String get assistantErrorModelMissing;
-
-  /// No description provided for @assistantErrorServerMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'llama-server was not found. Choose it under Settings → Assistant.'**
-  String get assistantErrorServerMissing;
 
   /// No description provided for @assistantErrorStartFailed.
   ///
@@ -1921,12 +1915,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Model that answers'**
   String get assistantSourceModel;
-
-  /// No description provided for @assistantSourceOwn.
-  ///
-  /// In en, this message translates to:
-  /// **'The app\'s own model'**
-  String get assistantSourceOwn;
 
   /// No description provided for @assistantSourceNoTools.
   ///
@@ -2426,107 +2414,41 @@ abstract class AppLocalizations {
   /// **'A model on this computer sends nothing anywhere. A service on the internet needs your permission first.'**
   String get assistantSettingsEnableHint;
 
-  /// No description provided for @assistantSettingsModel.
+  /// No description provided for @assistantOldModel.
   ///
   /// In en, this message translates to:
-  /// **'Model file'**
-  String get assistantSettingsModel;
+  /// **'Old model file: {size} GB'**
+  String assistantOldModel(String size);
 
-  /// No description provided for @assistantSettingsServer.
+  /// No description provided for @assistantOldModelHint.
   ///
   /// In en, this message translates to:
-  /// **'llama-server program'**
-  String get assistantSettingsServer;
+  /// **'An earlier version of the app downloaded it; it is no longer used.'**
+  String get assistantOldModelHint;
 
-  /// No description provided for @assistantSettingsDefault.
+  /// No description provided for @assistantOldModelDelete.
   ///
   /// In en, this message translates to:
-  /// **'Default location'**
-  String get assistantSettingsDefault;
+  /// **'Delete'**
+  String get assistantOldModelDelete;
 
-  /// No description provided for @assistantSettingsAuto.
+  /// No description provided for @assistantOldModelAsk.
   ///
   /// In en, this message translates to:
-  /// **'Found automatically'**
-  String get assistantSettingsAuto;
+  /// **'Delete the old model?'**
+  String get assistantOldModelAsk;
 
-  /// No description provided for @assistantSettingsChoose.
+  /// No description provided for @assistantOldModelPermanent.
   ///
   /// In en, this message translates to:
-  /// **'Choose'**
-  String get assistantSettingsChoose;
+  /// **'The file is deleted for good, not moved to the Trash. Models of Ollama and LM Studio are not touched.'**
+  String get assistantOldModelPermanent;
 
-  /// No description provided for @assistantSettingsReset.
+  /// No description provided for @assistantOldModelFailed.
   ///
   /// In en, this message translates to:
-  /// **'Use the default'**
-  String get assistantSettingsReset;
-
-  /// No description provided for @assistantModelMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'The model is not on this computer yet ({size}).'**
-  String assistantModelMissing(String size);
-
-  /// No description provided for @assistantModelReady.
-  ///
-  /// In en, this message translates to:
-  /// **'The model is ready.'**
-  String get assistantModelReady;
-
-  /// No description provided for @assistantModelChecking.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking the model…'**
-  String get assistantModelChecking;
-
-  /// No description provided for @assistantModelDownload.
-  ///
-  /// In en, this message translates to:
-  /// **'Download the model'**
-  String get assistantModelDownload;
-
-  /// No description provided for @assistantModelRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Try again'**
-  String get assistantModelRetry;
-
-  /// No description provided for @assistantModelCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Stop'**
-  String get assistantModelCancel;
-
-  /// No description provided for @assistantModelDownloading.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloading the model: {done} of {total}'**
-  String assistantModelDownloading(String done, String total);
-
-  /// No description provided for @assistantModelResumeNote.
-  ///
-  /// In en, this message translates to:
-  /// **'A stopped download continues where it stopped.'**
-  String get assistantModelResumeNote;
-
-  /// No description provided for @assistantModelFailedNetwork.
-  ///
-  /// In en, this message translates to:
-  /// **'The download failed; check the connection and try again. It continues where it stopped.'**
-  String get assistantModelFailedNetwork;
-
-  /// No description provided for @assistantModelFailedIntegrity.
-  ///
-  /// In en, this message translates to:
-  /// **'The downloaded file was damaged and was deleted. Try again.'**
-  String get assistantModelFailedIntegrity;
-
-  /// No description provided for @assistantModelFailedStorage.
-  ///
-  /// In en, this message translates to:
-  /// **'The model could not be saved. Is there enough free space?'**
-  String get assistantModelFailedStorage;
+  /// **'The file could not be deleted. Another program may be using it.'**
+  String get assistantOldModelFailed;
 
   /// No description provided for @assistantOfferTitle.
   ///
@@ -2551,24 +2473,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not now'**
   String get assistantOfferSkip;
-
-  /// No description provided for @assistantSettingsModelFolder.
-  ///
-  /// In en, this message translates to:
-  /// **'Download folder'**
-  String get assistantSettingsModelFolder;
-
-  /// No description provided for @assistantSettingsAppFolder.
-  ///
-  /// In en, this message translates to:
-  /// **'The app\'s own folder'**
-  String get assistantSettingsAppFolder;
-
-  /// No description provided for @assistantSettingsFolderNote.
-  ///
-  /// In en, this message translates to:
-  /// **'A model already downloaded stays where it is; move it into the new folder or download it again.'**
-  String get assistantSettingsFolderNote;
 
   /// No description provided for @assistantAsk.
   ///

@@ -1,8 +1,8 @@
 // The whole assistant path with the real model: a Turkish request, the
 // model's tool call, the planner's checks and the operation engine.
-// Opt-in: set FIR_AI_MODEL to a GGUF file, or FIR_AI_OLLAMA or
-// FIR_AI_LM_STUDIO to a model of the one running on this computer. For Claude
-// set FIR_AI_CLAUDE to a model and ANTHROPIC_API_KEY; this costs money.
+// Opt-in: set FIR_AI_OLLAMA or FIR_AI_LM_STUDIO to a model of the one running
+// on this computer. For Claude set FIR_AI_CLAUDE to a model and
+// ANTHROPIC_API_KEY; this costs money.
 import 'dart:io';
 
 import 'package:fir_file_manager/core/platform/mole.dart';
@@ -11,7 +11,6 @@ import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
 import 'package:fir_file_manager/core/ai/claude_backend.dart';
 import 'package:fir_file_manager/core/ai/lm_studio_backend.dart';
-import 'package:fir_file_manager/core/ai/local_model_service.dart';
 import 'package:fir_file_manager/core/ai/ollama_backend.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
@@ -44,10 +43,7 @@ final _lmStudioModel = Platform.environment['FIR_AI_LM_STUDIO'];
 final _claudeModel = Platform.environment['FIR_AI_CLAUDE'];
 
 final Object _skip =
-    _ollamaModel == null &&
-        _lmStudioModel == null &&
-        _claudeModel == null &&
-        Platform.environment['FIR_AI_MODEL'] == null
+    _ollamaModel == null && _lmStudioModel == null && _claudeModel == null
     ? 'No model is named in the environment; the live test is opt-in'
     : false;
 
@@ -71,9 +67,7 @@ AiBackend _liveBackend() {
     addTearDown(backend.close);
     return backend;
   }
-  final service = LocalModelService(config: () => defaultLocalModelConfig());
-  addTearDown(service.stop);
-  return service;
+  throw StateError('no model is named in the environment');
 }
 
 void main() {

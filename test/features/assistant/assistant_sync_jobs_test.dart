@@ -1,8 +1,7 @@
 import 'dart:io';
 
+import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
-import 'package:fir_file_manager/core/ai/llama_server.dart';
-import 'package:fir_file_manager/core/ai/local_model_service.dart';
 import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
 import 'package:fir_file_manager/core/storage/storage_provider.dart';
 import 'package:fir_file_manager/features/assistant/assistant_context.dart';
@@ -85,13 +84,7 @@ class _FakeJobs implements AssistantSyncJobs {
   Future<SyncRunReport> run(SyncJob job) async => nextReport!;
 }
 
-class _ScriptedModel extends LocalModelService {
-  _ScriptedModel()
-    : super(
-        config: () async =>
-            const LlamaServerConfig(serverPath: '', modelPath: ''),
-      );
-
+class _ScriptedModel implements AiBackend {
   final List<AiReply> replies = [];
   final List<List<AiMessage>> asked = [];
 
@@ -99,11 +92,13 @@ class _ScriptedModel extends LocalModelService {
   Future<AiReply> chat(
     List<AiMessage> messages, {
     List<AiToolSpec> tools = const [],
-    bool thinking = false,
   }) async {
     asked.add(messages);
     return replies.removeAt(0);
   }
+
+  @override
+  void cancel() {}
 }
 
 AiReply _call(String name, Map<String, Object?> arguments) => AiReply(
@@ -339,7 +334,7 @@ void main() {
       model = _ScriptedModel();
       container = ProviderContainer(
         overrides: [
-          localModelServiceProvider.overrideWithValue(model),
+          aiBackendProvider.overrideWithValue(model),
           assistantSyncJobsProvider.overrideWithValue(fakeJobs),
           assistantContextProvider.overrideWithValue(
             () async => AssistantContext(

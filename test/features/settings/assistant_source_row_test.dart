@@ -4,7 +4,6 @@ import 'package:fir_file_manager/core/ai/custom_service.dart';
 import 'package:fir_file_manager/core/ai/custom_service_store.dart';
 import 'package:fir_file_manager/core/platform/ai_program_locator.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
-import 'package:fir_file_manager/features/assistant/model_setup_controller.dart';
 import 'package:fir_file_manager/features/settings/assistant_source_row.dart';
 import 'package:fir_file_manager/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -21,14 +20,6 @@ class _Settings extends Settings {
   @override
   Future<void> setAiModel(AiModelChoice? choice) async =>
       state = state.copyWith(aiModel: choice, clearAiModel: choice == null);
-}
-
-class _Setup extends ModelSetupController {
-  _Setup(this._phase);
-  final ModelSetupPhase _phase;
-
-  @override
-  ModelSetupState build() => ModelSetupState(phase: _phase);
 }
 
 class _Programs extends AiProgramLocator {
@@ -53,7 +44,6 @@ void main() {
   Future<ProviderContainer> show(
     WidgetTester tester, {
     AiModelChoice? chosen,
-    bool own = true,
     AiProgramLocator? programs,
     required ServiceModels Function(AiService service) find,
   }) async {
@@ -61,9 +51,6 @@ void main() {
       overrides: [
         settingsProvider.overrideWith(() => _Settings(chosen)),
         customServicesProvider.overrideWith(_NoServices.new),
-        modelSetupProvider.overrideWith(
-          () => _Setup(own ? ModelSetupPhase.ready : ModelSetupPhase.missing),
-        ),
         aiProgramLocatorProvider.overrideWithValue(programs ?? _Programs()),
         serviceModelsProvider.overrideWith(
           (ref, service) async => find(service),
@@ -120,12 +107,6 @@ void main() {
     await tester.tap(find.text('Qwen3.5 4B · LM Studio').last);
     await tester.pumpAndSettle();
     expect(model(), const AiModelChoice(AiService.lmStudio, 'qwen/qwen3.5-4b'));
-
-    await tester.tap(find.byKey(const ValueKey('assistant-source-model')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Uygulamanın kendi modeli').last);
-    await tester.pumpAndSettle();
-    expect(model(), isNull);
   });
 
   testWidgets(
@@ -153,13 +134,10 @@ void main() {
   const closed = ServiceModels.none(ServiceState.closed);
 
   testWidgets('without any model the three ways are explained', (tester) async {
-    await show(tester, own: false, find: (_) => closed);
+    await show(tester, find: (_) => closed);
     expect(find.text('Model seçilmedi'), findsOneWidget);
     expect(find.textContaining('Üç yoldan biri yeter'), findsOneWidget);
     expect(find.text('Aç'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('assistant-source-model')));
-    await tester.pumpAndSettle();
-    expect(find.text('Uygulamanın kendi modeli'), findsNothing);
   });
 
   testWidgets('a closed program is told from a missing one', (tester) async {
@@ -175,7 +153,6 @@ void main() {
     );
     // Only Ollama is ready once it is open.
     expect(find.text('Aç'), findsOneWidget);
-    expect(find.textContaining('Üç yoldan'), findsNothing);
   });
 
   testWidgets('Ollama is opened only by the button', (tester) async {

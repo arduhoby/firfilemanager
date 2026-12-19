@@ -1,7 +1,7 @@
 import 'package:fir_file_manager/core/ai/ai_backend.dart';
+import 'package:fir_file_manager/core/ai/ai_exception.dart';
 import 'package:fir_file_manager/core/ai/ai_service.dart';
 import 'package:fir_file_manager/core/ai/lm_studio_backend.dart';
-import 'package:fir_file_manager/core/ai/local_model_service.dart';
 import 'package:fir_file_manager/core/ai/ollama_backend.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,28 +19,35 @@ void main() {
   // LM Studio's model is unloaded when the app closes.
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test("the assistant asks the app's model, until another model is chosen", () {
-    AiBackend chosen(AiModelChoice? model) {
-      final container = ProviderContainer(
-        overrides: [
-          settingsProvider.overrideWith(() => _Settings(model)),
-          localModelServiceProvider.overrideWithValue(
-            LocalModelService(config: () => throw UnimplementedError()),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-      return container.read(aiBackendProvider);
-    }
+  test(
+    'the assistant asks the chosen model, and says when there is none',
+    () async {
+      AiBackend chosen(AiModelChoice? model) {
+        final container = ProviderContainer(
+          overrides: [settingsProvider.overrideWith(() => _Settings(model))],
+        );
+        addTearDown(container.dispose);
+        return container.read(aiBackendProvider);
+      }
 
-    expect(chosen(null), isA<LocalModelService>());
-    expect(
-      chosen(const AiModelChoice(AiService.ollama, 'gemma4:12b')),
-      isA<OllamaBackend>().having((b) => b.model, 'model', 'gemma4:12b'),
-    );
-    expect(
-      chosen(const AiModelChoice(AiService.lmStudio, 'qwen')),
-      isA<LmStudioBackend>().having((b) => b.model, 'model', 'qwen'),
-    );
-  });
+      await expectLater(
+        chosen(null).chat(const []),
+        throwsA(
+          isA<AiException>().having(
+            (e) => e.code,
+            'code',
+            AiErrorCode.modelMissing,
+          ),
+        ),
+      );
+      expect(
+        chosen(const AiModelChoice(AiService.ollama, 'gemma4:12b')),
+        isA<OllamaBackend>().having((b) => b.model, 'model', 'gemma4:12b'),
+      );
+      expect(
+        chosen(const AiModelChoice(AiService.lmStudio, 'qwen')),
+        isA<LmStudioBackend>().having((b) => b.model, 'model', 'qwen'),
+      );
+    },
+  );
 }

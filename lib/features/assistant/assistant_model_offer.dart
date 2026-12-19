@@ -3,11 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/platform/llama_server_locator.dart';
+import '../../core/platform/ai_program_locator.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../l10n/generated/app_localizations.dart' as gen;
 import 'assistant_controller.dart';
-import 'model_setup_controller.dart';
 
 /// Asks once, on the first start, whether to use the assistant. It then
 /// opens its panel, where the user chooses a model; nothing is downloaded.
@@ -37,27 +36,21 @@ class _AssistantModelOfferState extends ConsumerState<AssistantModelOffer> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
-    final phase = widget.supported
-        ? ref.watch(modelSetupProvider.select((s) => s.phase))
-        : null;
     if (!_handled &&
         widget.supported &&
         settings.loaded &&
-        !settings.aiOfferAnswered &&
-        phase != ModelSetupPhase.checking) {
+        !settings.aiOfferAnswered) {
       _handled = true;
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => unawaited(_offer(settings, phase!)),
+        (_) => unawaited(_offer(settings)),
       );
     }
     return widget.child;
   }
 
-  Future<void> _offer(SettingsState settings, ModelSetupPhase phase) async {
+  Future<void> _offer(SettingsState settings) async {
     final notifier = ref.read(settingsProvider.notifier);
-    if (settings.assistantEnabled || phase == ModelSetupPhase.ready) {
-      // Switched on already, or the installer brought the model.
-      if (!settings.assistantEnabled) await notifier.setAssistantEnabled(true);
+    if (settings.assistantEnabled) {
       await notifier.setAiOfferAnswered();
       return;
     }

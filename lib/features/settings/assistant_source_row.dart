@@ -11,11 +11,10 @@ import '../../core/ai/internet_backend.dart';
 import '../../core/platform/ai_program_locator.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../assistant/model_setup_controller.dart';
 import 'ai_permission_dialog.dart';
 
-/// Which model answers: the app's own, one a program on this computer has,
-/// or a service the user added. One on the internet is only chosen after the
+/// Which model answers: one a program on this computer has, or a service the
+/// user added. One on the internet is only chosen after the
 /// user allowed sending data to it.
 class AssistantSourceRow extends ConsumerStatefulWidget {
   const AssistantSourceRow({super.key});
@@ -72,13 +71,9 @@ class _AssistantSourceRowState extends ConsumerState<AssistantSourceRow> {
     };
     final services = ref.watch(customServicesProvider).value;
     final looking = found.values.any((answer) => answer.isLoading);
-    final own = ref.watch(
-      modelSetupProvider.select((s) => s.phase == ModelSetupPhase.ready),
-    );
     final locator = ref.watch(aiProgramLocatorProvider);
     final nothing =
         !looking &&
-        !own &&
         services != null &&
         services.isEmpty &&
         !models.values.any((model) => model.canUseTools);
@@ -92,13 +87,12 @@ class _AssistantSourceRowState extends ConsumerState<AssistantSourceRow> {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DropdownButton<AiModelChoice?>(
+          DropdownButton<AiModelChoice>(
             key: const ValueKey('assistant-source-model'),
             isExpanded: true,
             value: chosen,
             hint: Text(l10n.assistantSourceNone),
             items: [
-              if (own) DropdownMenuItem(child: Text(l10n.assistantSourceOwn)),
               for (final MapEntry(key: choice, value: model) in models.entries)
                 DropdownMenuItem(
                   value: choice,
@@ -130,7 +124,7 @@ class _AssistantSourceRowState extends ConsumerState<AssistantSourceRow> {
                   ),
                 ),
             ],
-            onChanged: (choice) => unawaited(_choose(context, ref, choice)),
+            onChanged: (choice) => unawaited(_choose(context, ref, choice!)),
           ),
           for (final MapEntry(key: service, value: answer) in found.entries)
             _ProgramStatus(
@@ -208,10 +202,10 @@ bool _isChosen(CustomService service, AiModelChoice choice) =>
 Future<void> _choose(
   BuildContext context,
   WidgetRef ref,
-  AiModelChoice? choice,
+  AiModelChoice choice,
 ) async {
   final settings = ref.read(settingsProvider.notifier);
-  if (choice != null && choice.runsOnInternet) {
+  if (choice.runsOnInternet) {
     final InternetSource source;
     if (choice.service == AiService.ollamaCloud) {
       source = InternetSource.ollamaCloud(choice.model);

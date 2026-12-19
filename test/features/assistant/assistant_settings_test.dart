@@ -1,8 +1,7 @@
 import 'dart:io';
 
+import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
-import 'package:fir_file_manager/core/ai/llama_server.dart';
-import 'package:fir_file_manager/core/ai/local_model_service.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
 import 'package:fir_file_manager/core/theme/app_theme.dart';
@@ -18,21 +17,17 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _ScriptedModel extends LocalModelService {
-  _ScriptedModel()
-    : super(
-        config: () async =>
-            const LlamaServerConfig(serverPath: '', modelPath: ''),
-      );
-
+class _ScriptedModel implements AiBackend {
   final List<AiReply> replies = [];
 
   @override
   Future<AiReply> chat(
     List<AiMessage> messages, {
     List<AiToolSpec> tools = const [],
-    bool thinking = false,
   }) async => replies.removeAt(0);
+
+  @override
+  void cancel() {}
 }
 
 /// Records what the writer set, without a database.
@@ -149,7 +144,7 @@ void main() {
     final written = <SettingChange>[];
     final container = ProviderContainer(
       overrides: [
-        localModelServiceProvider.overrideWithValue(model),
+        aiBackendProvider.overrideWithValue(model),
         assistantContextProvider.overrideWithValue(
           () async => AssistantContext(
             active: AssistantPanel(provider: local, path: home.path),

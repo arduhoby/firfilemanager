@@ -1002,11 +1002,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantErrorModelMissing =>
-      'The model was not found. Choose one under Settings → Assistant.';
-
-  @override
-  String get assistantErrorServerMissing =>
-      'llama-server was not found. Choose it under Settings → Assistant.';
+      'No model is chosen. Choose one in the assistant panel or under Settings → Assistant.';
 
   @override
   String get assistantErrorStartFailed =>
@@ -1043,9 +1039,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantSourceModel => 'Model that answers';
-
-  @override
-  String get assistantSourceOwn => 'The app\'s own model';
 
   @override
   String get assistantSourceNoTools => 'cannot use tools';
@@ -1379,63 +1372,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'A model on this computer sends nothing anywhere. A service on the internet needs your permission first.';
 
   @override
-  String get assistantSettingsModel => 'Model file';
-
-  @override
-  String get assistantSettingsServer => 'llama-server program';
-
-  @override
-  String get assistantSettingsDefault => 'Default location';
-
-  @override
-  String get assistantSettingsAuto => 'Found automatically';
-
-  @override
-  String get assistantSettingsChoose => 'Choose';
-
-  @override
-  String get assistantSettingsReset => 'Use the default';
-
-  @override
-  String assistantModelMissing(String size) {
-    return 'The model is not on this computer yet ($size).';
+  String assistantOldModel(String size) {
+    return 'Old model file: $size GB';
   }
 
   @override
-  String get assistantModelReady => 'The model is ready.';
+  String get assistantOldModelHint =>
+      'An earlier version of the app downloaded it; it is no longer used.';
 
   @override
-  String get assistantModelChecking => 'Checking the model…';
+  String get assistantOldModelDelete => 'Delete';
 
   @override
-  String get assistantModelDownload => 'Download the model';
+  String get assistantOldModelAsk => 'Delete the old model?';
 
   @override
-  String get assistantModelRetry => 'Try again';
+  String get assistantOldModelPermanent =>
+      'The file is deleted for good, not moved to the Trash. Models of Ollama and LM Studio are not touched.';
 
   @override
-  String get assistantModelCancel => 'Stop';
-
-  @override
-  String assistantModelDownloading(String done, String total) {
-    return 'Downloading the model: $done of $total';
-  }
-
-  @override
-  String get assistantModelResumeNote =>
-      'A stopped download continues where it stopped.';
-
-  @override
-  String get assistantModelFailedNetwork =>
-      'The download failed; check the connection and try again. It continues where it stopped.';
-
-  @override
-  String get assistantModelFailedIntegrity =>
-      'The downloaded file was damaged and was deleted. Try again.';
-
-  @override
-  String get assistantModelFailedStorage =>
-      'The model could not be saved. Is there enough free space?';
+  String get assistantOldModelFailed =>
+      'The file could not be deleted. Another program may be using it.';
 
   @override
   String get assistantOfferTitle => 'Assistant';
@@ -1449,16 +1406,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantOfferSkip => 'Not now';
-
-  @override
-  String get assistantSettingsModelFolder => 'Download folder';
-
-  @override
-  String get assistantSettingsAppFolder => 'The app\'s own folder';
-
-  @override
-  String get assistantSettingsFolderNote =>
-      'A model already downloaded stays where it is; move it into the new folder or download it again.';
 
   @override
   String get assistantAsk => 'Ask the assistant';
