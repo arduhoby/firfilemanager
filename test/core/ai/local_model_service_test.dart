@@ -127,6 +127,69 @@ void main() {
     expect(fake.argument('--n-gpu-layers'), '0');
   });
 
+  group('a model the GPU could not load', () {
+    late File cpuOnlyFile;
+    late String modelPath;
+
+    setUp(() {
+      cpuOnlyFile = File('${temporary.path}/ai/cpu-only-model.txt');
+      modelPath = '${temporary.path}/model.gguf';
+    });
+
+    /// A service as a new run of the app makes it, on a 4 GB card.
+    LocalModelService newRun() {
+      final run = LocalModelService(
+        config: () async => LlamaServerConfig(
+          serverPath: '/bin/llama-server',
+          modelPath: modelPath,
+        ),
+        startServer: (config) {
+          fake.crashWhileLoading = config.gpuLayers > 0;
+          return LlamaServer.start(
+            config,
+            starter: fake.start,
+            pollInterval: const Duration(milliseconds: 10),
+          );
+        },
+        cpuOnlyFile: () async => cpuOnlyFile,
+      );
+      addTearDown(run.stop);
+      return run;
+    }
+
+    Future<int> startsOfNewRun() async {
+      final before = fake.starts.length;
+      final run = newRun();
+      await run.chat(const [AiMessage.user('bir')]);
+      await run.stop();
+      return fake.starts.length - before;
+    }
+
+    test('goes straight to the CPU after the app is reopened', () async {
+      expect(await startsOfNewRun(), 2);
+
+      expect(await startsOfNewRun(), 1);
+      expect(fake.argument('--n-gpu-layers'), '0');
+    });
+
+    test('does not keep another model off the GPU', () async {
+      await startsOfNewRun();
+      modelPath = '${temporary.path}/other.gguf';
+      File(modelPath).writeAsStringSync('GGUF');
+
+      expect(await startsOfNewRun(), 2);
+    });
+
+    test('gets another try on the GPU after a month', () async {
+      await startsOfNewRun();
+      cpuOnlyFile.setLastModifiedSync(
+        DateTime.now().subtract(const Duration(days: 31)),
+      );
+
+      expect(await startsOfNewRun(), 2);
+    });
+  });
+
   group('locator', () {
     test('a configured program wins', () {
       final locator = LlamaServerLocator(

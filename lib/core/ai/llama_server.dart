@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../platform/child_process_guard.dart';
 import 'ai_exception.dart';
 
 /// What llama-server needs to run the model.
@@ -37,7 +38,17 @@ Future<Process> _startProcess(
   String executable,
   List<String> arguments, {
   Map<String, String>? environment,
-}) => Process.start(executable, arguments, environment: environment);
+}) async {
+  final process = await Process.start(
+    executable,
+    arguments,
+    environment: environment,
+  );
+  if (Platform.isWindows && !endWithThisProcess(process.pid)) {
+    debugPrint('AI SERVER NOT TIED TO THE APP: pid=${process.pid}');
+  }
+  return process;
+}
 
 /// A llama-server process that serves the local model to this app only.
 ///

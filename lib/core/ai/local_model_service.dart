@@ -31,15 +31,18 @@ class LocalModelService {
     required Future<LlamaServerConfig> Function() config,
     Future<LlamaServer> Function(LlamaServerConfig config)? startServer,
     Future<File?> Function()? pidFile,
+    Future<File?> Function()? cpuOnlyFile,
     Future<bool> Function(int pid)? stopLeftover,
   }) : _config = config,
        _startServer = startServer ?? LlamaServer.start,
        _pidFile = pidFile ?? (() async => null),
+       _cpuOnlyFile = cpuOnlyFile ?? (() async => null),
        _stopLeftover = stopLeftover ?? stopLeftoverLlamaServer;
 
   final Future<LlamaServerConfig> Function() _config;
   final Future<LlamaServer> Function(LlamaServerConfig config) _startServer;
   final Future<File?> Function() _pidFile;
+  final Future<File?> Function() _cpuOnlyFile;
   final Future<bool> Function(int pid) _stopLeftover;
 
   LlamaServer? _server;
@@ -47,8 +50,12 @@ class LocalModelService {
   Future<LocalModelClient>? _starting;
 
   /// The model that failed to load on the GPU; later starts of it use the
-  /// CPU only, so the graphics driver is not reset again.
+  /// CPU only, so the graphics driver is not reset again. [_cpuOnlyFile]
+  /// keeps it for the next run of the app.
   String? _cpuOnlyModel;
+
+  /// How long a model is kept off the GPU; a new card or driver may hold it.
+  static const _cpuOnlyPeriod = Duration(days: 30);
 
   bool get isRunning => _server?.isRunning ?? false;
 
@@ -87,6 +94,7 @@ class LocalModelService {
   /// device while loading (seen on a 4 GB card); it then runs on the CPU,
   /// which still uses the card for the prompt.
   Future<LlamaServer> _startOnGpuOrCpu(LlamaServerConfig config) async {
+    _cpuOnlyModel ??= await _readCpuOnlyModel();
     if (_cpuOnlyModel == config.modelPath || config.gpuLayers == 0) {
       return _startServer(_withoutGpuLayers(config));
     }
@@ -97,7 +105,33 @@ class LocalModelService {
       debugPrint('AI SERVER GPU LOAD FAILED, retrying on the CPU');
       final server = await _startServer(_withoutGpuLayers(config));
       _cpuOnlyModel = config.modelPath;
+      await _writeCpuOnlyModel(config.modelPath);
       return server;
+    }
+  }
+
+  // Without the file the GPU is only tried once more, so trouble with it
+  // must not keep the assistant from starting.
+  Future<String?> _readCpuOnlyModel() async {
+    try {
+      final file = await _cpuOnlyFile();
+      if (file == null || !file.existsSync()) return null;
+      final age = DateTime.now().difference(file.lastModifiedSync());
+      return age > _cpuOnlyPeriod ? null : file.readAsStringSync();
+    } on FileSystemException catch (error) {
+      debugPrint('AI CPU-ONLY MODEL NOT READ: ${error.osError}');
+      return null;
+    }
+  }
+
+  Future<void> _writeCpuOnlyModel(String modelPath) async {
+    try {
+      final file = await _cpuOnlyFile();
+      if (file == null) return;
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(modelPath);
+    } on FileSystemException catch (error) {
+      debugPrint('AI CPU-ONLY MODEL NOT SAVED: ${error.osError}');
     }
   }
 
@@ -203,6 +237,8 @@ LocalModelService localModelService(Ref ref) {
     },
     pidFile: () async =>
         File(p.join((await aiSupportDirectory()).path, 'llama-server.pid')),
+    cpuOnlyFile: () async =>
+        File(p.join((await aiSupportDirectory()).path, 'cpu-only-model.txt')),
   );
   // A new model or program takes effect on the next question; switching the
   // assistant off frees the memory now.
