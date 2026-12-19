@@ -1,13 +1,14 @@
 // The whole assistant path with the real model: a Turkish request, the
 // model's tool call, the planner's checks and the operation engine.
-// Opt-in: set FIR_AI_MODEL to a GGUF file, or FIR_AI_OLLAMA to a model of
-// the Ollama running on this computer.
+// Opt-in: set FIR_AI_MODEL to a GGUF file, or FIR_AI_OLLAMA or
+// FIR_AI_LM_STUDIO to a model of the one running on this computer.
 import 'dart:io';
 
 import 'package:fir_file_manager/core/platform/mole.dart';
 import 'package:fir_file_manager/core/platform/package_manager.dart';
 import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
+import 'package:fir_file_manager/core/ai/lm_studio_backend.dart';
 import 'package:fir_file_manager/core/ai/local_model_service.dart';
 import 'package:fir_file_manager/core/ai/ollama_backend.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
@@ -37,15 +38,23 @@ class _NoVerification extends Settings {
 }
 
 final _ollamaModel = Platform.environment['FIR_AI_OLLAMA'];
+final _lmStudioModel = Platform.environment['FIR_AI_LM_STUDIO'];
 
 final Object _skip =
-    _ollamaModel == null && Platform.environment['FIR_AI_MODEL'] == null
-    ? 'FIR_AI_MODEL or FIR_AI_OLLAMA is not set; the live test is opt-in'
+    _ollamaModel == null &&
+        _lmStudioModel == null &&
+        Platform.environment['FIR_AI_MODEL'] == null
+    ? 'No model is named in the environment; the live test is opt-in'
     : false;
 
 AiBackend _liveBackend() {
   if (_ollamaModel case final model?) {
     final backend = OllamaBackend(model: model);
+    addTearDown(backend.close);
+    return backend;
+  }
+  if (_lmStudioModel case final model?) {
+    final backend = LmStudioBackend(model: model);
     addTearDown(backend.close);
     return backend;
   }
@@ -58,9 +67,9 @@ void main() {
   test(
     'the Ollama on this computer lists the model as one with tools',
     () async {
-      final models = await findOllamaModels();
+      final models = (await findOllamaModels()).models;
       // ignore: avoid_print
-      print('LIVE ${[for (final m in models!) (m.name, m.canUseTools)]}');
+      print('LIVE ${[for (final m in models) (m.name, m.canUseTools)]}');
 
       final chosen = models.singleWhere((m) => m.name == _ollamaModel);
       expect(chosen.canUseTools, isTrue);

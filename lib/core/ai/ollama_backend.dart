@@ -2,26 +2,10 @@ import 'ai_backend.dart';
 import 'ai_exception.dart';
 import 'ai_http.dart';
 import 'ai_models.dart';
+import 'ai_service.dart';
 
 /// Where Ollama listens unless its user moved it.
 final defaultOllamaUri = Uri.parse('http://127.0.0.1:11434');
-
-/// A model Ollama has.
-class OllamaModel {
-  const OllamaModel({
-    required this.name,
-    this.canUseTools = true,
-    this.runsInCloud = false,
-  });
-
-  final String name;
-
-  /// The assistant works through tools; a model without them cannot help.
-  final bool canUseTools;
-
-  /// Ollama only passes the question on to a service on the internet.
-  final bool runsInCloud;
-}
 
 /// Asks a model of the Ollama on this computer, through Ollama's own API:
 /// its OpenAI-compatible one cannot set the context, and the default is too
@@ -151,9 +135,8 @@ class OllamaBackend implements AiBackend {
   void close() => _http.close();
 }
 
-/// The chat models of the Ollama at [baseUri]; null when it does not answer,
-/// because it is closed or not installed.
-Future<List<OllamaModel>?> findOllamaModels({
+/// The chat models of the Ollama at [baseUri].
+Future<ServiceModels> findOllamaModels({
   Uri? baseUri,
   Duration timeout = const Duration(seconds: 3),
 }) async {
@@ -161,7 +144,7 @@ Future<List<OllamaModel>?> findOllamaModels({
   final http = AiHttp();
   try {
     final json = await http.json(base.resolve('/api/tags'), timeout: timeout);
-    final found = <OllamaModel>[];
+    final found = <ServiceModel>[];
     for (final raw in json['models'] as List? ?? const <Object?>[]) {
       if (raw case {'name': final String name}) {
         // Older versions list the abilities only with the model's details.
@@ -174,7 +157,7 @@ Future<List<OllamaModel>?> findOllamaModels({
             ))['capabilities'];
         if (abilities is List && !abilities.contains('completion')) continue;
         found.add(
-          OllamaModel(
+          ServiceModel(
             name: name,
             canUseTools: abilities is List && abilities.contains('tools'),
             runsInCloud: (raw['remote_host'] as String? ?? '').isNotEmpty,
@@ -182,9 +165,9 @@ Future<List<OllamaModel>?> findOllamaModels({
         );
       }
     }
-    return found..sort((a, b) => a.name.compareTo(b.name));
+    return ServiceModels(found..sort((a, b) => a.name.compareTo(b.name)));
   } on AiException {
-    return null;
+    return const ServiceModels.none(ServiceState.closed);
   } finally {
     http.close();
   }

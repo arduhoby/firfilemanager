@@ -1895,13 +1895,13 @@ abstract class AppLocalizations {
   /// No description provided for @assistantErrorUnreachable.
   ///
   /// In en, this message translates to:
-  /// **'The model service could not be reached. If you use Ollama, make sure it is running and try again.'**
+  /// **'The model service could not be reached. Check that Ollama or LM Studio is running and try again.'**
   String get assistantErrorUnreachable;
 
   /// No description provided for @assistantErrorModelRemoved.
   ///
   /// In en, this message translates to:
-  /// **'Ollama no longer has the chosen model. Choose another one under Settings → Assistant.'**
+  /// **'The chosen model can no longer be found. Choose another one under Settings → Assistant.'**
   String get assistantErrorModelRemoved;
 
   /// No description provided for @assistantErrorTooLong.
@@ -1949,20 +1949,44 @@ abstract class AppLocalizations {
   /// No description provided for @assistantSourceLooking.
   ///
   /// In en, this message translates to:
-  /// **'Looking for Ollama…'**
-  String get assistantSourceLooking;
+  /// **'Looking for {service}…'**
+  String assistantSourceLooking(String service);
 
   /// No description provided for @assistantSourceFound.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{Ollama is running but has no models.} =1{Found 1 model in Ollama.} other{Found {count} models in Ollama.}}'**
-  String assistantSourceFound(int count);
+  /// **'{count, plural, =0{{service} is running but has no models.} =1{{service}: found 1 model.} other{{service}: found {count} models.}}'**
+  String assistantSourceFound(String service, int count);
 
   /// No description provided for @assistantSourceClosed.
   ///
   /// In en, this message translates to:
-  /// **'Ollama could not be reached. If it is installed, open it and refresh the list.'**
-  String get assistantSourceClosed;
+  /// **'{service} is closed or not installed.'**
+  String assistantSourceClosed(String service);
+
+  /// No description provided for @assistantErrorContextTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'LM Studio loaded the model with a small context. Unload it there and ask again; the assistant then loads it with the right setting.'**
+  String get assistantErrorContextTooSmall;
+
+  /// No description provided for @assistantSourceLmStudioClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'LM Studio could not be reached. If it is installed, start its server in the Developer tab.'**
+  String get assistantSourceLmStudioClosed;
+
+  /// No description provided for @assistantSourceNeedsKey.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} asks for a key, which is not supported yet.'**
+  String assistantSourceNeedsKey(String service);
+
+  /// No description provided for @assistantSourceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} gave an unexpected answer. It may be an old version; update it and try again.'**
+  String assistantSourceUnsupported(String service);
 
   /// No description provided for @assistantSettingsTitle.
   ///

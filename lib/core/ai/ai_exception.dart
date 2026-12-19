@@ -25,6 +25,9 @@ enum AiErrorCode {
   /// The conversation does not fit into the model's context.
   tooLong,
 
+  /// The model is loaded with too little context for the assistant.
+  contextTooSmall,
+
   /// The model answered with nothing.
   emptyAnswer,
 

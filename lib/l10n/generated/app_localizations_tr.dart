@@ -1026,11 +1026,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantErrorUnreachable =>
-      'Model servisine ulaşılamadı. Ollama kullanıyorsan açık olduğundan emin ol ve yeniden dene.';
+      'Model servisine ulaşılamadı. Ollama ya da LM Studio açık mı bak ve yeniden dene.';
 
   @override
   String get assistantErrorModelRemoved =>
-      'Seçili model Ollama\'da bulunamadı. Ayarlar → Asistan bölümünden başka bir model seç.';
+      'Seçili model artık bulunamıyor. Ayarlar → Asistan bölümünden başka bir model seç.';
 
   @override
   String get assistantErrorTooLong =>
@@ -1056,22 +1056,43 @@ class AppLocalizationsTr extends AppLocalizations {
   String get assistantSourceRefresh => 'Listeyi yenile';
 
   @override
-  String get assistantSourceLooking => 'Ollama aranıyor…';
+  String assistantSourceLooking(String service) {
+    return '$service aranıyor…';
+  }
 
   @override
-  String assistantSourceFound(int count) {
+  String assistantSourceFound(String service, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Ollama\'da $count model bulundu.',
-      zero: 'Ollama açık ama modeli yok.',
+      other: '$service: $count model bulundu.',
+      zero: '$service açık ama modeli yok.',
     );
     return '$_temp0';
   }
 
   @override
-  String get assistantSourceClosed =>
-      'Ollama\'ya ulaşılamadı. Kuruluysa açıp listeyi yenile.';
+  String assistantSourceClosed(String service) {
+    return '$service kapalı ya da kurulu değil.';
+  }
+
+  @override
+  String get assistantErrorContextTooSmall =>
+      'Model LM Studio\'da küçük bağlamla yüklü. Modeli orada bellekten çıkarıp yeniden sor; asistan onu doğru ayarla kendisi yükler.';
+
+  @override
+  String get assistantSourceLmStudioClosed =>
+      'LM Studio\'ya ulaşılamadı. Kuruluysa Developer sekmesinden sunucusunu aç.';
+
+  @override
+  String assistantSourceNeedsKey(String service) {
+    return '$service anahtar istiyor; bu henüz desteklenmiyor.';
+  }
+
+  @override
+  String assistantSourceUnsupported(String service) {
+    return '$service beklenmeyen cevap verdi. Sürümü eski olabilir; güncelleyip yeniden dene.';
+  }
 
   @override
   String get assistantSettingsTitle => 'Asistan (deneysel)';

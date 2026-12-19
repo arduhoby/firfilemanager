@@ -263,7 +263,7 @@ LocalModelService localModelService(Ref ref) {
         s.aiModelFolder,
         s.aiServerPath,
         s.assistantEnabled,
-        s.aiOllamaModel,
+        s.aiModel,
       ),
     ),
     (_, _) => unawaited(service.stop()),

@@ -1027,11 +1027,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantErrorUnreachable =>
-      'The model service could not be reached. If you use Ollama, make sure it is running and try again.';
+      'The model service could not be reached. Check that Ollama or LM Studio is running and try again.';
 
   @override
   String get assistantErrorModelRemoved =>
-      'Ollama no longer has the chosen model. Choose another one under Settings → Assistant.';
+      'The chosen model can no longer be found. Choose another one under Settings → Assistant.';
 
   @override
   String get assistantErrorTooLong =>
@@ -1057,23 +1057,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantSourceRefresh => 'Refresh the list';
 
   @override
-  String get assistantSourceLooking => 'Looking for Ollama…';
+  String assistantSourceLooking(String service) {
+    return 'Looking for $service…';
+  }
 
   @override
-  String assistantSourceFound(int count) {
+  String assistantSourceFound(String service, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Found $count models in Ollama.',
-      one: 'Found 1 model in Ollama.',
-      zero: 'Ollama is running but has no models.',
+      other: '$service: found $count models.',
+      one: '$service: found 1 model.',
+      zero: '$service is running but has no models.',
     );
     return '$_temp0';
   }
 
   @override
-  String get assistantSourceClosed =>
-      'Ollama could not be reached. If it is installed, open it and refresh the list.';
+  String assistantSourceClosed(String service) {
+    return '$service is closed or not installed.';
+  }
+
+  @override
+  String get assistantErrorContextTooSmall =>
+      'LM Studio loaded the model with a small context. Unload it there and ask again; the assistant then loads it with the right setting.';
+
+  @override
+  String get assistantSourceLmStudioClosed =>
+      'LM Studio could not be reached. If it is installed, start its server in the Developer tab.';
+
+  @override
+  String assistantSourceNeedsKey(String service) {
+    return '$service asks for a key, which is not supported yet.';
+  }
+
+  @override
+  String assistantSourceUnsupported(String service) {
+    return '$service gave an unexpected answer. It may be an old version; update it and try again.';
+  }
 
   @override
   String get assistantSettingsTitle => 'Assistant (experimental)';

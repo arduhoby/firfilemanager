@@ -1,13 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_exception.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
-import 'package:fir_file_manager/core/ai/local_model_service.dart';
+import 'package:fir_file_manager/core/ai/ai_service.dart';
 import 'package:fir_file_manager/core/ai/ollama_backend.dart';
-import 'package:fir_file_manager/core/settings/settings_provider.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Answers like Ollama 0.33.0 did in the trials.
@@ -43,14 +40,6 @@ class _Ollama {
   }
 
   Future<void> close() => _http.close(force: true);
-}
-
-class _Settings extends Settings {
-  _Settings(this._model);
-  final String? _model;
-
-  @override
-  SettingsState build() => SettingsState(loaded: true, aiOllamaModel: _model);
 }
 
 void main() {
@@ -265,10 +254,10 @@ void main() {
         },
       );
 
-      final models = await findOllamaModels(baseUri: ollama.uri);
+      final found = await findOllamaModels(baseUri: ollama.uri);
 
       expect(
-        [for (final m in models!) (m.name, m.canUseTools, m.runsInCloud)],
+        [for (final m in found.models) (m.name, m.canUseTools, m.runsInCloud)],
         [
           ('big:cloud', true, true),
           ('gemma:2b', false, false),
@@ -293,42 +282,22 @@ void main() {
         },
       );
 
-      final models = await findOllamaModels(baseUri: ollama.uri);
+      final found = await findOllamaModels(baseUri: ollama.uri);
 
-      expect(models!.single.canUseTools, isTrue);
+      expect(found.models.single.canUseTools, isTrue);
       expect(ollama.bodies['/api/show']!.single, {'model': 'qwen3.5:4b'});
     });
 
     test('no Ollama is not the same as no models', () async {
       ollama.answers['/api/tags'] = (200, {'models': <Object?>[]});
-      expect(await findOllamaModels(baseUri: ollama.uri), isEmpty);
+      final empty = await findOllamaModels(baseUri: ollama.uri);
+      expect(empty.state, ServiceState.ready);
+      expect(empty.models, isEmpty);
 
       final uri = ollama.uri;
       await ollama.close();
-      expect(await findOllamaModels(baseUri: uri), isNull);
-    });
-  });
-
-  group('the assistant asks', () {
-    test("the app's model, until an Ollama model is chosen", () {
-      AiBackend chosen(String? model) {
-        final container = ProviderContainer(
-          overrides: [
-            settingsProvider.overrideWith(() => _Settings(model)),
-            localModelServiceProvider.overrideWithValue(
-              LocalModelService(config: () => throw UnimplementedError()),
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
-        return container.read(aiBackendProvider);
-      }
-
-      expect(chosen(null), isA<LocalModelService>());
-      expect(
-        chosen('gemma4:12b'),
-        isA<OllamaBackend>().having((b) => b.model, 'model', 'gemma4:12b'),
-      );
+      final closed = await findOllamaModels(baseUri: uri);
+      expect(closed.state, ServiceState.closed);
     });
   });
 }

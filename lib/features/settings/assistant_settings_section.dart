@@ -47,7 +47,7 @@ class AssistantSettingsSection extends ConsumerWidget {
         ),
         if (settings.assistantEnabled) const AssistantSourceRow(),
         // What follows is about the app's own model.
-        if (settings.assistantEnabled && settings.aiOllamaModel == null) ...[
+        if (settings.assistantEnabled && settings.aiModel == null) ...[
           const ModelSetupTile(),
           _PathRow(
             key: const ValueKey('assistant-model-folder'),

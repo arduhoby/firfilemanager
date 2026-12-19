@@ -124,7 +124,7 @@ class _ModelNotice extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Only the app's own model is downloaded.
-    if (ref.watch(settingsProvider.select((s) => s.aiOllamaModel)) != null) {
+    if (ref.watch(settingsProvider.select((s) => s.aiModel)) != null) {
       return const SizedBox.shrink();
     }
     final phase = ref.watch(modelSetupProvider.select((s) => s.phase));
@@ -359,6 +359,7 @@ String errorText(gen.AppLocalizations l10n, AiErrorCode code) => switch (code) {
   AiErrorCode.unreachable => l10n.assistantErrorUnreachable,
   AiErrorCode.modelRemoved => l10n.assistantErrorModelRemoved,
   AiErrorCode.tooLong => l10n.assistantErrorTooLong,
+  AiErrorCode.contextTooSmall => l10n.assistantErrorContextTooSmall,
   AiErrorCode.emptyAnswer => l10n.assistantErrorEmpty,
   AiErrorCode.cancelled => l10n.assistantErrorCancelled,
 };

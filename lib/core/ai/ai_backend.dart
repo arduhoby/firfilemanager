@@ -1,7 +1,13 @@
+import 'dart:async';
+import 'dart:ui';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../settings/settings_provider.dart';
 import 'ai_models.dart';
+import 'ai_service.dart';
+import 'lm_studio_backend.dart';
 import 'local_model_service.dart';
 import 'ollama_backend.dart';
 
@@ -20,22 +26,46 @@ abstract interface class AiBackend {
   void cancel();
 }
 
-/// The backend the assistant asks: the Ollama model the settings name, or
-/// the app's own model.
+/// The backend the assistant asks: the model the settings name, or the app's
+/// own model. Choosing another one, or switching the assistant off, frees
+/// what the old one holds.
 final aiBackendProvider = Provider<AiBackend>((ref) {
-  final model = ref.watch(settingsProvider.select((s) => s.aiOllamaModel));
-  if (model == null) return ref.watch(localModelServiceProvider);
-  final backend = OllamaBackend(model: model);
-  ref.onDispose(() {
-    backend
-      ..cancel()
-      ..close();
-  });
-  return backend;
+  final (choice, _) = ref.watch(
+    settingsProvider.select((s) => (s.aiModel, s.assistantEnabled)),
+  );
+  switch (choice?.service) {
+    case null:
+      return ref.watch(localModelServiceProvider);
+    case AiService.ollama:
+      final backend = OllamaBackend(model: choice!.model);
+      ref.onDispose(() {
+        backend
+          ..cancel()
+          ..close();
+      });
+      return backend;
+    case AiService.lmStudio:
+      final backend = LmStudioBackend(model: choice!.model);
+      final lifecycle = AppLifecycleListener(
+        onExitRequested: () async {
+          await backend.unload();
+          return AppExitResponse.exit;
+        },
+      );
+      ref.onDispose(() {
+        lifecycle.dispose();
+        unawaited(backend.close());
+      });
+      return backend;
+  }
 });
 
-/// The models of the Ollama on this computer, read again each time the
+/// The models of a program on this computer, read again each time the
 /// settings show them.
-final ollamaModelsProvider = FutureProvider.autoDispose<List<OllamaModel>?>(
-  (ref) => findOllamaModels(),
-);
+final serviceModelsProvider = FutureProvider.autoDispose
+    .family<ServiceModels, AiService>(
+      (ref, service) => switch (service) {
+        AiService.ollama => findOllamaModels(),
+        AiService.lmStudio => findLmStudioModels(),
+      },
+    );
