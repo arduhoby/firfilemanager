@@ -2,9 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fir_file_manager/core/ai/ai_exception.dart';
+import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
-import 'package:fir_file_manager/core/ai/llama_server.dart';
-import 'package:fir_file_manager/core/ai/local_model_service.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
 import 'package:fir_file_manager/features/assistant/assistant_context.dart';
@@ -22,13 +21,7 @@ class _NoVerification extends Settings {
 }
 
 /// Answers with the replies a test queues and records what it was asked.
-class _ScriptedModel extends LocalModelService {
-  _ScriptedModel()
-    : super(
-        config: () async =>
-            const LlamaServerConfig(serverPath: '', modelPath: ''),
-      );
-
+class _ScriptedModel implements AiBackend {
   final List<Object> replies = [];
   final List<List<AiMessage>> asked = [];
   final List<List<AiToolSpec>> toolsOffered = [];
@@ -37,7 +30,6 @@ class _ScriptedModel extends LocalModelService {
   Future<AiReply> chat(
     List<AiMessage> messages, {
     List<AiToolSpec> tools = const [],
-    bool thinking = false,
   }) async {
     asked.add(messages);
     toolsOffered.add(tools);
@@ -79,7 +71,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         settingsProvider.overrideWith(_NoVerification.new),
-        localModelServiceProvider.overrideWithValue(model),
+        aiBackendProvider.overrideWithValue(model),
         assistantContextProvider.overrideWithValue(
           () async => AssistantContext(
             active: AssistantPanel(provider: local, path: home.path),
@@ -196,6 +188,18 @@ void main() {
       expect(state().busy, isFalse);
     },
   );
+
+  test('an empty answer is told instead of shown as nothing', () async {
+    model.replies.add(const AiReply(text: ' ', toolCalls: []));
+
+    await controller().send('merhaba');
+
+    expect(
+      (state().items.last as AssistantErrorItem).code,
+      AiErrorCode.emptyAnswer,
+    );
+    expect(state().busy, isFalse);
+  });
 
   test('a question can be stopped while the model thinks', () async {
     final late = Completer<AiReply>();

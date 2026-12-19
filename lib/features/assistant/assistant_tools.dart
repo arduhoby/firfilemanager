@@ -1,4 +1,5 @@
 import '../../core/ai/ai_models.dart';
+import '../../core/platform/operating_system_name.dart';
 import 'assistant_planner.dart' show AssistantRefusalReason;
 
 /// The tools the assistant offers the model.
@@ -465,7 +466,8 @@ abstract final class AssistantTools {
       'anlat. Şifreli ZIP için parola gerekir ve parolayı sen alamazsın: '
       'öğeye sağ tıklayıp Sıkıştır > Şifreli ZIP seçmesini söyle. Kullanıcı '
       '"bu klasör" veya "burası" derse yol olarak "." yaz; bu, açık '
-      'paneldeki klasördür.\n'
+      'paneldeki klasördür. Kullanıcı bir klasörün adını yazdıysa (Müzik, '
+      'Faturalar gibi) "." değil o adı yaz.\n'
       '$appGuide';
 
   /// Where things are in the app, for the model to point at. Keep it in
@@ -608,6 +610,15 @@ abstract final class AssistantTools {
     ];
   }
 
+  /// For a model on the internet that may not act on this computer.
+  static const chatOnlyPrompt =
+      'Sen Fir File Manager dosya yöneticisinin asistanısın. Kullanıcıya '
+      'Türkçe, sade ve kısa cevap ver. Bu bilgisayardaki dosyaları göremezsin '
+      've işlem yapamazsın; yaptığını ya da baktığını söyleme. Bir işlem '
+      'istenirse bunun için Ayarlar → Asistan bölümünden işlem izni '
+      'verilmesi ya da araç kullanabilen bir model seçilmesi gerektiğini '
+      'söyle. Parola veya anahtar isteme.';
+
   /// The system prompt with today's date, so "yarın" and "cuma" resolve.
   static String systemPromptFor(DateTime now) {
     const days = [
@@ -621,6 +632,7 @@ abstract final class AssistantTools {
     ];
     String two(int value) => value.toString().padLeft(2, '0');
     return '$systemPrompt\nBugün: ${now.year}-${two(now.month)}-'
-        '${two(now.day)} ${days[now.weekday - 1]}.';
+        '${two(now.day)} ${days[now.weekday - 1]}. '
+        'İşletim sistemi: ${operatingSystemName()}.';
   }
 }

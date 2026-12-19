@@ -1853,14 +1853,8 @@ abstract class AppLocalizations {
   /// No description provided for @assistantErrorModelMissing.
   ///
   /// In en, this message translates to:
-  /// **'The model file was not found. Choose it under Settings → Assistant.'**
+  /// **'No model is chosen. Choose one in the assistant panel or under Settings → Assistant.'**
   String get assistantErrorModelMissing;
-
-  /// No description provided for @assistantErrorServerMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'llama-server was not found. Choose it under Settings → Assistant.'**
-  String get assistantErrorServerMissing;
 
   /// No description provided for @assistantErrorStartFailed.
   ///
@@ -1892,6 +1886,516 @@ abstract class AppLocalizations {
   /// **'Talking to the model failed. The log has the details.'**
   String get assistantErrorServer;
 
+  /// No description provided for @assistantErrorUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The model service could not be reached. Check that Ollama or LM Studio is running, or your connection for a service on the internet, and try again.'**
+  String get assistantErrorUnreachable;
+
+  /// No description provided for @assistantErrorModelRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'The chosen model can no longer be found. Choose another one under Settings → Assistant.'**
+  String get assistantErrorModelRemoved;
+
+  /// No description provided for @assistantErrorTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'The conversation is too long for this model. Clear it and ask again.'**
+  String get assistantErrorTooLong;
+
+  /// No description provided for @assistantErrorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The model gave an empty answer. Ask again in other words, or choose another model.'**
+  String get assistantErrorEmpty;
+
+  /// No description provided for @assistantSourceModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model that answers'**
+  String get assistantSourceModel;
+
+  /// No description provided for @assistantSourceNoTools.
+  ///
+  /// In en, this message translates to:
+  /// **'cannot use tools'**
+  String get assistantSourceNoTools;
+
+  /// No description provided for @assistantSourceCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'runs on the internet'**
+  String get assistantSourceCloud;
+
+  /// No description provided for @assistantSourceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No model chosen'**
+  String get assistantSourceNone;
+
+  /// No description provided for @assistantSourceOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get assistantSourceOpen;
+
+  /// No description provided for @assistantSourceOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {service}…'**
+  String assistantSourceOpening(String service);
+
+  /// No description provided for @assistantSourceNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} did not answer. Open it yourself and refresh the list.'**
+  String assistantSourceNotOpened(String service);
+
+  /// No description provided for @assistantSourceInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} is installed but closed.'**
+  String assistantSourceInstalled(String service);
+
+  /// No description provided for @assistantSourceLmStudioServerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'LM Studio is installed but its server is off. Start it in the Developer tab.'**
+  String get assistantSourceLmStudioServerOff;
+
+  /// No description provided for @assistantSourceGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant needs a model. Any one of these will do:\n• Ollama (ollama.com): install it, then download a model, such as qwen3.5:4b.\n• LM Studio (lmstudio.ai): install it, download a model and start its server.\n• Claude or an OpenAI-compatible service: add its address and key.\nThe first two run on this computer; the last one sends what you write to the internet.'**
+  String get assistantSourceGuide;
+
+  /// No description provided for @assistantSourceRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh the list'**
+  String get assistantSourceRefresh;
+
+  /// No description provided for @assistantSourceLooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for {service}…'**
+  String assistantSourceLooking(String service);
+
+  /// No description provided for @assistantSourceFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{{service} is running but has no models.} =1{{service}: found 1 model.} other{{service}: found {count} models.}}'**
+  String assistantSourceFound(String service, int count);
+
+  /// No description provided for @assistantSourceClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} is closed or not installed.'**
+  String assistantSourceClosed(String service);
+
+  /// No description provided for @assistantErrorContextTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'LM Studio loaded the model with a small context. Unload it there and ask again; the assistant then loads it with the right setting.'**
+  String get assistantErrorContextTooSmall;
+
+  /// No description provided for @assistantSourceLmStudioClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'LM Studio could not be reached. If it is installed, start its server in the Developer tab.'**
+  String get assistantSourceLmStudioClosed;
+
+  /// No description provided for @assistantSourceNeedsKey.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} asks for a key, which is not supported yet.'**
+  String assistantSourceNeedsKey(String service);
+
+  /// No description provided for @assistantSourceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} gave an unexpected answer. It may be an old version; update it and try again.'**
+  String assistantSourceUnsupported(String service);
+
+  /// No description provided for @assistantErrorRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The model declined this request because of its safety rules. Ask in other words or choose another model.'**
+  String get assistantErrorRefused;
+
+  /// No description provided for @assistantErrorKeyRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The service did not accept the key. Check it or create a new one.'**
+  String get assistantErrorKeyRejected;
+
+  /// No description provided for @assistantErrorOutOfCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account at the service has no credit left.'**
+  String get assistantErrorOutOfCredit;
+
+  /// No description provided for @assistantErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'The service\'s usage limit was reached. Try again later.'**
+  String get assistantErrorRateLimited;
+
+  /// No description provided for @assistantErrorRateLimitedWait.
+  ///
+  /// In en, this message translates to:
+  /// **'The service\'s usage limit was reached. Try again in {seconds} seconds.'**
+  String assistantErrorRateLimitedWait(int seconds);
+
+  /// No description provided for @assistantSourceGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted service'**
+  String get assistantSourceGone;
+
+  /// No description provided for @assistantPlaceHere.
+  ///
+  /// In en, this message translates to:
+  /// **'on this computer'**
+  String get assistantPlaceHere;
+
+  /// No description provided for @assistantPlaceNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'on the local network'**
+  String get assistantPlaceNetwork;
+
+  /// No description provided for @assistantPlaceInternet.
+  ///
+  /// In en, this message translates to:
+  /// **'internet'**
+  String get assistantPlaceInternet;
+
+  /// No description provided for @assistantDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send data to {name}?'**
+  String assistantDataTitle(String name);
+
+  /// No description provided for @assistantDataSent.
+  ///
+  /// In en, this message translates to:
+  /// **'With this model, your questions, the errors you ask about and the earlier messages of this conversation go to {host}. If you also allow actions, the paths of open folders and the names of saved jobs and connections may go there too. Your connection passwords are not sent.'**
+  String assistantDataSent(String host);
+
+  /// No description provided for @assistantDataTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Free services may store what you write or use it for training. Read the service\'s terms first.'**
+  String get assistantDataTerms;
+
+  /// No description provided for @assistantDataActions.
+  ///
+  /// In en, this message translates to:
+  /// **'This does not let it act on your computer; that is asked separately when needed.'**
+  String get assistantDataActions;
+
+  /// No description provided for @assistantDataAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get assistantDataAllow;
+
+  /// No description provided for @assistantPermissionData.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: send data'**
+  String assistantPermissionData(String name);
+
+  /// No description provided for @assistantPermissionDataHint.
+  ///
+  /// In en, this message translates to:
+  /// **'While off, nothing is sent to this service.'**
+  String get assistantPermissionDataHint;
+
+  /// No description provided for @assistantPermissionActions.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: scans and actions on this computer'**
+  String assistantPermissionActions(String name);
+
+  /// No description provided for @assistantPermissionActionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'While on, it can scan and propose actions; every action still waits for your approval.'**
+  String get assistantPermissionActionsHint;
+
+  /// No description provided for @assistantActionsAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'For your question, {name} may scan this computer, look at lists and propose actions. What it finds may go to the service. Do you allow this? Every action still waits for your approval.'**
+  String assistantActionsAsk(String name);
+
+  /// No description provided for @assistantActionsOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this time'**
+  String get assistantActionsOnce;
+
+  /// No description provided for @assistantActionsAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Always for this service'**
+  String get assistantActionsAlways;
+
+  /// No description provided for @assistantActionsNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get assistantActionsNo;
+
+  /// No description provided for @assistantActionsOnceGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'You allowed {name} to scan and act for this question only.'**
+  String assistantActionsOnceGiven(String name);
+
+  /// No description provided for @assistantActionsAlwaysGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'You allowed {name} to scan and act. You can take this back under Settings → Assistant.'**
+  String assistantActionsAlwaysGiven(String name);
+
+  /// No description provided for @assistantActionsNotGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'You did not allow {name}; it only answers with text in this conversation.'**
+  String assistantActionsNotGiven(String name);
+
+  /// No description provided for @assistantErrorDataNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending data to this service is not allowed. You can allow it under Settings → Assistant.'**
+  String get assistantErrorDataNotAllowed;
+
+  /// No description provided for @assistantErrorActionsNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'This service may not scan or act on this computer; nothing was done.'**
+  String get assistantErrorActionsNotAllowed;
+
+  /// No description provided for @assistantServicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude and OpenAI-compatible services'**
+  String get assistantServicesTitle;
+
+  /// No description provided for @assistantServicesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the address and key and try the connection. Then choose it in the list above.'**
+  String get assistantServicesHint;
+
+  /// No description provided for @assistantServiceAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a service'**
+  String get assistantServiceAdd;
+
+  /// No description provided for @assistantServiceEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the service'**
+  String get assistantServiceEdit;
+
+  /// No description provided for @assistantServiceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the service'**
+  String get assistantServiceRemove;
+
+  /// No description provided for @assistantServiceRemoveAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} and its saved key?'**
+  String assistantServiceRemoveAsk(String name);
+
+  /// No description provided for @assistantServiceToolsYes.
+  ///
+  /// In en, this message translates to:
+  /// **'can call tools'**
+  String get assistantServiceToolsYes;
+
+  /// No description provided for @assistantServiceToolsNo.
+  ///
+  /// In en, this message translates to:
+  /// **'chat only'**
+  String get assistantServiceToolsNo;
+
+  /// No description provided for @assistantServiceNotTried.
+  ///
+  /// In en, this message translates to:
+  /// **'not tried'**
+  String get assistantServiceNotTried;
+
+  /// No description provided for @assistantServiceTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get assistantServiceTemplate;
+
+  /// No description provided for @assistantServiceTemplateOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get assistantServiceTemplateOther;
+
+  /// No description provided for @assistantServiceName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get assistantServiceName;
+
+  /// No description provided for @assistantServiceAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address (URL)'**
+  String get assistantServiceAddress;
+
+  /// No description provided for @assistantServiceAddressUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Address used: {address}'**
+  String assistantServiceAddressUsed(String address);
+
+  /// No description provided for @assistantServiceAddressInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not an https address.'**
+  String get assistantServiceAddressInvalid;
+
+  /// No description provided for @assistantServiceAddressSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'The address cannot contain a user name, a key or anything after a question mark. Enter the key in its own field.'**
+  String get assistantServiceAddressSecret;
+
+  /// No description provided for @assistantServiceAddressPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'An address on the internet must start with https.'**
+  String get assistantServiceAddressPlain;
+
+  /// No description provided for @assistantServiceKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key (if needed)'**
+  String get assistantServiceKey;
+
+  /// No description provided for @assistantServiceKeyKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to keep a saved key; it is deleted if the address moves to another server.'**
+  String get assistantServiceKeyKept;
+
+  /// No description provided for @assistantServiceKeyInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The key contains a space or an invalid character.'**
+  String get assistantServiceKeyInvalid;
+
+  /// No description provided for @assistantServiceKeyPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'A key is not sent to an unencrypted address. Use https or leave the key empty.'**
+  String get assistantServiceKeyPlain;
+
+  /// No description provided for @assistantServiceKeyPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the key page'**
+  String get assistantServiceKeyPage;
+
+  /// No description provided for @assistantServiceKeySession.
+  ///
+  /// In en, this message translates to:
+  /// **'The keychain is not available. The key is only used until the app closes.'**
+  String get assistantServiceKeySession;
+
+  /// No description provided for @assistantServiceModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get assistantServiceModel;
+
+  /// No description provided for @assistantServiceModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from the list or type its name.'**
+  String get assistantServiceModelHint;
+
+  /// No description provided for @assistantServiceGetModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the models'**
+  String get assistantServiceGetModels;
+
+  /// No description provided for @assistantServiceModelsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Found 1 model.} other{Found {count} models.}}'**
+  String assistantServiceModelsFound(int count);
+
+  /// No description provided for @assistantServiceNoPrices.
+  ///
+  /// In en, this message translates to:
+  /// **'The service gives no price information.'**
+  String get assistantServiceNoPrices;
+
+  /// No description provided for @assistantServiceNoList.
+  ///
+  /// In en, this message translates to:
+  /// **'The service gives no list of models. Type the model\'s name.'**
+  String get assistantServiceNoList;
+
+  /// No description provided for @assistantServiceFreeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Free only'**
+  String get assistantServiceFreeOnly;
+
+  /// No description provided for @assistantServiceTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try the connection (uses a few hundred tokens)'**
+  String get assistantServiceTry;
+
+  /// No description provided for @assistantServiceAsking.
+  ///
+  /// In en, this message translates to:
+  /// **'Asking the service…'**
+  String get assistantServiceAsking;
+
+  /// No description provided for @assistantServiceWorks.
+  ///
+  /// In en, this message translates to:
+  /// **'It works. The model can call tools.'**
+  String get assistantServiceWorks;
+
+  /// No description provided for @assistantServiceWorksNoTools.
+  ///
+  /// In en, this message translates to:
+  /// **'It answers but did not call a tool; it can only be used for chat.'**
+  String get assistantServiceWorksNoTools;
+
+  /// No description provided for @assistantServiceUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'No secure connection to the service. Check the address and your internet connection.'**
+  String get assistantServiceUnreachable;
+
+  /// No description provided for @assistantServiceNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The service did not find this model or address.'**
+  String get assistantServiceNotFound;
+
   /// No description provided for @assistantSettingsTitle.
   ///
   /// In en, this message translates to:
@@ -1907,152 +2411,68 @@ abstract class AppLocalizations {
   /// No description provided for @assistantSettingsEnableHint.
   ///
   /// In en, this message translates to:
-  /// **'The model runs on this computer while the app is open; file names are not sent anywhere.'**
+  /// **'A model on this computer sends nothing anywhere. A service on the internet needs your permission first.'**
   String get assistantSettingsEnableHint;
 
-  /// No description provided for @assistantSettingsModel.
+  /// No description provided for @assistantOldModel.
   ///
   /// In en, this message translates to:
-  /// **'Model file'**
-  String get assistantSettingsModel;
+  /// **'Old model file: {size} GB'**
+  String assistantOldModel(String size);
 
-  /// No description provided for @assistantSettingsServer.
+  /// No description provided for @assistantOldModelHint.
   ///
   /// In en, this message translates to:
-  /// **'llama-server program'**
-  String get assistantSettingsServer;
+  /// **'An earlier version of the app downloaded it; it is no longer used.'**
+  String get assistantOldModelHint;
 
-  /// No description provided for @assistantSettingsDefault.
+  /// No description provided for @assistantOldModelDelete.
   ///
   /// In en, this message translates to:
-  /// **'Default location'**
-  String get assistantSettingsDefault;
+  /// **'Delete'**
+  String get assistantOldModelDelete;
 
-  /// No description provided for @assistantSettingsAuto.
+  /// No description provided for @assistantOldModelAsk.
   ///
   /// In en, this message translates to:
-  /// **'Found automatically'**
-  String get assistantSettingsAuto;
+  /// **'Delete the old model?'**
+  String get assistantOldModelAsk;
 
-  /// No description provided for @assistantSettingsChoose.
+  /// No description provided for @assistantOldModelPermanent.
   ///
   /// In en, this message translates to:
-  /// **'Choose'**
-  String get assistantSettingsChoose;
+  /// **'The file is deleted for good, not moved to the Trash. Models of Ollama and LM Studio are not touched.'**
+  String get assistantOldModelPermanent;
 
-  /// No description provided for @assistantSettingsReset.
+  /// No description provided for @assistantOldModelFailed.
   ///
   /// In en, this message translates to:
-  /// **'Use the default'**
-  String get assistantSettingsReset;
-
-  /// No description provided for @assistantModelMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'The model is not on this computer yet ({size}).'**
-  String assistantModelMissing(String size);
-
-  /// No description provided for @assistantModelReady.
-  ///
-  /// In en, this message translates to:
-  /// **'The model is ready.'**
-  String get assistantModelReady;
-
-  /// No description provided for @assistantModelChecking.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking the model…'**
-  String get assistantModelChecking;
-
-  /// No description provided for @assistantModelDownload.
-  ///
-  /// In en, this message translates to:
-  /// **'Download the model'**
-  String get assistantModelDownload;
-
-  /// No description provided for @assistantModelRetry.
-  ///
-  /// In en, this message translates to:
-  /// **'Try again'**
-  String get assistantModelRetry;
-
-  /// No description provided for @assistantModelCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Stop'**
-  String get assistantModelCancel;
-
-  /// No description provided for @assistantModelDownloading.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloading the model: {done} of {total}'**
-  String assistantModelDownloading(String done, String total);
-
-  /// No description provided for @assistantModelResumeNote.
-  ///
-  /// In en, this message translates to:
-  /// **'A stopped download continues where it stopped.'**
-  String get assistantModelResumeNote;
-
-  /// No description provided for @assistantModelFailedNetwork.
-  ///
-  /// In en, this message translates to:
-  /// **'The download failed; check the connection and try again. It continues where it stopped.'**
-  String get assistantModelFailedNetwork;
-
-  /// No description provided for @assistantModelFailedIntegrity.
-  ///
-  /// In en, this message translates to:
-  /// **'The downloaded file was damaged and was deleted. Try again.'**
-  String get assistantModelFailedIntegrity;
-
-  /// No description provided for @assistantModelFailedStorage.
-  ///
-  /// In en, this message translates to:
-  /// **'The model could not be saved. Is there enough free space?'**
-  String get assistantModelFailedStorage;
+  /// **'The file could not be deleted. Another program may be using it.'**
+  String get assistantOldModelFailed;
 
   /// No description provided for @assistantOfferTitle.
   ///
   /// In en, this message translates to:
-  /// **'Local assistant'**
+  /// **'Assistant'**
   String get assistantOfferTitle;
 
   /// No description provided for @assistantOfferBody.
   ///
   /// In en, this message translates to:
-  /// **'Fir File Manager can include an assistant that carries out file tasks you describe in your own words. It runs on this computer only while the app is open, and your file names are not sent anywhere. It needs a {size} model download.\n\nIf you skip it, the app works as before without the assistant. You can turn it on later under Settings → Assistant.'**
-  String assistantOfferBody(String size);
+  /// **'Fir File Manager has an assistant you can ask for file work in your own words. It shows you every action first.\n\nYou choose a model for it: one from Ollama or LM Studio on this computer, or a service you enter a key for. The app downloads nothing and sends nothing to the internet by itself.\n\nIf you decline, the app works without the assistant. You can switch it on later under Settings → Assistant.'**
+  String get assistantOfferBody;
 
-  /// No description provided for @assistantOfferDownload.
+  /// No description provided for @assistantOfferOpen.
   ///
   /// In en, this message translates to:
-  /// **'Download and turn on'**
-  String get assistantOfferDownload;
+  /// **'Open the assistant'**
+  String get assistantOfferOpen;
 
   /// No description provided for @assistantOfferSkip.
   ///
   /// In en, this message translates to:
   /// **'Not now'**
   String get assistantOfferSkip;
-
-  /// No description provided for @assistantSettingsModelFolder.
-  ///
-  /// In en, this message translates to:
-  /// **'Download folder'**
-  String get assistantSettingsModelFolder;
-
-  /// No description provided for @assistantSettingsAppFolder.
-  ///
-  /// In en, this message translates to:
-  /// **'The app\'s own folder'**
-  String get assistantSettingsAppFolder;
-
-  /// No description provided for @assistantSettingsFolderNote.
-  ///
-  /// In en, this message translates to:
-  /// **'A model already downloaded stays where it is; move it into the new folder or download it again.'**
-  String get assistantSettingsFolderNote;
 
   /// No description provided for @assistantAsk.
   ///

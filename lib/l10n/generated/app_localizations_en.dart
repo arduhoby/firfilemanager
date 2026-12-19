@@ -1002,11 +1002,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantErrorModelMissing =>
-      'The model file was not found. Choose it under Settings → Assistant.';
-
-  @override
-  String get assistantErrorServerMissing =>
-      'llama-server was not found. Choose it under Settings → Assistant.';
+      'No model is chosen. Choose one in the assistant panel or under Settings → Assistant.';
 
   @override
   String get assistantErrorStartFailed =>
@@ -1026,6 +1022,346 @@ class AppLocalizationsEn extends AppLocalizations {
       'Talking to the model failed. The log has the details.';
 
   @override
+  String get assistantErrorUnreachable =>
+      'The model service could not be reached. Check that Ollama or LM Studio is running, or your connection for a service on the internet, and try again.';
+
+  @override
+  String get assistantErrorModelRemoved =>
+      'The chosen model can no longer be found. Choose another one under Settings → Assistant.';
+
+  @override
+  String get assistantErrorTooLong =>
+      'The conversation is too long for this model. Clear it and ask again.';
+
+  @override
+  String get assistantErrorEmpty =>
+      'The model gave an empty answer. Ask again in other words, or choose another model.';
+
+  @override
+  String get assistantSourceModel => 'Model that answers';
+
+  @override
+  String get assistantSourceNoTools => 'cannot use tools';
+
+  @override
+  String get assistantSourceCloud => 'runs on the internet';
+
+  @override
+  String get assistantSourceNone => 'No model chosen';
+
+  @override
+  String get assistantSourceOpen => 'Open';
+
+  @override
+  String assistantSourceOpening(String service) {
+    return 'Opening $service…';
+  }
+
+  @override
+  String assistantSourceNotOpened(String service) {
+    return '$service did not answer. Open it yourself and refresh the list.';
+  }
+
+  @override
+  String assistantSourceInstalled(String service) {
+    return '$service is installed but closed.';
+  }
+
+  @override
+  String get assistantSourceLmStudioServerOff =>
+      'LM Studio is installed but its server is off. Start it in the Developer tab.';
+
+  @override
+  String get assistantSourceGuide =>
+      'The assistant needs a model. Any one of these will do:\n• Ollama (ollama.com): install it, then download a model, such as qwen3.5:4b.\n• LM Studio (lmstudio.ai): install it, download a model and start its server.\n• Claude or an OpenAI-compatible service: add its address and key.\nThe first two run on this computer; the last one sends what you write to the internet.';
+
+  @override
+  String get assistantSourceRefresh => 'Refresh the list';
+
+  @override
+  String assistantSourceLooking(String service) {
+    return 'Looking for $service…';
+  }
+
+  @override
+  String assistantSourceFound(String service, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$service: found $count models.',
+      one: '$service: found 1 model.',
+      zero: '$service is running but has no models.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String assistantSourceClosed(String service) {
+    return '$service is closed or not installed.';
+  }
+
+  @override
+  String get assistantErrorContextTooSmall =>
+      'LM Studio loaded the model with a small context. Unload it there and ask again; the assistant then loads it with the right setting.';
+
+  @override
+  String get assistantSourceLmStudioClosed =>
+      'LM Studio could not be reached. If it is installed, start its server in the Developer tab.';
+
+  @override
+  String assistantSourceNeedsKey(String service) {
+    return '$service asks for a key, which is not supported yet.';
+  }
+
+  @override
+  String assistantSourceUnsupported(String service) {
+    return '$service gave an unexpected answer. It may be an old version; update it and try again.';
+  }
+
+  @override
+  String get assistantErrorRefused =>
+      'The model declined this request because of its safety rules. Ask in other words or choose another model.';
+
+  @override
+  String get assistantErrorKeyRejected =>
+      'The service did not accept the key. Check it or create a new one.';
+
+  @override
+  String get assistantErrorOutOfCredit =>
+      'Your account at the service has no credit left.';
+
+  @override
+  String get assistantErrorRateLimited =>
+      'The service\'s usage limit was reached. Try again later.';
+
+  @override
+  String assistantErrorRateLimitedWait(int seconds) {
+    return 'The service\'s usage limit was reached. Try again in $seconds seconds.';
+  }
+
+  @override
+  String get assistantSourceGone => 'Deleted service';
+
+  @override
+  String get assistantPlaceHere => 'on this computer';
+
+  @override
+  String get assistantPlaceNetwork => 'on the local network';
+
+  @override
+  String get assistantPlaceInternet => 'internet';
+
+  @override
+  String assistantDataTitle(String name) {
+    return 'Send data to $name?';
+  }
+
+  @override
+  String assistantDataSent(String host) {
+    return 'With this model, your questions, the errors you ask about and the earlier messages of this conversation go to $host. If you also allow actions, the paths of open folders and the names of saved jobs and connections may go there too. Your connection passwords are not sent.';
+  }
+
+  @override
+  String get assistantDataTerms =>
+      'Free services may store what you write or use it for training. Read the service\'s terms first.';
+
+  @override
+  String get assistantDataActions =>
+      'This does not let it act on your computer; that is asked separately when needed.';
+
+  @override
+  String get assistantDataAllow => 'Allow';
+
+  @override
+  String assistantPermissionData(String name) {
+    return '$name: send data';
+  }
+
+  @override
+  String get assistantPermissionDataHint =>
+      'While off, nothing is sent to this service.';
+
+  @override
+  String assistantPermissionActions(String name) {
+    return '$name: scans and actions on this computer';
+  }
+
+  @override
+  String get assistantPermissionActionsHint =>
+      'While on, it can scan and propose actions; every action still waits for your approval.';
+
+  @override
+  String assistantActionsAsk(String name) {
+    return 'For your question, $name may scan this computer, look at lists and propose actions. What it finds may go to the service. Do you allow this? Every action still waits for your approval.';
+  }
+
+  @override
+  String get assistantActionsOnce => 'Only this time';
+
+  @override
+  String get assistantActionsAlways => 'Always for this service';
+
+  @override
+  String get assistantActionsNo => 'No';
+
+  @override
+  String assistantActionsOnceGiven(String name) {
+    return 'You allowed $name to scan and act for this question only.';
+  }
+
+  @override
+  String assistantActionsAlwaysGiven(String name) {
+    return 'You allowed $name to scan and act. You can take this back under Settings → Assistant.';
+  }
+
+  @override
+  String assistantActionsNotGiven(String name) {
+    return 'You did not allow $name; it only answers with text in this conversation.';
+  }
+
+  @override
+  String get assistantErrorDataNotAllowed =>
+      'Sending data to this service is not allowed. You can allow it under Settings → Assistant.';
+
+  @override
+  String get assistantErrorActionsNotAllowed =>
+      'This service may not scan or act on this computer; nothing was done.';
+
+  @override
+  String get assistantServicesTitle => 'Claude and OpenAI-compatible services';
+
+  @override
+  String get assistantServicesHint =>
+      'Enter the address and key and try the connection. Then choose it in the list above.';
+
+  @override
+  String get assistantServiceAdd => 'Add a service';
+
+  @override
+  String get assistantServiceEdit => 'Edit the service';
+
+  @override
+  String get assistantServiceRemove => 'Delete the service';
+
+  @override
+  String assistantServiceRemoveAsk(String name) {
+    return 'Delete $name and its saved key?';
+  }
+
+  @override
+  String get assistantServiceToolsYes => 'can call tools';
+
+  @override
+  String get assistantServiceToolsNo => 'chat only';
+
+  @override
+  String get assistantServiceNotTried => 'not tried';
+
+  @override
+  String get assistantServiceTemplate => 'Template';
+
+  @override
+  String get assistantServiceTemplateOther => 'Other';
+
+  @override
+  String get assistantServiceName => 'Name';
+
+  @override
+  String get assistantServiceAddress => 'Address (URL)';
+
+  @override
+  String assistantServiceAddressUsed(String address) {
+    return 'Address used: $address';
+  }
+
+  @override
+  String get assistantServiceAddressInvalid => 'This is not an https address.';
+
+  @override
+  String get assistantServiceAddressSecret =>
+      'The address cannot contain a user name, a key or anything after a question mark. Enter the key in its own field.';
+
+  @override
+  String get assistantServiceAddressPlain =>
+      'An address on the internet must start with https.';
+
+  @override
+  String get assistantServiceKey => 'API key (if needed)';
+
+  @override
+  String get assistantServiceKeyKept =>
+      'Leave empty to keep a saved key; it is deleted if the address moves to another server.';
+
+  @override
+  String get assistantServiceKeyInvalid =>
+      'The key contains a space or an invalid character.';
+
+  @override
+  String get assistantServiceKeyPlain =>
+      'A key is not sent to an unencrypted address. Use https or leave the key empty.';
+
+  @override
+  String get assistantServiceKeyPage => 'Open the key page';
+
+  @override
+  String get assistantServiceKeySession =>
+      'The keychain is not available. The key is only used until the app closes.';
+
+  @override
+  String get assistantServiceModel => 'Model';
+
+  @override
+  String get assistantServiceModelHint =>
+      'Pick from the list or type its name.';
+
+  @override
+  String get assistantServiceGetModels => 'Get the models';
+
+  @override
+  String assistantServiceModelsFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Found $count models.',
+      one: 'Found 1 model.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistantServiceNoPrices =>
+      'The service gives no price information.';
+
+  @override
+  String get assistantServiceNoList =>
+      'The service gives no list of models. Type the model\'s name.';
+
+  @override
+  String get assistantServiceFreeOnly => 'Free only';
+
+  @override
+  String get assistantServiceTry =>
+      'Try the connection (uses a few hundred tokens)';
+
+  @override
+  String get assistantServiceAsking => 'Asking the service…';
+
+  @override
+  String get assistantServiceWorks => 'It works. The model can call tools.';
+
+  @override
+  String get assistantServiceWorksNoTools =>
+      'It answers but did not call a tool; it can only be used for chat.';
+
+  @override
+  String get assistantServiceUnreachable =>
+      'No secure connection to the service. Check the address and your internet connection.';
+
+  @override
+  String get assistantServiceNotFound =>
+      'The service did not find this model or address.';
+
+  @override
   String get assistantSettingsTitle => 'Assistant (experimental)';
 
   @override
@@ -1033,90 +1369,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantSettingsEnableHint =>
-      'The model runs on this computer while the app is open; file names are not sent anywhere.';
+      'A model on this computer sends nothing anywhere. A service on the internet needs your permission first.';
 
   @override
-  String get assistantSettingsModel => 'Model file';
-
-  @override
-  String get assistantSettingsServer => 'llama-server program';
-
-  @override
-  String get assistantSettingsDefault => 'Default location';
-
-  @override
-  String get assistantSettingsAuto => 'Found automatically';
-
-  @override
-  String get assistantSettingsChoose => 'Choose';
-
-  @override
-  String get assistantSettingsReset => 'Use the default';
-
-  @override
-  String assistantModelMissing(String size) {
-    return 'The model is not on this computer yet ($size).';
+  String assistantOldModel(String size) {
+    return 'Old model file: $size GB';
   }
 
   @override
-  String get assistantModelReady => 'The model is ready.';
+  String get assistantOldModelHint =>
+      'An earlier version of the app downloaded it; it is no longer used.';
 
   @override
-  String get assistantModelChecking => 'Checking the model…';
+  String get assistantOldModelDelete => 'Delete';
 
   @override
-  String get assistantModelDownload => 'Download the model';
+  String get assistantOldModelAsk => 'Delete the old model?';
 
   @override
-  String get assistantModelRetry => 'Try again';
+  String get assistantOldModelPermanent =>
+      'The file is deleted for good, not moved to the Trash. Models of Ollama and LM Studio are not touched.';
 
   @override
-  String get assistantModelCancel => 'Stop';
+  String get assistantOldModelFailed =>
+      'The file could not be deleted. Another program may be using it.';
 
   @override
-  String assistantModelDownloading(String done, String total) {
-    return 'Downloading the model: $done of $total';
-  }
+  String get assistantOfferTitle => 'Assistant';
 
   @override
-  String get assistantModelResumeNote =>
-      'A stopped download continues where it stopped.';
+  String get assistantOfferBody =>
+      'Fir File Manager has an assistant you can ask for file work in your own words. It shows you every action first.\n\nYou choose a model for it: one from Ollama or LM Studio on this computer, or a service you enter a key for. The app downloads nothing and sends nothing to the internet by itself.\n\nIf you decline, the app works without the assistant. You can switch it on later under Settings → Assistant.';
 
   @override
-  String get assistantModelFailedNetwork =>
-      'The download failed; check the connection and try again. It continues where it stopped.';
-
-  @override
-  String get assistantModelFailedIntegrity =>
-      'The downloaded file was damaged and was deleted. Try again.';
-
-  @override
-  String get assistantModelFailedStorage =>
-      'The model could not be saved. Is there enough free space?';
-
-  @override
-  String get assistantOfferTitle => 'Local assistant';
-
-  @override
-  String assistantOfferBody(String size) {
-    return 'Fir File Manager can include an assistant that carries out file tasks you describe in your own words. It runs on this computer only while the app is open, and your file names are not sent anywhere. It needs a $size model download.\n\nIf you skip it, the app works as before without the assistant. You can turn it on later under Settings → Assistant.';
-  }
-
-  @override
-  String get assistantOfferDownload => 'Download and turn on';
+  String get assistantOfferOpen => 'Open the assistant';
 
   @override
   String get assistantOfferSkip => 'Not now';
-
-  @override
-  String get assistantSettingsModelFolder => 'Download folder';
-
-  @override
-  String get assistantSettingsAppFolder => 'The app\'s own folder';
-
-  @override
-  String get assistantSettingsFolderNote =>
-      'A model already downloaded stays where it is; move it into the new folder or download it again.';
 
   @override
   String get assistantAsk => 'Ask the assistant';

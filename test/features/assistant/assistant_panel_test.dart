@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
-import 'package:fir_file_manager/core/ai/llama_server.dart';
-import 'package:fir_file_manager/core/ai/local_model_service.dart';
+import 'package:fir_file_manager/core/ai/ai_permissions.dart';
+import 'package:fir_file_manager/core/ai/ai_service.dart';
+import 'package:fir_file_manager/core/ai/custom_service.dart';
+import 'package:fir_file_manager/core/ai/custom_service_store.dart';
+import 'package:fir_file_manager/core/ai/internet_backend.dart';
 import 'package:fir_file_manager/core/platform/mole.dart';
 import 'package:fir_file_manager/core/platform/package_manager.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
@@ -13,10 +17,8 @@ import 'package:fir_file_manager/core/theme/app_theme.dart';
 import 'package:fir_file_manager/features/assistant/assistant_context.dart';
 import 'package:fir_file_manager/features/assistant/assistant_controller.dart';
 import 'package:fir_file_manager/features/assistant/assistant_panel.dart';
-import 'package:fir_file_manager/features/assistant/model_setup_controller.dart';
 import 'package:fir_file_manager/core/storage/models/connection_profile.dart';
 import 'package:fir_file_manager/features/connections/connection_repository.dart';
-import 'package:fir_file_manager/core/ai/model_download.dart';
 import 'package:fir_file_manager/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,16 +32,47 @@ class _AssistantOn extends Settings {
     verifyCopies: false,
     assistantEnabled: true,
     locale: Locale('tr'),
+    aiModel: AiModelChoice(AiService.ollama, 'qwen3.5:4b'),
   );
 }
 
-class _ScriptedModel extends LocalModelService {
-  _ScriptedModel()
-    : super(
-        config: () async =>
-            const LlamaServerConfig(serverPath: '', modelPath: ''),
-      );
+class _NoModel extends Settings {
+  @override
+  SettingsState build() => const SettingsState(
+    loaded: true,
+    verifyCopies: false,
+    assistantEnabled: true,
+    locale: Locale('tr'),
+  );
+}
 
+class _CloudModel extends Settings {
+  @override
+  SettingsState build() => const SettingsState(
+    loaded: true,
+    verifyCopies: false,
+    assistantEnabled: true,
+    locale: Locale('tr'),
+    aiModel: AiModelChoice(AiService.ollamaCloud, 'big:cloud'),
+  );
+}
+
+class _NoServices extends CustomServices {
+  @override
+  Future<List<CustomService>> build() async => const [];
+}
+
+/// Questions may be sent; actions are not allowed yet.
+class _DataOnly extends AiPermissions {
+  @override
+  Future<Map<String, AiPermission>> build() async => {
+    const InternetSource.ollamaCloud('').scope: const AiPermission(
+      label: 'Ollama',
+    ),
+  };
+}
+
+class _ScriptedModel implements AiBackend {
   final List<AiReply> replies = [];
 
   /// When set, the model thinks until this completes.
@@ -50,8 +83,7 @@ class _ScriptedModel extends LocalModelService {
   Future<AiReply> chat(
     List<AiMessage> messages, {
     List<AiToolSpec> tools = const [],
-    bool thinking = false,
-  }) => this.thinking?.future ?? Future.value(replies.removeAt(0));
+  }) => thinking?.future ?? Future.value(replies.removeAt(0));
 
   @override
   void cancel() => cancels++;
@@ -190,13 +222,24 @@ void main() {
   tearDown(() => home.deleteSync(recursive: true));
 
   /// The panel inside shortcuts like the shell's, which count what fires.
-  Future<List<String>> pumpPanel(WidgetTester tester) async {
+  Future<List<String>> pumpPanel(
+    WidgetTester tester, {
+    bool cloud = false,
+    bool noModel = false,
+  }) async {
     final fired = <String>[];
     final local = LocalProvider(homePathOverride: home.path);
     final container = ProviderContainer(
       overrides: [
-        settingsProvider.overrideWith(_AssistantOn.new),
-        localModelServiceProvider.overrideWithValue(model),
+        settingsProvider.overrideWith(
+          cloud
+              ? _CloudModel.new
+              : noModel
+              ? _NoModel.new
+              : _AssistantOn.new,
+        ),
+        if (cloud) ...[aiPermissionsProvider.overrideWith(_DataOnly.new)],
+        aiBackendProvider.overrideWithValue(model),
         assistantContextProvider.overrideWithValue(
           () async => AssistantContext(
             active: AssistantPanel(provider: local, path: home.path),
@@ -207,15 +250,13 @@ void main() {
         ),
         assistantRefreshPanelsProvider.overrideWithValue(() async {}),
         connectionRepositoryProvider.overrideWith(() => connections),
-        // The model is in place; its download is tested elsewhere.
-        modelSetupEnvironmentProvider.overrideWithValue(
-          ModelSetupEnvironment(
-            source: defaultModelSource,
-            folder: (_) async => home,
-            resolveModel: (_, _) async => '${home.path}/Desktop/rapor.pdf',
-            downloader: ModelDownloader(),
+        if (noModel) ...[
+          serviceModelsProvider.overrideWith(
+            (ref, service) async =>
+                const ServiceModels.none(ServiceState.closed),
           ),
-        ),
+          customServicesProvider.overrideWith(_NoServices.new),
+        ],
       ],
     );
     addTearDown(container.dispose);
@@ -256,6 +297,66 @@ void main() {
     await tester.pumpAndSettle();
     return fired;
   }
+
+  testWidgets('the panel names the model and where questions go', (
+    tester,
+  ) async {
+    await pumpPanel(tester);
+    expect(find.text('qwen3.5:4b · Ollama · bu bilgisayarda'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await pumpPanel(tester, cloud: true);
+    expect(find.text('Ollama · internet · big:cloud'), findsOneWidget);
+  });
+
+  testWidgets('without a model the panel offers to choose one', (tester) async {
+    await pumpPanel(tester, noModel: true);
+    expect(find.text('Model seçilmedi'), findsNWidgets(2));
+    expect(find.textContaining('Üç yoldan biri yeter'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('assistant-panel-add-service')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a model on the internet asks before it may act', (tester) async {
+    await pumpPanel(tester, cloud: true);
+    final field = find.byKey(const ValueKey('assistant-question'));
+    model.replies.add(
+      const AiReply(
+        text: '',
+        toolCalls: [
+          AiToolCall(
+            id: 'c',
+            name: 'copy_items',
+            arguments: {
+              'sources': ['Masaüstü/rapor.pdf'],
+              'destination': 'Belgeler',
+            },
+          ),
+        ],
+      ),
+    );
+    await tester.enterText(field, 'raporu belgelere kopyala');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bu hizmet için hep'), findsOneWidget);
+    expect(find.text('Hayır'), findsOneWidget);
+    expect(model.replies, hasLength(1));
+
+    await tester.tap(find.text('Yalnızca bu kez'));
+    await tester.pump();
+    await waitForText(tester, 'Onayla');
+
+    // The card above may have scrolled out of view.
+    expect(
+      find.textContaining('yalnızca bu soruda', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.text('Onayla'), findsOneWidget);
+    expect(File('${home.path}/Documents/rapor.pdf').existsSync(), isFalse);
+  });
 
   testWidgets('typing in the question never fires the shell shortcuts', (
     tester,

@@ -6,11 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ai/ai_exception.dart';
+import '../../core/ai/custom_service.dart';
+import '../../core/ai/internet_backend.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/storage_provider.dart';
 import '../../core/theme/fir_colors.dart';
 import '../../l10n/generated/app_localizations.dart' as gen;
+import '../settings/assistant_source_row.dart';
+import '../settings/custom_service_dialog.dart';
 import 'assistant_controller.dart';
 import 'assistant_error_report.dart';
 import 'assistant_connection_cards.dart';
@@ -19,8 +23,6 @@ import 'assistant_package_cards.dart';
 import 'assistant_planner.dart';
 import 'assistant_settings_text.dart';
 import 'assistant_task_cards.dart';
-import 'model_setup_controller.dart';
-import 'model_setup_tile.dart';
 
 /// The assistant beside the panels: the conversation, the proposals waiting
 /// for approval, and the question field. Hidden when the assistant is off
@@ -63,6 +65,7 @@ class AssistantSidePanel extends ConsumerWidget {
                   child: Column(
                     children: [
                       _Header(),
+                      _SourceLine(),
                       _ModelNotice(),
                       Divider(height: 1),
                       Expanded(child: _Conversation()),
@@ -117,19 +120,136 @@ class _Header extends ConsumerWidget {
   }
 }
 
-/// The model's download, while the model is not ready to answer.
+/// Which model answers and where the questions go.
+class _SourceLine extends ConsumerWidget {
+  const _SourceLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = gen.AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final choice = ref.watch(settingsProvider.select((s) => s.aiModel));
+    final source = ref.watch(internetSourceProvider).value;
+    final address = source?.address;
+    final String text;
+    if (choice == null) {
+      text = l10n.assistantSourceNone;
+    } else if (!choice.runsOnInternet) {
+      text =
+          '${choice.model} · ${choice.service.label} · '
+          '${l10n.assistantPlaceHere}';
+    } else if (source == null) {
+      text = l10n.assistantSourceGone;
+    } else {
+      final place = address != null && isOnThisComputer(address)
+          ? l10n.assistantPlaceHere
+          : address != null && isOnLocalNetwork(address)
+          ? l10n.assistantPlaceNetwork
+          : l10n.assistantPlaceInternet;
+      text = '${source.name} · $place · ${source.model}';
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          text,
+          key: const ValueKey('assistant-source-line'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks whether a model on the internet may act on this computer.
+class _PermissionCard extends ConsumerWidget {
+  const _PermissionCard({required this.item});
+
+  final AssistantPermissionItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = gen.AppLocalizations.of(context)!;
+    final name = item.source.name;
+    if (item.answer case final answer?) {
+      return _Notice(
+        icon: Icons.privacy_tip_outlined,
+        text: switch (answer) {
+          PermissionAnswer.once => l10n.assistantActionsOnceGiven(name),
+          PermissionAnswer.always => l10n.assistantActionsAlwaysGiven(name),
+          PermissionAnswer.no => l10n.assistantActionsNotGiven(name),
+        },
+      );
+    }
+    void reply(PermissionAnswer answer) => unawaited(
+      ref
+          .read(assistantControllerProvider.notifier)
+          .answerPermission(item.id, answer),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Notice(
+          icon: Icons.privacy_tip_outlined,
+          text: l10n.assistantActionsAsk(name),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 4,
+          children: [
+            TextButton(
+              key: const ValueKey('assistant-actions-no'),
+              onPressed: () => reply(PermissionAnswer.no),
+              child: Text(l10n.assistantActionsNo),
+            ),
+            TextButton(
+              key: const ValueKey('assistant-actions-always'),
+              onPressed: () => reply(PermissionAnswer.always),
+              child: Text(l10n.assistantActionsAlways),
+            ),
+            FilledButton(
+              key: const ValueKey('assistant-actions-once'),
+              onPressed: () => reply(PermissionAnswer.once),
+              child: Text(l10n.assistantActionsOnce),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The choice of a model, while there is none to answer.
 class _ModelNotice extends ConsumerWidget {
   const _ModelNotice();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final phase = ref.watch(modelSetupProvider.select((s) => s.phase));
-    if (phase == ModelSetupPhase.ready || phase == ModelSetupPhase.checking) {
+    if (ref.watch(settingsProvider.select((s) => s.aiModel)) != null) {
       return const SizedBox.shrink();
     }
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(14, 0, 10, 6),
-      child: ModelSetupTile(showReady: false),
+    final l10n = gen.AppLocalizations.of(context)!;
+    return Flexible(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(14, 0, 10, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AssistantSourceRow(),
+            TextButton(
+              key: const ValueKey('assistant-panel-add-service'),
+              onPressed: () => unawaited(CustomServiceDialog.show(context)),
+              child: Text(l10n.assistantServiceAdd),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -190,6 +310,7 @@ class _Conversation extends ConsumerWidget {
               text: errorText(l10n, code),
               error: true,
             ),
+            AssistantPermissionItem() => _PermissionCard(item: item),
             AssistantProposalItem() => _ProposalCard(item: item),
             AssistantJobListItem(:final jobs) => AssistantJobListCard(
               jobs: jobs,
@@ -348,10 +469,20 @@ String? refusalHint(
 
 String errorText(gen.AppLocalizations l10n, AiErrorCode code) => switch (code) {
   AiErrorCode.modelMissing => l10n.assistantErrorModelMissing,
-  AiErrorCode.serverMissing => l10n.assistantErrorServerMissing,
   AiErrorCode.startFailed => l10n.assistantErrorStartFailed,
   AiErrorCode.timeout => l10n.assistantErrorTimeout,
   AiErrorCode.serverError => l10n.assistantErrorServer,
+  AiErrorCode.unreachable => l10n.assistantErrorUnreachable,
+  AiErrorCode.dataNotAllowed => l10n.assistantErrorDataNotAllowed,
+  AiErrorCode.actionsNotAllowed => l10n.assistantErrorActionsNotAllowed,
+  AiErrorCode.keyRejected => l10n.assistantErrorKeyRejected,
+  AiErrorCode.outOfCredit => l10n.assistantErrorOutOfCredit,
+  AiErrorCode.rateLimited => l10n.assistantErrorRateLimited,
+  AiErrorCode.refused => l10n.assistantErrorRefused,
+  AiErrorCode.modelRemoved => l10n.assistantErrorModelRemoved,
+  AiErrorCode.tooLong => l10n.assistantErrorTooLong,
+  AiErrorCode.contextTooSmall => l10n.assistantErrorContextTooSmall,
+  AiErrorCode.emptyAnswer => l10n.assistantErrorEmpty,
   AiErrorCode.cancelled => l10n.assistantErrorCancelled,
 };
 
@@ -778,6 +909,7 @@ class _ProposalCard extends ConsumerWidget {
                     FilledButton(
                       key: const ValueKey('assistant-open-form'),
                       onPressed: () async {
+                        if (!controller.checkPermission(item.id)) return;
                         final saved = await openConnectionForm(context, draft);
                         controller.connectionFormClosed(
                           item.id,

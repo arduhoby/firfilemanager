@@ -1,8 +1,9 @@
-/// The messages, tools and replies exchanged with the local model.
+/// The messages, tools and replies exchanged with a model.
 ///
-/// They follow the OpenAI chat-completions shape that llama-server speaks, so
-/// the same types can later carry a cloud model's replies too.
+/// Their JSON is the OpenAI chat-completions format.
 library;
+
+import 'dart:convert';
 
 enum AiRole { system, user, assistant, tool }
 
@@ -13,6 +14,7 @@ class AiMessage {
     this.content = '',
     this.toolCalls = const [],
     this.toolCallId,
+    this.native,
   });
 
   const AiMessage.system(String text)
@@ -32,6 +34,9 @@ class AiMessage {
 
   /// The call this message answers, on a tool message.
   final String? toolCallId;
+
+  /// The [AiReply.native] this assistant message came from.
+  final Object? native;
 
   Map<String, Object?> toJson() => {
     'role': role.name,
@@ -82,7 +87,8 @@ class AiToolCall {
   Map<String, Object?> toJson() => {
     'id': id,
     'type': 'function',
-    'function': {'name': name, 'arguments': arguments},
+    // The format wants the arguments as JSON text, not as an object.
+    'function': {'name': name, 'arguments': jsonEncode(arguments)},
   };
 }
 
@@ -93,6 +99,7 @@ class AiReply {
     required this.toolCalls,
     this.promptTokens,
     this.cachedPromptTokens,
+    this.native,
   });
 
   final String text;
@@ -102,4 +109,8 @@ class AiReply {
   /// Prompt tokens served from the server's cache. The fixed tool
   /// definitions should come from here after the first request.
   final int? cachedPromptTokens;
+
+  /// The answer as the service wrote it, for one that wants it back unchanged
+  /// with the tool results. Only its own backend reads it.
+  final Object? native;
 }

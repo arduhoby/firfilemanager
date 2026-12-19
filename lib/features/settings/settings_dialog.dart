@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-import '../../core/platform/llama_server_locator.dart';
+import '../../core/platform/ai_program_locator.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -246,8 +246,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                                       ),
                                       const SizedBox(width: 12),
                                       DropdownButton<String>(
-                                        value:
-                                            settings.defaultSortFieldName,
+                                        value: settings.defaultSortFieldName,
                                         underline: const SizedBox.shrink(),
                                         items: const [
                                           DropdownMenuItem(

@@ -20,3 +20,9 @@ flutter build windows --release
 ```
 
 Çıktı `build/windows/x64/runner/Release/` klasöründedir.
+
+Kurulum dosyası (isteğe bağlı) bu çıktıdan Inno Setup 6.7 ile üretilir:
+
+```powershell
+iscc /DAppVersion=1.5.0 windows\installer\fir_file_manager.iss
+```

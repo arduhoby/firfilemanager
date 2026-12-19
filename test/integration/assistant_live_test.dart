@@ -1,12 +1,17 @@
 // The whole assistant path with the real model: a Turkish request, the
 // model's tool call, the planner's checks and the operation engine.
-// Opt-in: set FIR_AI_MODEL to a GGUF file.
+// Opt-in: set FIR_AI_OLLAMA or FIR_AI_LM_STUDIO to a model of the one running
+// on this computer. For Claude set FIR_AI_CLAUDE to a model and
+// ANTHROPIC_API_KEY; this costs money.
 import 'dart:io';
 
 import 'package:fir_file_manager/core/platform/mole.dart';
 import 'package:fir_file_manager/core/platform/package_manager.dart';
+import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
-import 'package:fir_file_manager/core/ai/local_model_service.dart';
+import 'package:fir_file_manager/core/ai/claude_backend.dart';
+import 'package:fir_file_manager/core/ai/lm_studio_backend.dart';
+import 'package:fir_file_manager/core/ai/ollama_backend.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
 import 'package:fir_file_manager/core/storage/providers/local_provider.dart';
 import 'package:fir_file_manager/features/assistant/assistant_context.dart';
@@ -25,6 +30,7 @@ import 'package:fir_file_manager/features/file_operations/file_operations_servic
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 class _NoVerification extends Settings {
   @override
@@ -32,7 +38,54 @@ class _NoVerification extends Settings {
       const SettingsState(loaded: true, verifyCopies: false);
 }
 
+final _ollamaModel = Platform.environment['FIR_AI_OLLAMA'];
+final _lmStudioModel = Platform.environment['FIR_AI_LM_STUDIO'];
+final _claudeModel = Platform.environment['FIR_AI_CLAUDE'];
+
+final Object _skip =
+    _ollamaModel == null && _lmStudioModel == null && _claudeModel == null
+    ? 'No model is named in the environment; the live test is opt-in'
+    : false;
+
+AiBackend _liveBackend() {
+  if (_ollamaModel case final model?) {
+    final backend = OllamaBackend(model: model);
+    addTearDown(backend.close);
+    return backend;
+  }
+  if (_lmStudioModel case final model?) {
+    final backend = LmStudioBackend(model: model);
+    addTearDown(backend.close);
+    return backend;
+  }
+  if (_claudeModel case final model?) {
+    final backend = ClaudeBackend(
+      baseUri: Uri.parse('https://api.anthropic.com/v1'),
+      model: model,
+      apiKey: Platform.environment['ANTHROPIC_API_KEY'],
+    );
+    addTearDown(backend.close);
+    return backend;
+  }
+  throw StateError('no model is named in the environment');
+}
+
 void main() {
+  test(
+    'the Ollama on this computer lists the model as one with tools',
+    () async {
+      final models = (await findOllamaModels()).models;
+      // ignore: avoid_print
+      print('LIVE ${[for (final m in models) (m.name, m.canUseTools)]}');
+
+      final chosen = models.singleWhere((m) => m.name == _ollamaModel);
+      expect(chosen.canUseTools, isTrue);
+    },
+    skip: _ollamaModel == null
+        ? 'FIR_AI_OLLAMA is not set; this test needs a running Ollama'
+        : false,
+  );
+
   test(
     'Turkish requests become checked operations and run',
     () async {
@@ -48,10 +101,7 @@ void main() {
         active: AssistantPanel(provider: local, path: '${home.path}/Projeler'),
         local: local,
       );
-      final service = LocalModelService(
-        config: () => defaultLocalModelConfig(),
-      );
-      addTearDown(service.stop);
+      final service = _liveBackend();
       final container = ProviderContainer(
         overrides: [settingsProvider.overrideWith(_NoVerification.new)],
       );
@@ -97,19 +147,14 @@ void main() {
         AssistantRefusalReason.notFound,
       );
     },
-    skip: Platform.environment['FIR_AI_MODEL'] == null
-        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
-        : false,
+    skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
   test(
     'errors are explained in Turkish without starting operations',
     () async {
-      final service = LocalModelService(
-        config: () => defaultLocalModelConfig(),
-      );
-      addTearDown(service.stop);
+      final service = _liveBackend();
       const reports = [
         AssistantErrorReport(
           message: 'HTTP 423 Locked: /dav/Belgeler/rapor.docx',
@@ -150,9 +195,7 @@ void main() {
         expect(answer.split(RegExp(r'\s+')).length, lessThan(200));
       }
     },
-    skip: Platform.environment['FIR_AI_MODEL'] == null
-        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
-        : false,
+    skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -191,10 +234,7 @@ void main() {
         local: local,
         syncJobs: [job],
       );
-      final service = LocalModelService(
-        config: () => defaultLocalModelConfig(),
-      );
-      addTearDown(service.stop);
+      final service = _liveBackend();
       final now = DateTime(2026, 12, 17, 15);
 
       Future<AssistantPlan?> ask(String request) async {
@@ -234,8 +274,8 @@ void main() {
       // The model may list the jobs before saving; the controller then
       // gives it another turn (see "a model that looks first").
       if (nightly is SaveSyncJobProposal) {
-        expect(nightly.sourcePath, '${home.path}/Pictures');
-        expect(nightly.destinationPath, '${home.path}/Documents');
+        expect(nightly.sourcePath, p.join(home.path, 'Pictures'));
+        expect(nightly.destinationPath, p.join(home.path, 'Documents'));
         expect(
           (nightly.schedule.type, nightly.schedule.hour),
           (SyncScheduleType.daily, 2),
@@ -252,9 +292,7 @@ void main() {
       expect((run! as RunSyncJobProposal).job.id, 'j1');
       expect(report, isA<SyncReportInfo>());
     },
-    skip: Platform.environment['FIR_AI_MODEL'] == null
-        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
-        : false,
+    skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -268,10 +306,7 @@ void main() {
         active: AssistantPanel(provider: local, path: home.path),
         local: local,
       );
-      final service = LocalModelService(
-        config: () => defaultLocalModelConfig(),
-      );
-      addTearDown(service.stop);
+      final service = _liveBackend();
       final now = DateTime(2026, 12, 17, 15);
 
       Future<AssistantPlan?> ask(String request) async {
@@ -333,9 +368,7 @@ void main() {
       expect(scan, isA<ScanNetworkProposal>());
       expect(list, isA<ConnectionListInfo>());
     },
-    skip: Platform.environment['FIR_AI_MODEL'] == null
-        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
-        : false,
+    skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -348,13 +381,10 @@ void main() {
         Directory('${home.path}/$folder').createSync();
       }
       final local = LocalProvider(homePathOverride: home.path);
-      final service = LocalModelService(
-        config: () => defaultLocalModelConfig(),
-      );
-      addTearDown(service.stop);
+      final service = _liveBackend();
       final container = ProviderContainer(
         overrides: [
-          localModelServiceProvider.overrideWithValue(service),
+          aiBackendProvider.overrideWithValue(service),
           assistantContextProvider.overrideWithValue(
             () async => AssistantContext(
               active: AssistantPanel(provider: local, path: home.path),
@@ -394,9 +424,7 @@ void main() {
       expect(results.values.elementAt(1).first, isA<AssistantJobListItem>());
       expect(results.values.last.first, isA<AssistantConnectionListItem>());
     },
-    skip: Platform.environment['FIR_AI_MODEL'] == null
-        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
-        : false,
+    skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -411,10 +439,7 @@ void main() {
         local: local,
         settings: const SettingsState(loaded: true, locale: Locale('tr')),
       );
-      final service = LocalModelService(
-        config: () => defaultLocalModelConfig(),
-      );
-      addTearDown(service.stop);
+      final service = _liveBackend();
       final now = DateTime(2026, 12, 17, 15);
 
       Future<SettingChange?> ask(String request) async {
@@ -453,9 +478,7 @@ void main() {
       expect(sort?.value, 'date');
       expect(english?.value, 'en');
     },
-    skip: Platform.environment['FIR_AI_MODEL'] == null
-        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
-        : false,
+    skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -472,10 +495,7 @@ void main() {
         active: AssistantPanel(provider: local, path: home.path),
         local: local,
       );
-      final service = LocalModelService(
-        config: () => defaultLocalModelConfig(),
-      );
-      addTearDown(service.stop);
+      final service = _liveBackend();
       final now = DateTime(2026, 12, 17, 15);
 
       Future<AssistantPlan?> ask(String request) async {
@@ -509,10 +529,10 @@ void main() {
       final folder = await ask('Resimler klasörü neden bu kadar büyük');
 
       final first = pdf! as FileSearchTask;
-      expect(first.root, '${home.path}/Documents');
+      expect(first.root, p.join(home.path, 'Documents'));
       expect(first.query.name?.toLowerCase(), contains('pdf'));
       final second = big! as FileSearchTask;
-      expect(second.root, '${home.path}/Downloads');
+      expect(second.root, p.join(home.path, 'Downloads'));
       expect(second.query.minBytes, 500 * 1024 * 1024);
       final third = week! as FileSearchTask;
       expect(third.query.kind, FileKind.image);
@@ -522,11 +542,9 @@ void main() {
         contains('fatura'),
       );
       expect(disk, isA<DiskAnalysisTask>());
-      expect((folder! as DiskAnalysisTask).root, '${home.path}/Pictures');
+      expect((folder! as DiskAnalysisTask).root, p.join(home.path, 'Pictures'));
     },
-    skip: Platform.environment['FIR_AI_MODEL'] == null
-        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
-        : false,
+    skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -546,10 +564,7 @@ void main() {
         local: local,
         packageManager: () async => manager,
       );
-      final service = LocalModelService(
-        config: () => defaultLocalModelConfig(),
-      );
-      addTearDown(service.stop);
+      final service = _liveBackend();
       final now = DateTime(2026, 12, 17, 15);
 
       // Only searches and lookups run; nothing is installed.
@@ -602,9 +617,7 @@ void main() {
       expect(htop, isA<AssistantRefusal>());
       expect(pdf, isA<PackageListInfo>());
     },
-    skip: Platform.environment['FIR_AI_MODEL'] == null
-        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
-        : false,
+    skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -624,10 +637,7 @@ void main() {
         local: local,
         mole: () => mole,
       );
-      final service = LocalModelService(
-        config: () => defaultLocalModelConfig(),
-      );
-      addTearDown(service.stop);
+      final service = _liveBackend();
       final now = DateTime(2026, 12, 17, 15);
 
       // Only previews run (mo uninstall --dry-run); nothing is removed.
@@ -673,9 +683,7 @@ void main() {
         AssistantRefusalReason.appNotFound,
       );
     },
-    skip: Platform.environment['FIR_AI_MODEL'] == null
-        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
-        : false,
+    skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -689,13 +697,10 @@ void main() {
       File('${home.path}/Projeler/a.txt').writeAsStringSync('a');
       File('${home.path}/paket.zip').writeAsStringSync('x');
       final local = LocalProvider(homePathOverride: home.path);
-      final service = LocalModelService(
-        config: () => defaultLocalModelConfig(),
-      );
-      addTearDown(service.stop);
+      final service = _liveBackend();
       final container = ProviderContainer(
         overrides: [
-          localModelServiceProvider.overrideWithValue(service),
+          aiBackendProvider.overrideWithValue(service),
           assistantContextProvider.overrideWithValue(
             () async => AssistantContext(
               active: AssistantPanel(provider: local, path: home.path),
@@ -726,7 +731,7 @@ void main() {
               )
               as CompressProposal;
       expect(without.excluded, ['eski']);
-      expect(without.destPath, '${home.path}/Projeler');
+      expect(without.destPath, p.join(home.path, 'Projeler'));
 
       final named =
           await ask(
@@ -734,17 +739,15 @@ void main() {
                 'sıkıştır',
               )
               as CompressProposal;
-      expect(named.destPath, '${home.path}/Documents');
+      expect(named.destPath, p.join(home.path, 'Documents'));
       expect(named.fileName, 'yedek.tar.gz');
 
       final open =
           await ask('paket.zip arşivini Belgeler klasörüne aç')
               as ExtractProposal;
-      expect(open.destPath, '${home.path}/Documents');
+      expect(open.destPath, p.join(home.path, 'Documents'));
     },
-    skip: Platform.environment['FIR_AI_MODEL'] == null
-        ? 'FIR_AI_MODEL is not set; the live model test is opt-in'
-        : false,
+    skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 }

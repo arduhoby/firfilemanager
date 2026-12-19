@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../ai/ai_service.dart';
 import '../icons/item_icons.dart';
 import '../theme/app_fonts.dart';
 import '../theme/app_theme.dart';
@@ -35,7 +36,7 @@ const _kAssistantEnabledKey = 'settings_assistant_enabled';
 const _kAiModelPathKey = 'settings_ai_model_path';
 const _kAiOfferAnsweredKey = 'settings_ai_offer_answered';
 const _kAiModelFolderKey = 'settings_ai_model_folder';
-const _kAiServerPathKey = 'settings_ai_server_path';
+const _kAiModelKey = 'settings_ai_model';
 const _kMenuFontSizeKey = 'settings_menu_font_size';
 const _kPanelFontFamilyKey = 'settings_panel_font_family';
 const _kPanelFontSizeKey = 'settings_panel_font_size';
@@ -208,7 +209,9 @@ class Settings extends _$Settings {
       final aiModelFolder = value(_kAiModelFolderKey, null) as String?;
       final aiOfferAnswered =
           value(_kAiOfferAnsweredKey, null) as bool? ?? false;
-      final aiServerPath = value(_kAiServerPathKey, null) as String?;
+      final aiModel = AiModelChoice.parse(
+        value(_kAiModelKey, null) as String?,
+      );
       final panelFontFamily = value(_kPanelFontFamilyKey, null) as String?;
       double fontSize(String key) => AppFonts.clampSize(
         (value(key, null) as num?)?.toDouble() ?? AppFonts.defaultSize,
@@ -237,7 +240,7 @@ class Settings extends _$Settings {
         defaultSortAscending: defaultSortAscending,
         assistantEnabled: assistantEnabled,
         aiModelPath: aiModelPath,
-        aiServerPath: aiServerPath,
+        aiModel: aiModel,
         aiOfferAnswered: aiOfferAnswered,
         aiModelFolder: aiModelFolder,
         loaded: true,
@@ -375,31 +378,16 @@ class Settings extends _$Settings {
     await _saveToDatabase(_kAssistantEnabledKey, value);
   }
 
-  /// Where the model is downloaded; null uses the app's own folder.
-  Future<void> setAiModelFolder(String? path) async {
-    state = path == null
-        ? state.copyWith(clearAiModelFolder: true)
-        : state.copyWith(aiModelFolder: path);
-    await _saveToDatabase(_kAiModelFolderKey, path);
-  }
-
-  /// The one-time question about downloading the assistant's model was
-  /// answered, either way.
+  /// The one-time question about the assistant was answered, either way.
   Future<void> setAiOfferAnswered() async {
     state = state.copyWith(aiOfferAnswered: true);
     await _saveToDatabase(_kAiOfferAnsweredKey, true);
   }
 
-  /// The local model file; null uses the default location.
-  Future<void> setAiModelPath(String? path) async {
-    state = state.copyWith(aiModelPath: path, clearAiModelPath: path == null);
-    await _saveToDatabase(_kAiModelPathKey, path);
-  }
-
-  /// The llama-server program; null finds it automatically.
-  Future<void> setAiServerPath(String? path) async {
-    state = state.copyWith(aiServerPath: path, clearAiServerPath: path == null);
-    await _saveToDatabase(_kAiServerPathKey, path);
+  /// The model that answers; null while none is chosen.
+  Future<void> setAiModel(AiModelChoice? choice) async {
+    state = state.copyWith(aiModel: choice, clearAiModel: choice == null);
+    await _saveToDatabase(_kAiModelKey, choice?.encode());
   }
 
   Future<void> setShowHiddenByDefault(bool value) async {
@@ -448,7 +436,7 @@ class SettingsState {
     this.defaultSortAscending = true,
     this.assistantEnabled = false,
     this.aiModelPath,
-    this.aiServerPath,
+    this.aiModel,
     this.aiOfferAnswered = false,
     this.aiModelFolder,
   });
@@ -484,17 +472,19 @@ class SettingsState {
   /// Whether the assistant button and panel are shown.
   final bool assistantEnabled;
 
-  /// The local model file; null uses the default location.
+  /// The model file the user chose in 1.4.x. Only read, to leave that file
+  /// alone when the old download is deleted.
   final String? aiModelPath;
 
-  /// Whether the user has answered the first-start model question.
+  /// Whether the user has answered the first-start question.
   final bool aiOfferAnswered;
 
-  /// Where the model is downloaded; null uses the app's own folder.
+  /// Where 1.4.x downloaded its model; null is the app's own folder. Only
+  /// read, to find that download.
   final String? aiModelFolder;
 
-  /// The llama-server program; null finds it automatically.
-  final String? aiServerPath;
+  /// The model that answers; null while none is chosen.
+  final AiModelChoice? aiModel;
 
   /// Convert [AppThemeMode] to Flutter's [ThemeMode]
   ThemeMode get flutterThemeMode => switch (themeMode) {
@@ -530,12 +520,10 @@ class SettingsState {
     bool? defaultSortAscending,
     bool? assistantEnabled,
     String? aiModelPath,
-    bool clearAiModelPath = false,
     bool? aiOfferAnswered,
     String? aiModelFolder,
-    bool clearAiModelFolder = false,
-    String? aiServerPath,
-    bool clearAiServerPath = false,
+    AiModelChoice? aiModel,
+    bool clearAiModel = false,
   }) {
     return SettingsState(
       themeMode: themeMode ?? this.themeMode,
@@ -568,14 +556,10 @@ class SettingsState {
           defaultSortFieldName ?? this.defaultSortFieldName,
       defaultSortAscending: defaultSortAscending ?? this.defaultSortAscending,
       assistantEnabled: assistantEnabled ?? this.assistantEnabled,
-      aiModelPath: clearAiModelPath ? null : aiModelPath ?? this.aiModelPath,
+      aiModelPath: aiModelPath ?? this.aiModelPath,
       aiOfferAnswered: aiOfferAnswered ?? this.aiOfferAnswered,
-      aiModelFolder: clearAiModelFolder
-          ? null
-          : aiModelFolder ?? this.aiModelFolder,
-      aiServerPath: clearAiServerPath
-          ? null
-          : aiServerPath ?? this.aiServerPath,
+      aiModelFolder: aiModelFolder ?? this.aiModelFolder,
+      aiModel: clearAiModel ? null : aiModel ?? this.aiModel,
     );
   }
 }

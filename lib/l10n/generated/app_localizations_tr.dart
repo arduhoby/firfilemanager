@@ -1002,11 +1002,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantErrorModelMissing =>
-      'Model dosyası bulunamadı. Ayarlar → Asistan bölümünden model dosyasını seç.';
-
-  @override
-  String get assistantErrorServerMissing =>
-      'llama-server bulunamadı. Ayarlar → Asistan bölümünden programın yerini seç.';
+      'Model seçilmedi. Asistan panelinden ya da Ayarlar → Asistan bölümünden bir model seç.';
 
   @override
   String get assistantErrorStartFailed => 'Model başlatılamadı. Ayrıntı logda.';
@@ -1025,6 +1021,340 @@ class AppLocalizationsTr extends AppLocalizations {
       'Modelle konuşurken hata oluştu. Ayrıntı logda.';
 
   @override
+  String get assistantErrorUnreachable =>
+      'Model servisine ulaşılamadı. Ollama ya da LM Studio açık mı, internetteki bir hizmetse bağlantın var mı bak ve yeniden dene.';
+
+  @override
+  String get assistantErrorModelRemoved =>
+      'Seçili model artık bulunamıyor. Ayarlar → Asistan bölümünden başka bir model seç.';
+
+  @override
+  String get assistantErrorTooLong =>
+      'Konuşma bu model için çok uzun. Konuşmayı temizleyip yeniden sor.';
+
+  @override
+  String get assistantErrorEmpty =>
+      'Model boş cevap verdi. Soruyu başka sözlerle yeniden sor ya da başka bir model seç.';
+
+  @override
+  String get assistantSourceModel => 'Cevap veren model';
+
+  @override
+  String get assistantSourceNoTools => 'araç kullanamıyor';
+
+  @override
+  String get assistantSourceCloud => 'internette çalışır';
+
+  @override
+  String get assistantSourceNone => 'Model seçilmedi';
+
+  @override
+  String get assistantSourceOpen => 'Aç';
+
+  @override
+  String assistantSourceOpening(String service) {
+    return '$service açılıyor…';
+  }
+
+  @override
+  String assistantSourceNotOpened(String service) {
+    return '$service cevap vermedi. Kendin açıp listeyi yenile.';
+  }
+
+  @override
+  String assistantSourceInstalled(String service) {
+    return '$service kurulu ama kapalı.';
+  }
+
+  @override
+  String get assistantSourceLmStudioServerOff =>
+      'LM Studio kurulu ama sunucusu kapalı. Developer sekmesinden aç.';
+
+  @override
+  String get assistantSourceGuide =>
+      'Asistan için bir model gerekir. Üç yoldan biri yeter:\n• Ollama (ollama.com): kur, sonra bir model indir; örneğin qwen3.5:4b.\n• LM Studio (lmstudio.ai): kur, bir model indir ve sunucusunu aç.\n• Claude ya da OpenAI uyumlu bir hizmet: adresini ve anahtarını ekle.\nİlk ikisi bu bilgisayarda çalışır; sonuncusu yazdıklarını internete gönderir.';
+
+  @override
+  String get assistantSourceRefresh => 'Listeyi yenile';
+
+  @override
+  String assistantSourceLooking(String service) {
+    return '$service aranıyor…';
+  }
+
+  @override
+  String assistantSourceFound(String service, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$service: $count model bulundu.',
+      zero: '$service açık ama modeli yok.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String assistantSourceClosed(String service) {
+    return '$service kapalı ya da kurulu değil.';
+  }
+
+  @override
+  String get assistantErrorContextTooSmall =>
+      'Model LM Studio\'da küçük bağlamla yüklü. Modeli orada bellekten çıkarıp yeniden sor; asistan onu doğru ayarla kendisi yükler.';
+
+  @override
+  String get assistantSourceLmStudioClosed =>
+      'LM Studio\'ya ulaşılamadı. Kuruluysa Developer sekmesinden sunucusunu aç.';
+
+  @override
+  String assistantSourceNeedsKey(String service) {
+    return '$service anahtar istiyor; bu henüz desteklenmiyor.';
+  }
+
+  @override
+  String assistantSourceUnsupported(String service) {
+    return '$service beklenmeyen cevap verdi. Sürümü eski olabilir; güncelleyip yeniden dene.';
+  }
+
+  @override
+  String get assistantErrorRefused =>
+      'Model bu isteği güvenlik kuralları nedeniyle yanıtlamadı. Başka sözlerle sor ya da başka bir model seç.';
+
+  @override
+  String get assistantErrorKeyRejected =>
+      'Hizmet anahtarı kabul etmedi. Anahtarı denetle ya da yenisini al.';
+
+  @override
+  String get assistantErrorOutOfCredit => 'Hizmetteki kredin bitmiş.';
+
+  @override
+  String get assistantErrorRateLimited =>
+      'Hizmetin kullanım sınırına ulaşıldı. Biraz sonra yeniden dene.';
+
+  @override
+  String assistantErrorRateLimitedWait(int seconds) {
+    return 'Hizmetin kullanım sınırına ulaşıldı. $seconds saniye sonra yeniden dene.';
+  }
+
+  @override
+  String get assistantSourceGone => 'Silinmiş hizmet';
+
+  @override
+  String get assistantPlaceHere => 'bu bilgisayarda';
+
+  @override
+  String get assistantPlaceNetwork => 'yerel ağda';
+
+  @override
+  String get assistantPlaceInternet => 'internet';
+
+  @override
+  String assistantDataTitle(String name) {
+    return '$name hizmetine veri gönderilsin mi?';
+  }
+
+  @override
+  String assistantDataSent(String host) {
+    return 'Bu modeli kullanırsan soruların, açıklamasını istediğin hatalar ve bu sohbetteki önceki mesajlar $host adresine gider. İşlem izni de verirsen açık klasörlerin yolları ile kayıtlı iş ve bağlantı adları da gidebilir. Bağlantı parolaların gönderilmez.';
+  }
+
+  @override
+  String get assistantDataTerms =>
+      'Ücretsiz hizmetler yazdıklarını saklayabilir ya da model eğitiminde kullanabilir. Göndermeden önce hizmetin koşullarına bak.';
+
+  @override
+  String get assistantDataActions =>
+      'Bu izin bilgisayarında işlem yapmasına yetmez; gerektiğinde o ayrıca sorulur.';
+
+  @override
+  String get assistantDataAllow => 'İzin ver';
+
+  @override
+  String assistantPermissionData(String name) {
+    return '$name: veri gönderme';
+  }
+
+  @override
+  String get assistantPermissionDataHint =>
+      'Kapalıyken bu hizmete hiçbir şey gönderilmez.';
+
+  @override
+  String assistantPermissionActions(String name) {
+    return '$name: bu bilgisayarda tarama ve işlem';
+  }
+
+  @override
+  String get assistantPermissionActionsHint =>
+      'Açıkken tarama ve işlem önerebilir; her işlem yine senin onayını bekler.';
+
+  @override
+  String assistantActionsAsk(String name) {
+    return 'Soruna göre $name bu bilgisayarda tarama yapabilir, listelere bakabilir ve işlem önerebilir. Bulduğu bilgiler hizmete gidebilir. İzin veriyor musun? Her işlem yine ayrıca onayını bekler.';
+  }
+
+  @override
+  String get assistantActionsOnce => 'Yalnızca bu kez';
+
+  @override
+  String get assistantActionsAlways => 'Bu hizmet için hep';
+
+  @override
+  String get assistantActionsNo => 'Hayır';
+
+  @override
+  String assistantActionsOnceGiven(String name) {
+    return '$name için yalnızca bu soruda tarama ve işlem izni verdin.';
+  }
+
+  @override
+  String assistantActionsAlwaysGiven(String name) {
+    return '$name için tarama ve işlem izni verdin. Ayarlar → Asistan bölümünden geri alabilirsin.';
+  }
+
+  @override
+  String assistantActionsNotGiven(String name) {
+    return '$name için izin vermedin; bu sohbette yalnızca yazıyla cevap verir.';
+  }
+
+  @override
+  String get assistantErrorDataNotAllowed =>
+      'Bu hizmete veri gönderme izni yok. Ayarlar → Asistan bölümünden izin verebilirsin.';
+
+  @override
+  String get assistantErrorActionsNotAllowed =>
+      'Bu hizmetin bu bilgisayarda tarama ve işlem izni yok; hiçbir şey yapılmadı.';
+
+  @override
+  String get assistantServicesTitle => 'Claude ve OpenAI uyumlu hizmetler';
+
+  @override
+  String get assistantServicesHint =>
+      'Adresini ve anahtarını gir, çalıştığını dene. Sonra yukarıdaki listeden seç.';
+
+  @override
+  String get assistantServiceAdd => 'Hizmet ekle';
+
+  @override
+  String get assistantServiceEdit => 'Hizmeti düzenle';
+
+  @override
+  String get assistantServiceRemove => 'Hizmeti sil';
+
+  @override
+  String assistantServiceRemoveAsk(String name) {
+    return '$name ve kayıtlı anahtarı silinsin mi?';
+  }
+
+  @override
+  String get assistantServiceToolsYes => 'araç çağırabiliyor';
+
+  @override
+  String get assistantServiceToolsNo => 'yalnızca sohbet';
+
+  @override
+  String get assistantServiceNotTried => 'denenmedi';
+
+  @override
+  String get assistantServiceTemplate => 'Hazır ayar';
+
+  @override
+  String get assistantServiceTemplateOther => 'Diğer';
+
+  @override
+  String get assistantServiceName => 'Ad';
+
+  @override
+  String get assistantServiceAddress => 'Adres (URL)';
+
+  @override
+  String assistantServiceAddressUsed(String address) {
+    return 'Kullanılacak adres: $address';
+  }
+
+  @override
+  String get assistantServiceAddressInvalid => 'Bu bir https adresi değil.';
+
+  @override
+  String get assistantServiceAddressSecret =>
+      'Adresin içinde kullanıcı adı, anahtar ya da soru işaretiyle başlayan ek olamaz. Anahtarı kendi alanına yaz.';
+
+  @override
+  String get assistantServiceAddressPlain =>
+      'İnternetteki bir adres https ile başlamalı.';
+
+  @override
+  String get assistantServiceKey => 'API anahtarı (gerekiyorsa)';
+
+  @override
+  String get assistantServiceKeyKept =>
+      'Kayıtlı anahtar varsa boş bırakınca korunur; adres başka bir sunucuya geçerse silinir.';
+
+  @override
+  String get assistantServiceKeyInvalid =>
+      'Anahtarda boşluk ya da geçersiz karakter var.';
+
+  @override
+  String get assistantServiceKeyPlain =>
+      'Anahtar şifresiz adrese gönderilmez. https kullan ya da anahtarı boş bırak.';
+
+  @override
+  String get assistantServiceKeyPage => 'Anahtar sayfasını aç';
+
+  @override
+  String get assistantServiceKeySession =>
+      'Anahtar zincirine ulaşılamadı. Anahtar yalnızca uygulama kapanana kadar kullanılacak.';
+
+  @override
+  String get assistantServiceModel => 'Model';
+
+  @override
+  String get assistantServiceModelHint => 'Listeden seç ya da adını yaz.';
+
+  @override
+  String get assistantServiceGetModels => 'Modelleri getir';
+
+  @override
+  String assistantServiceModelsFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count model bulundu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistantServiceNoPrices => 'Hizmet ücret bilgisi vermiyor.';
+
+  @override
+  String get assistantServiceNoList =>
+      'Hizmet model listesi vermiyor. Model adını elle yaz.';
+
+  @override
+  String get assistantServiceFreeOnly => 'Yalnızca ücretsiz';
+
+  @override
+  String get assistantServiceTry => 'Bağlantıyı dene (birkaç yüz token harcar)';
+
+  @override
+  String get assistantServiceAsking => 'Hizmete soruluyor…';
+
+  @override
+  String get assistantServiceWorks => 'Çalışıyor. Model araç çağırabiliyor.';
+
+  @override
+  String get assistantServiceWorksNoTools =>
+      'Cevap veriyor ama araç çağırmadı; yalnızca sohbet için kullanılabilir.';
+
+  @override
+  String get assistantServiceUnreachable =>
+      'Hizmete güvenli bağlantı kurulamadı. Adresi ve internet bağlantını denetle.';
+
+  @override
+  String get assistantServiceNotFound =>
+      'Hizmet bu modeli ya da adresi bulamadı.';
+
+  @override
   String get assistantSettingsTitle => 'Asistan (deneysel)';
 
   @override
@@ -1032,90 +1362,43 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantSettingsEnableHint =>
-      'Model uygulama açıkken bu bilgisayarda çalışır; dosya adları hiçbir yere gönderilmez.';
+      'Bu bilgisayardaki bir model hiçbir şeyi dışarı göndermez. İnternetteki bir hizmet için önce izin istenir.';
 
   @override
-  String get assistantSettingsModel => 'Model dosyası';
-
-  @override
-  String get assistantSettingsServer => 'llama-server programı';
-
-  @override
-  String get assistantSettingsDefault => 'Varsayılan konum';
-
-  @override
-  String get assistantSettingsAuto => 'Otomatik bulunur';
-
-  @override
-  String get assistantSettingsChoose => 'Seç';
-
-  @override
-  String get assistantSettingsReset => 'Varsayılana dön';
-
-  @override
-  String assistantModelMissing(String size) {
-    return 'Model henüz bu bilgisayarda yok ($size).';
+  String assistantOldModel(String size) {
+    return 'Eski model dosyası: $size GB';
   }
 
   @override
-  String get assistantModelReady => 'Model hazır.';
+  String get assistantOldModelHint =>
+      'Uygulamanın önceki sürümü indirmişti; artık kullanılmıyor.';
 
   @override
-  String get assistantModelChecking => 'Model denetleniyor…';
+  String get assistantOldModelDelete => 'Sil';
 
   @override
-  String get assistantModelDownload => 'Modeli indir';
+  String get assistantOldModelAsk => 'Eski model silinsin mi?';
 
   @override
-  String get assistantModelRetry => 'Yeniden dene';
+  String get assistantOldModelPermanent =>
+      'Dosya çöp kutusuna gitmeden kalıcı olarak silinir. Ollama ve LM Studio\'nun modellerine dokunulmaz.';
 
   @override
-  String get assistantModelCancel => 'Durdur';
+  String get assistantOldModelFailed =>
+      'Dosya silinemedi. Başka bir program kullanıyor olabilir.';
 
   @override
-  String assistantModelDownloading(String done, String total) {
-    return 'Model indiriliyor: $done / $total';
-  }
+  String get assistantOfferTitle => 'Asistan';
 
   @override
-  String get assistantModelResumeNote =>
-      'Durdurulan indirme kaldığı yerden devam eder.';
+  String get assistantOfferBody =>
+      'Fir File Manager\'da dosya işlerini kendi cümlelerinle isteyebileceğin bir asistan var. Her işlemi önce sana gösterir.\n\nBunun için bir model seçersin: bu bilgisayardaki Ollama ya da LM Studio\'nun bir modeli veya anahtarını girdiğin bir hizmet. Uygulama kendiliğinden bir şey indirmez ve internete bir şey göndermez.\n\nİstemezsen uygulama asistansız çalışır. Sonradan Ayarlar → Asistan bölümünden açabilirsin.';
 
   @override
-  String get assistantModelFailedNetwork =>
-      'İndirme yarıda kaldı; bağlantıyı denetleyip yeniden dene. Kaldığı yerden devam eder.';
-
-  @override
-  String get assistantModelFailedIntegrity =>
-      'İndirilen dosya bozuktu ve silindi. Yeniden dene.';
-
-  @override
-  String get assistantModelFailedStorage =>
-      'Model kaydedilemedi. Diskte yeterli boş yer var mı?';
-
-  @override
-  String get assistantOfferTitle => 'Yerel asistan';
-
-  @override
-  String assistantOfferBody(String size) {
-    return 'Fir File Manager, dosya işlerini kendi cümlelerinle istediğinde yapan bir asistan içerebilir. Asistan yalnızca uygulama açıkken bu bilgisayarda çalışır; dosya adların hiçbir yere gönderilmez. Bunun için $size boyutunda bir model indirilir.\n\nİstemezsen uygulama asistansız, eskisi gibi çalışır. Sonradan Ayarlar → Asistan bölümünden açabilirsin.';
-  }
-
-  @override
-  String get assistantOfferDownload => 'İndir ve aç';
+  String get assistantOfferOpen => 'Asistanı aç';
 
   @override
   String get assistantOfferSkip => 'Şimdi değil';
-
-  @override
-  String get assistantSettingsModelFolder => 'İndirme klasörü';
-
-  @override
-  String get assistantSettingsAppFolder => 'Uygulamanın kendi klasörü';
-
-  @override
-  String get assistantSettingsFolderNote =>
-      'Önceden indirilen model yerinde kalır; yeni klasöre taşı ya da yeniden indir.';
 
   @override
   String get assistantAsk => 'Asistana sor';

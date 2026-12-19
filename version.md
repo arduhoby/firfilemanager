@@ -3,6 +3,24 @@
 > Kural: her oturum sürümün yama numarasını +1 büyütür. Görünür sürüm `pubspec.yaml`
 > içindedir ve **Ayarlar → Sürüm** satırında gösterilir.
 
+## v1.5.0 (2026-12-19) — Asistan Senin Modelinle
+
+**Değişen:** Uygulama artık kendi yapay zekâ modelini ve sunucusunu taşımıyor, model de indirmiyor. Asistan, seçtiğin modelle çalışıyor:
+- Bu bilgisayardaki **Ollama** ya da **LM Studio**'nun bir modeli.
+- **Claude** ya da **OpenAI uyumlu** herhangi bir hizmet; adresini ve anahtarını kendin eklersin. Hizmet kaydedilmeden önce denenebilir.
+
+**1.4.x'ten güncelleyenler:** Uygulamanın kendi modelini kullanıyorsan asistan senden yeni bir model seçmeni ister. Eskiden indirilen 2,7 GB'lık dosya kendiliğinden silinmez; Ayarlar → Asistan'daki "Sil" düğmesiyle kalıcı olarak silebilirsin. Kendi seçtiğin model dosyasına dokunulmaz.
+
+**İzinler:** İnternetteki bir hizmet, sen izin vermeden hiçbir veri almaz. Bilgisayarında işlem yapmak için ayrıca izin ister. İki izin de Ayarlar'dan geri alınır.
+
+**Anahtarlar:** Şifreli saklanır, günlüğe yazılmaz ve yalnızca HTTPS adrese gönderilir.
+
+**İlk açılış:** Asistan sorusu artık indirme önermiyor. Model yoksa üç yol anlatılıyor; kurulu ama kapalı Ollama "Aç" düğmesiyle açılıyor.
+
+**Paketler:** `llama-server` çıktı; Mac uygulaması yaklaşık yarı boyuta indi.
+
+**Doğrulanmayan:** LM Studio, Bionic, Ollama'nın bulut modelleri ve anahtar isteyen hizmetler gerçek kurulum ya da gerçek anahtarla denenmedi; sahte sunucularla test edildi. Windows'ta Ollama ile cevaplar testlerle denendi, uygulama penceresinde elle denenmedi. Linux'ta hiç denenmedi. Küçük modeller hata yapabilir: onay kartındaki dosya, gün ve tarihi denetle.
+
 ## v1.4.4 (2026-12-17) — Kopya Hemen Başlar
 
 **Hata:** Klasör kopyası, hedefte bütün klasör ağacını oluşturmadan tek bir dosyayı kopyalamaya başlamıyordu. USB (FAT) diskte binlerce klasör dakikalar sürdüğü için ilerleme %0–2'de bekliyor, uygulama durmuş gibi görünüyordu. Artık her dosya yalnızca kendi klasörünün oluşmasını bekliyor; kopya hemen başlıyor. Boşta bekleyen kopyalama işçileri de artık sürekli işlemci harcamıyor.
