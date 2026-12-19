@@ -28,6 +28,7 @@ import 'package:fir_file_manager/features/file_operations/file_operations_servic
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 class _NoVerification extends Settings {
   @override
@@ -257,8 +258,8 @@ void main() {
       // The model may list the jobs before saving; the controller then
       // gives it another turn (see "a model that looks first").
       if (nightly is SaveSyncJobProposal) {
-        expect(nightly.sourcePath, '${home.path}/Pictures');
-        expect(nightly.destinationPath, '${home.path}/Documents');
+        expect(nightly.sourcePath, p.join(home.path, 'Pictures'));
+        expect(nightly.destinationPath, p.join(home.path, 'Documents'));
         expect(
           (nightly.schedule.type, nightly.schedule.hour),
           (SyncScheduleType.daily, 2),
@@ -512,10 +513,10 @@ void main() {
       final folder = await ask('Resimler klasörü neden bu kadar büyük');
 
       final first = pdf! as FileSearchTask;
-      expect(first.root, '${home.path}/Documents');
+      expect(first.root, p.join(home.path, 'Documents'));
       expect(first.query.name?.toLowerCase(), contains('pdf'));
       final second = big! as FileSearchTask;
-      expect(second.root, '${home.path}/Downloads');
+      expect(second.root, p.join(home.path, 'Downloads'));
       expect(second.query.minBytes, 500 * 1024 * 1024);
       final third = week! as FileSearchTask;
       expect(third.query.kind, FileKind.image);
@@ -525,7 +526,7 @@ void main() {
         contains('fatura'),
       );
       expect(disk, isA<DiskAnalysisTask>());
-      expect((folder! as DiskAnalysisTask).root, '${home.path}/Pictures');
+      expect((folder! as DiskAnalysisTask).root, p.join(home.path, 'Pictures'));
     },
     skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
@@ -714,7 +715,7 @@ void main() {
               )
               as CompressProposal;
       expect(without.excluded, ['eski']);
-      expect(without.destPath, '${home.path}/Projeler');
+      expect(without.destPath, p.join(home.path, 'Projeler'));
 
       final named =
           await ask(
@@ -722,13 +723,13 @@ void main() {
                 'sıkıştır',
               )
               as CompressProposal;
-      expect(named.destPath, '${home.path}/Documents');
+      expect(named.destPath, p.join(home.path, 'Documents'));
       expect(named.fileName, 'yedek.tar.gz');
 
       final open =
           await ask('paket.zip arşivini Belgeler klasörüne aç')
               as ExtractProposal;
-      expect(open.destPath, '${home.path}/Documents');
+      expect(open.destPath, p.join(home.path, 'Documents'));
     },
     skip: _skip,
     timeout: const Timeout(Duration(minutes: 5)),
