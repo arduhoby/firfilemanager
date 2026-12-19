@@ -1002,7 +1002,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantErrorModelMissing =>
-      'The model file was not found. Choose it under Settings → Assistant.';
+      'The model was not found. Choose one under Settings → Assistant.';
 
   @override
   String get assistantErrorServerMissing =>
@@ -1052,6 +1052,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantSourceCloud => 'runs on the internet';
+
+  @override
+  String get assistantSourceNone => 'No model chosen';
+
+  @override
+  String get assistantSourceOpen => 'Open';
+
+  @override
+  String assistantSourceOpening(String service) {
+    return 'Opening $service…';
+  }
+
+  @override
+  String assistantSourceNotOpened(String service) {
+    return '$service did not answer. Open it yourself and refresh the list.';
+  }
+
+  @override
+  String assistantSourceInstalled(String service) {
+    return '$service is installed but closed.';
+  }
+
+  @override
+  String get assistantSourceLmStudioServerOff =>
+      'LM Studio is installed but its server is off. Start it in the Developer tab.';
+
+  @override
+  String get assistantSourceGuide =>
+      'The assistant needs a model. Any one of these will do:\n• Ollama (ollama.com): install it, then download a model, such as qwen3.5:4b.\n• LM Studio (lmstudio.ai): install it, download a model and start its server.\n• Claude or an OpenAI-compatible service: add its address and key.\nThe first two run on this computer; the last one sends what you write to the internet.';
 
   @override
   String get assistantSourceRefresh => 'Refresh the list';
@@ -1409,15 +1438,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'The model could not be saved. Is there enough free space?';
 
   @override
-  String get assistantOfferTitle => 'Local assistant';
+  String get assistantOfferTitle => 'Assistant';
 
   @override
-  String assistantOfferBody(String size) {
-    return 'Fir File Manager can include an assistant that carries out file tasks you describe in your own words. It runs on this computer only while the app is open, and your file names are not sent anywhere. It needs a $size model download.\n\nIf you skip it, the app works as before without the assistant. You can turn it on later under Settings → Assistant.';
-  }
+  String get assistantOfferBody =>
+      'Fir File Manager has an assistant you can ask for file work in your own words. It shows you every action first.\n\nYou choose a model for it: one from Ollama or LM Studio on this computer, or a service you enter a key for. The app downloads nothing and sends nothing to the internet by itself.\n\nIf you decline, the app works without the assistant. You can switch it on later under Settings → Assistant.';
 
   @override
-  String get assistantOfferDownload => 'Download and turn on';
+  String get assistantOfferOpen => 'Open the assistant';
 
   @override
   String get assistantOfferSkip => 'Not now';

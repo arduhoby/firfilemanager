@@ -2,7 +2,9 @@ import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_service.dart';
 import 'package:fir_file_manager/core/ai/custom_service.dart';
 import 'package:fir_file_manager/core/ai/custom_service_store.dart';
+import 'package:fir_file_manager/core/platform/ai_program_locator.dart';
 import 'package:fir_file_manager/core/settings/settings_provider.dart';
+import 'package:fir_file_manager/features/assistant/model_setup_controller.dart';
 import 'package:fir_file_manager/features/settings/assistant_source_row.dart';
 import 'package:fir_file_manager/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +23,27 @@ class _Settings extends Settings {
       state = state.copyWith(aiModel: choice, clearAiModel: choice == null);
 }
 
+class _Setup extends ModelSetupController {
+  _Setup(this._phase);
+  final ModelSetupPhase _phase;
+
+  @override
+  ModelSetupState build() => ModelSetupState(phase: _phase);
+}
+
+class _Programs extends AiProgramLocator {
+  _Programs({this.installed = const {}, this.onOpen});
+  final Set<AiService> installed;
+  final bool Function()? onOpen;
+
+  @override
+  String? locate(AiService service) =>
+      installed.contains(service) ? '/${service.label}' : null;
+
+  @override
+  Future<bool> open(String path) async => onOpen!();
+}
+
 class _NoServices extends CustomServices {
   @override
   Future<List<CustomService>> build() async => const [];
@@ -30,12 +53,18 @@ void main() {
   Future<ProviderContainer> show(
     WidgetTester tester, {
     AiModelChoice? chosen,
+    bool own = true,
+    AiProgramLocator? programs,
     required ServiceModels Function(AiService service) find,
   }) async {
     final container = ProviderContainer(
       overrides: [
         settingsProvider.overrideWith(() => _Settings(chosen)),
         customServicesProvider.overrideWith(_NoServices.new),
+        modelSetupProvider.overrideWith(
+          () => _Setup(own ? ModelSetupPhase.ready : ModelSetupPhase.missing),
+        ),
+        aiProgramLocatorProvider.overrideWithValue(programs ?? _Programs()),
         serviceModelsProvider.overrideWith(
           (ref, service) async => find(service),
         ),
@@ -120,4 +149,80 @@ void main() {
       expect(find.text('Ollama: 1 model bulundu.'), findsOneWidget);
     },
   );
+
+  const closed = ServiceModels.none(ServiceState.closed);
+
+  testWidgets('without any model the three ways are explained', (tester) async {
+    await show(tester, own: false, find: (_) => closed);
+    expect(find.text('Model seçilmedi'), findsOneWidget);
+    expect(find.textContaining('Üç yoldan biri yeter'), findsOneWidget);
+    expect(find.text('Aç'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('assistant-source-model')));
+    await tester.pumpAndSettle();
+    expect(find.text('Uygulamanın kendi modeli'), findsNothing);
+  });
+
+  testWidgets('a closed program is told from a missing one', (tester) async {
+    await show(
+      tester,
+      programs: _Programs(installed: {AiService.ollama, AiService.lmStudio}),
+      find: (_) => closed,
+    );
+    expect(find.text('Ollama kurulu ama kapalı.'), findsOneWidget);
+    expect(
+      find.textContaining('LM Studio kurulu ama sunucusu kapalı'),
+      findsOneWidget,
+    );
+    // Only Ollama is ready once it is open.
+    expect(find.text('Aç'), findsOneWidget);
+    expect(find.textContaining('Üç yoldan'), findsNothing);
+  });
+
+  testWidgets('Ollama is opened only by the button', (tester) async {
+    var opened = 0;
+    var asked = 0;
+    await show(
+      tester,
+      programs: _Programs(
+        installed: {AiService.ollama},
+        onOpen: () {
+          opened++;
+          return true;
+        },
+      ),
+      find: (service) {
+        if (service != AiService.ollama) return closed;
+        // It needs a moment after it was opened.
+        if (opened == 0 || ++asked < 3) return closed;
+        return const ServiceModels([ServiceModel(name: 'qwen3.5:4b')]);
+      },
+    );
+    expect(opened, 0);
+
+    await tester.tap(find.text('Aç'));
+    await tester.pump();
+    expect(find.text('Ollama açılıyor…'), findsOneWidget);
+    expect(find.text('Aç'), findsNothing);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pumpAndSettle();
+
+    expect(opened, 1);
+    expect(asked, 3);
+    expect(find.text('Ollama: 1 model bulundu.'), findsOneWidget);
+  });
+
+  testWidgets('an Ollama that cannot be opened is said so', (tester) async {
+    await show(
+      tester,
+      programs: _Programs(installed: {AiService.ollama}, onOpen: () => false),
+      find: (_) => closed,
+    );
+    await tester.tap(find.text('Aç'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Ollama cevap vermedi'), findsOneWidget);
+    expect(find.text('Aç'), findsOneWidget);
+  });
 }

@@ -1002,7 +1002,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantErrorModelMissing =>
-      'Model dosyası bulunamadı. Ayarlar → Asistan bölümünden model dosyasını seç.';
+      'Model bulunamadı. Ayarlar → Asistan bölümünden bir model seç.';
 
   @override
   String get assistantErrorServerMissing =>
@@ -1051,6 +1051,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get assistantSourceCloud => 'internette çalışır';
+
+  @override
+  String get assistantSourceNone => 'Model seçilmedi';
+
+  @override
+  String get assistantSourceOpen => 'Aç';
+
+  @override
+  String assistantSourceOpening(String service) {
+    return '$service açılıyor…';
+  }
+
+  @override
+  String assistantSourceNotOpened(String service) {
+    return '$service cevap vermedi. Kendin açıp listeyi yenile.';
+  }
+
+  @override
+  String assistantSourceInstalled(String service) {
+    return '$service kurulu ama kapalı.';
+  }
+
+  @override
+  String get assistantSourceLmStudioServerOff =>
+      'LM Studio kurulu ama sunucusu kapalı. Developer sekmesinden aç.';
+
+  @override
+  String get assistantSourceGuide =>
+      'Asistan için bir model gerekir. Üç yoldan biri yeter:\n• Ollama (ollama.com): kur, sonra bir model indir; örneğin qwen3.5:4b.\n• LM Studio (lmstudio.ai): kur, bir model indir ve sunucusunu aç.\n• Claude ya da OpenAI uyumlu bir hizmet: adresini ve anahtarını ekle.\nİlk ikisi bu bilgisayarda çalışır; sonuncusu yazdıklarını internete gönderir.';
 
   @override
   String get assistantSourceRefresh => 'Listeyi yenile';
@@ -1402,15 +1431,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Model kaydedilemedi. Diskte yeterli boş yer var mı?';
 
   @override
-  String get assistantOfferTitle => 'Yerel asistan';
+  String get assistantOfferTitle => 'Asistan';
 
   @override
-  String assistantOfferBody(String size) {
-    return 'Fir File Manager, dosya işlerini kendi cümlelerinle istediğinde yapan bir asistan içerebilir. Asistan yalnızca uygulama açıkken bu bilgisayarda çalışır; dosya adların hiçbir yere gönderilmez. Bunun için $size boyutunda bir model indirilir.\n\nİstemezsen uygulama asistansız, eskisi gibi çalışır. Sonradan Ayarlar → Asistan bölümünden açabilirsin.';
-  }
+  String get assistantOfferBody =>
+      'Fir File Manager\'da dosya işlerini kendi cümlelerinle isteyebileceğin bir asistan var. Her işlemi önce sana gösterir.\n\nBunun için bir model seçersin: bu bilgisayardaki Ollama ya da LM Studio\'nun bir modeli veya anahtarını girdiğin bir hizmet. Uygulama kendiliğinden bir şey indirmez ve internete bir şey göndermez.\n\nİstemezsen uygulama asistansız çalışır. Sonradan Ayarlar → Asistan bölümünden açabilirsin.';
 
   @override
-  String get assistantOfferDownload => 'İndir ve aç';
+  String get assistantOfferOpen => 'Asistanı aç';
 
   @override
   String get assistantOfferSkip => 'Şimdi değil';

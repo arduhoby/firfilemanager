@@ -5,6 +5,8 @@ import 'package:fir_file_manager/core/ai/ai_backend.dart';
 import 'package:fir_file_manager/core/ai/ai_models.dart';
 import 'package:fir_file_manager/core/ai/ai_permissions.dart';
 import 'package:fir_file_manager/core/ai/ai_service.dart';
+import 'package:fir_file_manager/core/ai/custom_service.dart';
+import 'package:fir_file_manager/core/ai/custom_service_store.dart';
 import 'package:fir_file_manager/core/ai/internet_backend.dart';
 import 'package:fir_file_manager/core/ai/llama_server.dart';
 import 'package:fir_file_manager/core/ai/local_model_service.dart';
@@ -46,6 +48,11 @@ class _CloudModel extends Settings {
     locale: Locale('tr'),
     aiModel: AiModelChoice(AiService.ollamaCloud, 'big:cloud'),
   );
+}
+
+class _NoServices extends CustomServices {
+  @override
+  Future<List<CustomService>> build() async => const [];
 }
 
 /// Questions may be sent; actions are not allowed yet.
@@ -218,6 +225,7 @@ void main() {
   Future<List<String>> pumpPanel(
     WidgetTester tester, {
     bool cloud = false,
+    bool ownModel = true,
   }) async {
     final fired = <String>[];
     final local = LocalProvider(homePathOverride: home.path);
@@ -241,12 +249,20 @@ void main() {
         ),
         assistantRefreshPanelsProvider.overrideWithValue(() async {}),
         connectionRepositoryProvider.overrideWith(() => connections),
+        if (!ownModel) ...[
+          serviceModelsProvider.overrideWith(
+            (ref, service) async =>
+                const ServiceModels.none(ServiceState.closed),
+          ),
+          customServicesProvider.overrideWith(_NoServices.new),
+        ],
         // The model is in place; its download is tested elsewhere.
         modelSetupEnvironmentProvider.overrideWithValue(
           ModelSetupEnvironment(
             source: defaultModelSource,
             folder: (_) async => home,
-            resolveModel: (_, _) async => '${home.path}/Desktop/rapor.pdf',
+            resolveModel: (_, _) async =>
+                ownModel ? '${home.path}/Desktop/rapor.pdf' : '/nowhere',
             downloader: ModelDownloader(),
           ),
         ),
@@ -302,6 +318,17 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await pumpPanel(tester, cloud: true);
     expect(find.text('Ollama · internet · big:cloud'), findsOneWidget);
+  });
+
+  testWidgets('without a model the panel offers to choose one', (tester) async {
+    await pumpPanel(tester, ownModel: false);
+    expect(find.text('Model seçilmedi'), findsNWidgets(2));
+    expect(find.textContaining('Üç yoldan biri yeter'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('assistant-panel-add-service')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a model on the internet asks before it may act', (tester) async {

@@ -8,11 +8,11 @@ import '../../core/settings/settings_provider.dart';
 import '../../l10n/generated/app_localizations.dart' as gen;
 import 'assistant_controller.dart';
 import 'model_setup_controller.dart';
-import 'model_setup_tile.dart';
 
-/// Asks once, on the first start, whether to download the assistant's
-/// model. Declining keeps the app as it was, without the assistant; the
-/// settings can switch it on and download the model later.
+/// Asks once, on the first start, whether to use the assistant. It then
+/// opens its panel, where the user chooses a model; nothing is downloaded.
+/// Declining keeps the app as it was, and the settings can switch the
+/// assistant on later.
 class AssistantModelOffer extends ConsumerStatefulWidget {
   const AssistantModelOffer({
     required this.child,
@@ -22,7 +22,7 @@ class AssistantModelOffer extends ConsumerStatefulWidget {
 
   final Widget child;
 
-  /// Whether this platform runs the model; the app passes
+  /// Whether this platform has the assistant; the app passes
   /// [localAssistantSupported].
   final bool supported;
 
@@ -62,9 +62,6 @@ class _AssistantModelOfferState extends ConsumerState<AssistantModelOffer> {
       return;
     }
     if (!mounted) return;
-    final size = modelSizeLabel(
-      ref.read(modelSetupEnvironmentProvider).source.size,
-    );
     final accepted = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -75,7 +72,7 @@ class _AssistantModelOfferState extends ConsumerState<AssistantModelOffer> {
           title: Text(l10n.assistantOfferTitle),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
-            child: Text(l10n.assistantOfferBody(size)),
+            child: Text(l10n.assistantOfferBody),
           ),
           actions: [
             TextButton(
@@ -84,9 +81,9 @@ class _AssistantModelOfferState extends ConsumerState<AssistantModelOffer> {
               child: Text(l10n.assistantOfferSkip),
             ),
             FilledButton(
-              key: const ValueKey('assistant-offer-download'),
+              key: const ValueKey('assistant-offer-open'),
               onPressed: () => Navigator.of(context).pop(true),
-              child: Text(l10n.assistantOfferDownload),
+              child: Text(l10n.assistantOfferOpen),
             ),
           ],
         );
@@ -95,9 +92,7 @@ class _AssistantModelOfferState extends ConsumerState<AssistantModelOffer> {
     await notifier.setAiOfferAnswered();
     if (accepted != true) return;
     await notifier.setAssistantEnabled(true);
-    // The panel shows the download's progress.
     final assistant = ref.read(assistantControllerProvider.notifier);
     if (!ref.read(assistantControllerProvider).open) assistant.toggle();
-    unawaited(ref.read(modelSetupProvider.notifier).download());
   }
 }

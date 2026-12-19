@@ -1853,7 +1853,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantErrorModelMissing.
   ///
   /// In en, this message translates to:
-  /// **'The model file was not found. Choose it under Settings → Assistant.'**
+  /// **'The model was not found. Choose one under Settings → Assistant.'**
   String get assistantErrorModelMissing;
 
   /// No description provided for @assistantErrorServerMissing.
@@ -1939,6 +1939,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'runs on the internet'**
   String get assistantSourceCloud;
+
+  /// No description provided for @assistantSourceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No model chosen'**
+  String get assistantSourceNone;
+
+  /// No description provided for @assistantSourceOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get assistantSourceOpen;
+
+  /// No description provided for @assistantSourceOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {service}…'**
+  String assistantSourceOpening(String service);
+
+  /// No description provided for @assistantSourceNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} did not answer. Open it yourself and refresh the list.'**
+  String assistantSourceNotOpened(String service);
+
+  /// No description provided for @assistantSourceInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} is installed but closed.'**
+  String assistantSourceInstalled(String service);
+
+  /// No description provided for @assistantSourceLmStudioServerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'LM Studio is installed but its server is off. Start it in the Developer tab.'**
+  String get assistantSourceLmStudioServerOff;
+
+  /// No description provided for @assistantSourceGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'The assistant needs a model. Any one of these will do:\n• Ollama (ollama.com): install it, then download a model, such as qwen3.5:4b.\n• LM Studio (lmstudio.ai): install it, download a model and start its server.\n• Claude or an OpenAI-compatible service: add its address and key.\nThe first two run on this computer; the last one sends what you write to the internet.'**
+  String get assistantSourceGuide;
 
   /// No description provided for @assistantSourceRefresh.
   ///
@@ -2489,20 +2531,20 @@ abstract class AppLocalizations {
   /// No description provided for @assistantOfferTitle.
   ///
   /// In en, this message translates to:
-  /// **'Local assistant'**
+  /// **'Assistant'**
   String get assistantOfferTitle;
 
   /// No description provided for @assistantOfferBody.
   ///
   /// In en, this message translates to:
-  /// **'Fir File Manager can include an assistant that carries out file tasks you describe in your own words. It runs on this computer only while the app is open, and your file names are not sent anywhere. It needs a {size} model download.\n\nIf you skip it, the app works as before without the assistant. You can turn it on later under Settings → Assistant.'**
-  String assistantOfferBody(String size);
+  /// **'Fir File Manager has an assistant you can ask for file work in your own words. It shows you every action first.\n\nYou choose a model for it: one from Ollama or LM Studio on this computer, or a service you enter a key for. The app downloads nothing and sends nothing to the internet by itself.\n\nIf you decline, the app works without the assistant. You can switch it on later under Settings → Assistant.'**
+  String get assistantOfferBody;
 
-  /// No description provided for @assistantOfferDownload.
+  /// No description provided for @assistantOfferOpen.
   ///
   /// In en, this message translates to:
-  /// **'Download and turn on'**
-  String get assistantOfferDownload;
+  /// **'Open the assistant'**
+  String get assistantOfferOpen;
 
   /// No description provided for @assistantOfferSkip.
   ///

@@ -233,8 +233,7 @@ void main() {
         tester,
         const SettingsState(loaded: true),
       );
-      expect(find.text('Yerel asistan'), findsOneWidget);
-      expect(find.textContaining('2.6 GB'), findsOneWidget);
+      expect(find.text('Asistan'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('assistant-offer-skip')));
       await tester.pumpAndSettle();
@@ -243,10 +242,10 @@ void main() {
       expect(settings.aiOfferAnswered, isTrue);
       expect(settings.assistantEnabled, isFalse);
       expect(downloader.calls, 0);
-      expect(find.text('Yerel asistan'), findsNothing);
+      expect(find.text('Asistan'), findsNothing);
     });
 
-    testWidgets('accepting turns the assistant on and downloads the model', (
+    testWidgets('accepting opens the assistant and downloads nothing', (
       tester,
     ) async {
       final container = await pumpOffer(
@@ -254,7 +253,7 @@ void main() {
         const SettingsState(loaded: true),
       );
 
-      await tester.tap(find.byKey(const ValueKey('assistant-offer-download')));
+      await tester.tap(find.byKey(const ValueKey('assistant-offer-open')));
       await tester.runAsync(pumpEventQueue);
       await tester.pumpAndSettle();
 
@@ -262,8 +261,8 @@ void main() {
       expect(settings.aiOfferAnswered, isTrue);
       expect(settings.assistantEnabled, isTrue);
       expect(container.read(assistantControllerProvider).open, isTrue);
-      expect(downloader.calls, 1);
-      expect(container.read(modelSetupProvider).phase, ModelSetupPhase.ready);
+      expect(downloader.calls, 0);
+      expect(container.read(modelSetupProvider).phase, ModelSetupPhase.missing);
     });
 
     testWidgets('the question is asked only once', (tester) async {
@@ -272,7 +271,7 @@ void main() {
         const SettingsState(loaded: true, aiOfferAnswered: true),
       );
 
-      expect(find.text('Yerel asistan'), findsNothing);
+      expect(find.text('Asistan'), findsNothing);
     });
 
     testWidgets('a model the installer brought switches the assistant on', (
@@ -285,7 +284,7 @@ void main() {
         const SettingsState(loaded: true),
       );
 
-      expect(find.text('Yerel asistan'), findsNothing);
+      expect(find.text('Asistan'), findsNothing);
       expect(container.read(settingsProvider).assistantEnabled, isTrue);
       expect(container.read(settingsProvider).aiOfferAnswered, isTrue);
     });
@@ -297,7 +296,7 @@ void main() {
         supported: false,
       );
 
-      expect(find.text('Yerel asistan'), findsNothing);
+      expect(find.text('Asistan'), findsNothing);
       expect(container.read(settingsProvider).aiOfferAnswered, isFalse);
     });
   });

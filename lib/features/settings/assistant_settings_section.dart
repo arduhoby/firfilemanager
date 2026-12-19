@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/settings/settings_provider.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../assistant/model_setup_controller.dart';
-import '../assistant/model_setup_tile.dart';
 import 'ai_permissions_section.dart';
 import 'assistant_source_row.dart';
 import 'custom_services_section.dart';
@@ -52,9 +51,12 @@ class AssistantSettingsSection extends ConsumerWidget {
           AiPermissionsSection(),
           CustomServicesSection(),
         ],
-        // What follows is about the app's own model.
-        if (settings.assistantEnabled && settings.aiModel == null) ...[
-          const ModelSetupTile(),
+        // What follows is about the app's own model, for those who have it.
+        if (settings.assistantEnabled &&
+            settings.aiModel == null &&
+            (phase == ModelSetupPhase.ready ||
+                settings.aiModelPath != null ||
+                settings.aiModelFolder != null)) ...[
           _PathRow(
             key: const ValueKey('assistant-model-folder'),
             label: l10n.assistantSettingsModelFolder,

@@ -13,6 +13,8 @@ import '../../core/storage/models/file_entry.dart';
 import '../../core/storage/storage_provider.dart';
 import '../../core/theme/fir_colors.dart';
 import '../../l10n/generated/app_localizations.dart' as gen;
+import '../settings/assistant_source_row.dart';
+import '../settings/custom_service_dialog.dart';
 import 'assistant_controller.dart';
 import 'assistant_error_report.dart';
 import 'assistant_connection_cards.dart';
@@ -22,7 +24,6 @@ import 'assistant_planner.dart';
 import 'assistant_settings_text.dart';
 import 'assistant_task_cards.dart';
 import 'model_setup_controller.dart';
-import 'model_setup_tile.dart';
 
 /// The assistant beside the panels: the conversation, the proposals waiting
 /// for approval, and the question field. Hidden when the assistant is off
@@ -133,7 +134,12 @@ class _SourceLine extends ConsumerWidget {
     final address = source?.address;
     final String text;
     if (choice == null) {
-      text = '${l10n.assistantSourceOwn} · ${l10n.assistantPlaceHere}';
+      final own = ref.watch(
+        modelSetupProvider.select((s) => s.phase == ModelSetupPhase.ready),
+      );
+      text = own
+          ? '${l10n.assistantSourceOwn} · ${l10n.assistantPlaceHere}'
+          : l10n.assistantSourceNone;
     } else if (!choice.runsOnInternet) {
       text =
           '${choice.model} · ${choice.service.label} · '
@@ -225,13 +231,12 @@ class _PermissionCard extends ConsumerWidget {
   }
 }
 
-/// The model's download, while the model is not ready to answer.
+/// The choice of a model, while there is none to answer.
 class _ModelNotice extends ConsumerWidget {
   const _ModelNotice();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Only the app's own model is downloaded.
     if (ref.watch(settingsProvider.select((s) => s.aiModel)) != null) {
       return const SizedBox.shrink();
     }
@@ -239,9 +244,22 @@ class _ModelNotice extends ConsumerWidget {
     if (phase == ModelSetupPhase.ready || phase == ModelSetupPhase.checking) {
       return const SizedBox.shrink();
     }
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(14, 0, 10, 6),
-      child: ModelSetupTile(showReady: false),
+    final l10n = gen.AppLocalizations.of(context)!;
+    return Flexible(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(14, 0, 10, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AssistantSourceRow(),
+            TextButton(
+              key: const ValueKey('assistant-panel-add-service'),
+              onPressed: () => unawaited(CustomServiceDialog.show(context)),
+              child: Text(l10n.assistantServiceAdd),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
