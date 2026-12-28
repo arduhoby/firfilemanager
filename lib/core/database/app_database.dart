@@ -158,8 +158,10 @@ class AppDatabase {
     if (oldVersion < 2) {
       // Credentials sealed by CredentialCipher. The key lives in the platform
       // keychain, so this table alone never reveals a password (AGENTS.md §4).
+      // The table can already exist: an older build that opens this file sets
+      // its version back to 1 without removing anything.
       await database.execute('''
-        CREATE TABLE connection_credentials (
+        CREATE TABLE IF NOT EXISTS connection_credentials (
           key TEXT PRIMARY KEY,
           sealed_value TEXT NOT NULL,
           updated_at INTEGER NOT NULL
@@ -168,7 +170,7 @@ class AppDatabase {
       await database.insert('schema_migrations', {
         'version': 2,
         'applied_at': _milliseconds(DateTime.now()),
-      });
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
   }
 
