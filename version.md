@@ -3,6 +3,12 @@
 > Kural: her oturum sürümün yama numarasını +1 büyütür. Görünür sürüm `pubspec.yaml`
 > içindedir ve **Ayarlar → Sürüm** satırında gösterilir.
 
+## v1.5.1 (2026-12-28) — Açılıştaki Veritabanı Hatası
+
+**Hata:** Uygulama açılışta "table connection_credentials already exists" hatası verip veritabanını açamıyordu. Eski bir sürüm aynı veritabanını açınca şema numarasını geri çekiyor, yeni sürüm de var olan tabloyu yeniden oluşturmaya çalışıyordu. Artık var olan tablo kabul ediliyor; kayıtlı bağlantılar, ayarlar ve şifreler korunuyor.
+
+**Doğrulanmayan:** Windows'ta "herkes için" kurulumla denenmedi. macOS ve Linux'ta denenmedi.
+
 ## v1.5.0 (2026-12-19) — Asistan Senin Modelinle
 
 **Değişen:** Uygulama artık kendi yapay zekâ modelini ve sunucusunu taşımıyor, model de indirmiyor. Asistan, seçtiğin modelle çalışıyor:
